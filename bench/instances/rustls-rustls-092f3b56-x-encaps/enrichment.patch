@@ -1,0 +1,43 @@
+diff --git a/rustls-post-quantum/tests/own_encaps.rs b/rustls-post-quantum/tests/own_encaps.rs
+new file mode 100644
+index 0000000..f7c4d97
+--- /dev/null
++++ b/rustls-post-quantum/tests/own_encaps.rs
+@@ -0,0 +1,37 @@
++use aws_lc_rs::kem::{Ciphertext, DecapsulationKey};
++use aws_lc_rs::unstable::kem::{get_algorithm, AlgorithmId};
++use rustls::crypto::aws_lc_rs::kx_group;
++use rustls::crypto::{ActiveKeyExchange, SupportedKxGroup};
++use rustls_post_quantum::X25519Kyber768Draft00;
++
++// cargo2junit reports a top-level #[test] with an empty classname, which the harness can't
++// attribute, so the test lives in a module named after the file (as tests/kx.rs does).
++mod own_encaps {
++    use super::*;
++
++    /// The server side (`start_and_complete`) checked against a client built directly from
++    /// aws-lc-rs, so it does not depend on the group's own key generation or completion.
++    #[test]
++    fn server_response_is_accepted_by_an_independent_client() {
++        let algorithm = get_algorithm(AlgorithmId::Kyber768_R3).unwrap();
++        let kyber = DecapsulationKey::generate(algorithm).unwrap();
++        let kyber_pub = kyber.encapsulation_key().unwrap();
++        let x25519 = kx_group::X25519.start().unwrap();
++
++        let mut share = Vec::new();
++        share.extend_from_slice(x25519.pub_key());
++        share.extend_from_slice(kyber_pub.key_bytes().unwrap().as_ref());
++
++        let server = X25519Kyber768Draft00.start_and_complete(&share).unwrap();
++        assert_eq!(server.pub_key.len(), 32 + 1088);
++
++        let (server_x25519, server_kyber) = server.pub_key.split_at(32);
++        let x25519_secret = x25519.complete(server_x25519).unwrap();
++        let kyber_secret = kyber.decapsulate(Ciphertext::from(server_kyber)).unwrap();
++
++        let mut expected = Vec::new();
++        expected.extend_from_slice(x25519_secret.secret_bytes());
++        expected.extend_from_slice(kyber_secret.as_ref());
++        assert_eq!(server.secret.secret_bytes(), &expected[..]);
++    }
++}

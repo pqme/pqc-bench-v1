@@ -1,0 +1,45 @@
+diff --git a/lib/hpke/src/mlkem.cpp b/lib/hpke/src/mlkem.cpp
+index 4ebe889..8ad0b65 100644
+--- a/lib/hpke/src/mlkem.cpp
++++ b/lib/hpke/src/mlkem.cpp
+@@ -123,37 +123,14 @@ expand_secret_key(const OQS_KEM* kem, const bytes& sk)
+ std::unique_ptr<KEM::PrivateKey>
+ MLKEM::generate_key_pair() const
+ {
+-  auto sk = random_bytes(kem->length_keypair_seed);
+-  auto [expanded_sk, pk] = expand_secret_key(kem.get(), sk);
+-  return std::make_unique<MLKEM::PrivateKey>(sk, expanded_sk, pk);
++  throw std::runtime_error("not implemented");
+ }
+ 
+ std::unique_ptr<KEM::PrivateKey>
+ MLKEM::derive_key_pair(const bytes& ikm) const
+ {
+-  // Derive seed with SHAKE
+-  // TODO(RLB) Actually use LabeledDerive
+-  auto ctx = make_typed_unique(EVP_MD_CTX_new());
+-  if (ctx == nullptr) {
+-    throw openssl_error();
+-  }
+-
+-  if (EVP_DigestInit_ex(ctx.get(), EVP_shake256(), NULL) != 1) {
+-    throw openssl_error();
+-  }
+-
+-  if (EVP_DigestUpdate(ctx.get(), ikm.data(), ikm.size()) != 1) {
+-    throw openssl_error();
+-  }
+-
+-  auto sk = bytes(kem->length_keypair_seed);
+-  if (EVP_DigestFinalXOF(ctx.get(), sk.data(), sk.size()) != 1) {
+-    throw openssl_error();
+-  }
+-
+-  // Expand seed into full key pair
+-  auto [expanded_sk, pk] = expand_secret_key(kem.get(), sk);
+-  return std::make_unique<MLKEM::PrivateKey>(sk, expanded_sk, pk);
++  (void)ikm;
++  throw std::runtime_error("not implemented");
+ }
+ 
+ bytes

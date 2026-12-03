@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-KEM key generation from a 64-byte seed (FIPS 203 Algorithms 13 and 16):
+      `KeyPairInternal::from_seed` and `KeyPairInternal::keygen` in
+      `src/hazardous/kem/ml_kem/internal/mod.rs`, which `KeyPair::try_from(&Seed)` and
+      `KeyPair::generate` of the three parameter sets call. The encapsulation and decapsulation
+      keys derived from a seed must be ML-KEM's.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The ML-KEM encapsulation (FIPS 203 Algorithms 17 and 14): `EncapKey::mlkem_encap_internal`
+      and `EncapKey::encrypt` in `src/hazardous/kem/ml_kem/internal/mod.rs`. The ciphertext and
+      shared secret for an encapsulation key and 32 bytes of randomness must be ML-KEM's.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The ML-KEM decapsulation (FIPS 203 Algorithms 18 and 15): `DecapKey::mlkem_decap_internal`
+      and `DecapKey::decrypt` in `src/hazardous/kem/ml_kem/internal/mod.rs`. The shared secret for
+      a decapsulation key and a ciphertext must be ML-KEM's, including the secret returned for a
+      ciphertext that is not valid.
+    hole_patch_path: holes/decaps.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The checks an ML-KEM key must pass to be accepted (FIPS 203 sections 7.2 and 7.3):
+      `PkeParameters::encapsulation_key_check` and `PkeParameters::decapsulation_key_check` in
+      `src/hazardous/kem/ml_kem/internal/mod.rs`, which `EncapsulationKey::from_slice` and
+      `DecapsulationKey::unchecked_from_slice` of the three parameter sets call. A key that is not
+      valid is refused with an error.
+    hole_patch_path: holes/key-encoding.patch

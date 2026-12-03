@@ -1,0 +1,103 @@
+diff --git a/ssh/mldsa_contract_test.go b/ssh/mldsa_contract_test.go
+new file mode 100644
+index 0000000..8621f52
+--- /dev/null
++++ b/ssh/mldsa_contract_test.go
+@@ -0,0 +1,97 @@
++//go:build go1.27 && !fips140v1.0
++
++package ssh
++
++import (
++	"crypto/mldsa"
++	"crypto/rand"
++	"slices"
++	"strings"
++	"testing"
++)
++
++func TestMLDSAContract(t *testing.T) {
++	if !slices.Equal(mldsaKeyAlgos, []string{"ssh-mldsa-44", "ssh-mldsa-65", "ssh-mldsa-87"}) {
++		t.Fatalf("mldsaKeyAlgos = %v", mldsaKeyAlgos)
++	}
++	if !slices.Equal([]string{KeyAlgoMLDSA44, KeyAlgoMLDSA65, KeyAlgoMLDSA87}, mldsaKeyAlgos) {
++		t.Fatal("KeyAlgoMLDSA44, KeyAlgoMLDSA65, KeyAlgoMLDSA87")
++	}
++	for algo, want := range map[string]mldsa.Parameters{
++		KeyAlgoMLDSA44: mldsa.MLDSA44(),
++		KeyAlgoMLDSA65: mldsa.MLDSA65(),
++		KeyAlgoMLDSA87: mldsa.MLDSA87(),
++	} {
++		params, err := mldsaParameters(algo)
++		if err != nil || params != want {
++			t.Fatalf("mldsaParameters(%q) = %v, %v", algo, params, err)
++		}
++	}
++	if _, err := mldsaParameters(KeyAlgoED25519); err == nil {
++		t.Fatal("mldsaParameters(KeyAlgoED25519)")
++	}
++
++	blob := Marshal(struct {
++		Name     string
++		KeyBytes []byte
++	}{KeyAlgoMLDSA65, nil})
++	if _, err := ParsePublicKey(blob); err == nil || !strings.Contains(err.Error(), "invalid ML-DSA") {
++		t.Fatalf("ParsePublicKey: %v", err)
++	}
++
++	key, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	pub, err := NewPublicKey(key.Public())
++	if err != nil {
++		t.Fatal(err)
++	}
++	authority, err := NewSignerFromKey(testPrivateKeys["ed25519"])
++	if err != nil {
++		t.Fatal(err)
++	}
++	cert := &Certificate{Key: pub, CertType: UserCert}
++	if err := cert.SignCert(rand.Reader, authority); err == nil ||
++		!strings.Contains(err.Error(), "no certificate algorithm defined") {
++		t.Fatalf("SignCert: %v", err)
++	}
++
++	for _, algos := range [][]string{
++		supportedHostKeyAlgos, defaultHostKeyAlgos, supportedPubKeyAuthAlgos, defaultPubKeyAuthAlgos,
++	} {
++		if !slices.Equal(algos[len(algos)-len(mldsaKeyAlgos):], mldsaKeyAlgos) {
++			t.Fatalf("%v does not end with %v", algos, mldsaKeyAlgos)
++		}
++	}
++
++	if _, err := NewPublicKey(&mldsa.PublicKey{}); err == nil {
++		t.Fatal("NewPublicKey(&mldsa.PublicKey{})")
++	}
++	if _, err := NewPublicKey((*mldsa.PublicKey)(nil)); err == nil {
++		t.Fatal("NewPublicKey((*mldsa.PublicKey)(nil))")
++	}
++	if _, err := NewSignerFromKey(&mldsa.PrivateKey{}); err == nil {
++		t.Fatal("NewSignerFromKey(&mldsa.PrivateKey{})")
++	}
++
++	signer, err := NewSignerFromKey(key)
++	if err != nil {
++		t.Fatal(err)
++	}
++	valid := &Certificate{
++		Key:             pub,
++		CertType:        UserCert,
++		ValidPrincipals: []string{"testuser"},
++		ValidBefore:     CertTimeInfinity,
++	}
++	if _, err := NewCertSigner(valid, signer); err == nil ||
++		!strings.Contains(err.Error(), "no certificate algorithm defined") {
++		t.Fatalf("NewCertSigner: %v", err)
++	}
++	checker := &CertChecker{IsUserAuthority: func(PublicKey) bool { return true }}
++	if err := checker.CheckCert("testuser", valid); err == nil ||
++		!strings.Contains(err.Error(), "no certificate algorithm defined") {
++		t.Fatalf("CheckCert: %v", err)
++	}
++}

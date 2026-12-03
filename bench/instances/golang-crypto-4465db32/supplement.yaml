@@ -1,0 +1,12 @@
+languages: []
+bucket: assisted
+crypto_change:
+  before: [DSA, ECDSA, Ed25519, RSA]
+  after: [ML-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: ''
+split_provenance: null
+problem_statement: Add the ssh-mldsa-44, ssh-mldsa-65 and ssh-mldsa-87 public key algorithms.

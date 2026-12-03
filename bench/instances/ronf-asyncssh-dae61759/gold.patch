@@ -1,0 +1,423 @@
+diff --git a/README.rst b/README.rst
+index bc3256e..c2796fb 100644
+--- a/README.rst
++++ b/README.rst
+@@ -46,6 +46,10 @@ Features
+ * Multiple SSH connections in a single event loop
+ * Byte and string based I/O with settable encoding
+ * A variety of `key exchange`__, `encryption`__, and `MAC`__ algorithms
++
++  * Including OpenSSH post-quantum kex algorithm
++    sntrup761x25519-sha512\@openssh.com
++
+ * Support for `gzip compression`__
+ 
+   * Including OpenSSH variant to delay compression until after auth
+@@ -143,6 +147,10 @@ functionality:
+ * Install gssapi from https://pypi.python.org/pypi/gssapi if you
+   want support for GSSAPI key exchange and authentication on UNIX.
+ 
++* Install liboqs from https://github.com/open-quantum-safe/liboqs
++  if you want support for the OpenSSH post-quantum key exchange
++  algorithm sntrup761x25519-sha512\@openssh.com.
++
+ * Install libsodium from https://github.com/jedisct1/libsodium
+   and libnacl from https://pypi.python.org/pypi/libnacl if you have
+   a version of OpenSSL older than 1.1.1b installed and you want
+@@ -186,8 +194,8 @@ Windows, you can run:
+ 
+ Note that you will still need to manually install the libsodium library
+ listed above for libnacl to work correctly and/or libnettle for UMAC
+-support. Unfortunately, since libsodium and libnettle are not Python
+-packages, they cannot be directly installed using pip.
++support. Unfortunately, since liboqs, libsodium, and libnettle are not
++Python packages, they cannot be directly installed using pip.
+ 
+ Installing the development branch
+ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+diff --git a/asyncssh/connection.py b/asyncssh/connection.py
+index 14d9143..e07cdd9 100644
+--- a/asyncssh/connection.py
++++ b/asyncssh/connection.py
+@@ -1667,7 +1667,7 @@ def _send_ext_info(self) -> None:
+ 
+         self.send_packet(MSG_EXT_INFO, packet)
+ 
+-    def send_newkeys(self, k: int, h: bytes) -> None:
++    def send_newkeys(self, k: bytes, h: bytes) -> None:
+         """Finish a key exchange and send a new keys message"""
+ 
+         if not self._session_id:
+diff --git a/asyncssh/crypto/__init__.py b/asyncssh/crypto/__init__.py
+index e671708..ef6c8e5 100644
+--- a/asyncssh/crypto/__init__.py
++++ b/asyncssh/crypto/__init__.py
+@@ -40,6 +40,10 @@
+ 
+ from .rsa import RSAPrivateKey, RSAPublicKey
+ 
++from .sntrup import sntrup761_available
++from .sntrup import sntrup761_pubkey_bytes, sntrup761_ciphertext_bytes
++from .sntrup import sntrup761_keypair, sntrup761_encaps, sntrup761_decaps
++
+ # Import chacha20-poly1305 cipher if available
+ from .chacha import ChachaCipher, chacha_available
+ 
+diff --git a/asyncssh/crypto/ed.py b/asyncssh/crypto/ed.py
+index e239beb..ea9a596 100644
+--- a/asyncssh/crypto/ed.py
++++ b/asyncssh/crypto/ed.py
+@@ -243,12 +243,16 @@ def get_public(self) -> bytes:
+             return self._priv_key.public_key().public_bytes(Encoding.Raw,
+                                                             PublicFormat.Raw)
+ 
+-        def get_shared(self, peer_public: bytes) -> int:
++        def get_shared_bytes(self, peer_public: bytes) -> bytes:
+             """Return the shared key from the peer's public key"""
+ 
+             peer_key = x25519.X25519PublicKey.from_public_bytes(peer_public)
+-            shared = self._priv_key.exchange(peer_key)
+-            return int.from_bytes(shared, 'big')
++            return self._priv_key.exchange(peer_key)
++
++        def get_shared(self, peer_public: bytes) -> int:
++            """Return the shared key from the peer's public key as bytes"""
++
++            return int.from_bytes(self.get_shared_bytes(peer_public), 'big')
+ else: # pragma: no cover
+     class Curve25519DH: # type: ignore
+         """Curve25519 Diffie Hellman implementation based on libnacl"""
+@@ -267,8 +271,8 @@ def get_public(self) -> bytes:
+ 
+             return public.raw
+ 
+-        def get_shared(self, peer_public: bytes) -> int:
+-            """Return the shared key from the peer's public key"""
++        def get_shared_bytes(self, peer_public: bytes) -> bytes:
++            """Return the shared key from the peer's public key as bytes"""
+ 
+             if len(peer_public) != _CURVE25519_BYTES:
+                 raise ValueError('Invalid curve25519 public key size')
+@@ -278,7 +282,12 @@ def get_shared(self, peer_public: bytes) -> int:
+             if _curve25519(shared, self._private, peer_public) != 0:
+                 raise ValueError('Curve25519 failed')
+ 
+-            return int.from_bytes(shared.raw, 'big')
++            return shared.raw
++
++        def get_shared(self, peer_public: bytes) -> int:
++            """Return the shared key from the peer's public key"""
++
++            return int.from_bytes(self.get_shared_bytes(peer_public), 'big')
+ 
+     try:
+         from libnacl import nacl
+diff --git a/asyncssh/crypto/sntrup.py b/asyncssh/crypto/sntrup.py
+new file mode 100644
+index 0000000..1927894
+--- /dev/null
++++ b/asyncssh/crypto/sntrup.py
+@@ -0,0 +1,82 @@
++# Copyright (c) 2022 by Ron Frederick <ronf@timeheart.net> and others.
++#
++# This program and the accompanying materials are made available under
++# the terms of the Eclipse Public License v2.0 which accompanies this
++# distribution and is available at:
++#
++#     http://www.eclipse.org/legal/epl-2.0/
++#
++# This program may also be made available under the following secondary
++# licenses when the conditions for such availability set forth in the
++# Eclipse Public License v2.0 are satisfied:
++#
++#    GNU General Public License, Version 2.0, or any later versions of
++#    that license
++#
++# SPDX-License-Identifier: EPL-2.0 OR GPL-2.0-or-later
++#
++# Contributors:
++#     Ron Frederick - initial implementation, API, and documentation
++
++"""A shim around liboqs for Streamlined NTRU Prime post-quantum encryption"""
++
++import ctypes
++import ctypes.util
++from typing import Tuple
++
++
++sntrup761_available = False
++
++sntrup761_pubkey_bytes = 1158
++sntrup761_privkey_bytes = 1763
++sntrup761_ciphertext_bytes = 1039
++sntrup761_secret_bytes = 32
++
++
++_oqs_lib = ctypes.util.find_library('oqs')
++
++if _oqs_lib: # pragma: no branch
++    _oqs = ctypes.cdll.LoadLibrary(_oqs_lib)
++
++    _sntrup761_keypair = _oqs.OQS_KEM_ntruprime_sntrup761_keypair
++    _sntrup761_encaps = _oqs.OQS_KEM_ntruprime_sntrup761_encaps
++    _sntrup761_decaps = _oqs.OQS_KEM_ntruprime_sntrup761_decaps
++
++    sntrup761_available = True
++
++
++def sntrup761_keypair() -> Tuple[bytes, bytes]:
++    """Make a SNTRUP761 key pair"""
++
++    pubkey = ctypes.create_string_buffer(sntrup761_pubkey_bytes)
++    privkey = ctypes.create_string_buffer(sntrup761_privkey_bytes)
++    _sntrup761_keypair(pubkey, privkey)
++
++    return pubkey.raw, privkey.raw
++
++
++def sntrup761_encaps(pubkey: bytes) -> Tuple[bytes, bytes]:
++    """Generate a random secret and encrypt it with a public key"""
++
++    if len(pubkey) != sntrup761_pubkey_bytes:
++        raise ValueError('Invalid SNTRUP761 public key')
++
++    ciphertext = ctypes.create_string_buffer(sntrup761_ciphertext_bytes)
++    secret = ctypes.create_string_buffer(sntrup761_secret_bytes)
++
++    _sntrup761_encaps(ciphertext, secret, pubkey)
++
++    return secret.raw, ciphertext.raw
++
++
++def sntrup761_decaps(ciphertext: bytes, privkey: bytes) -> bytes:
++    """Decrypt an encrypted secret using a private key"""
++
++    if len(ciphertext) != sntrup761_ciphertext_bytes:
++        raise ValueError('Invalid SNTRUP761 ciphertext')
++
++    secret = ctypes.create_string_buffer(sntrup761_secret_bytes)
++
++    _sntrup761_decaps(secret, ciphertext, privkey)
++
++    return secret.raw
+diff --git a/asyncssh/kex.py b/asyncssh/kex.py
+index 4560475..b1c14e2 100644
+--- a/asyncssh/kex.py
++++ b/asyncssh/kex.py
+@@ -26,7 +26,7 @@
+ 
+ from .logging import SSHLogger
+ from .misc import HashType
+-from .packet import MPInt, SSHPacketHandler
++from .packet import SSHPacketHandler
+ 
+ 
+ if TYPE_CHECKING:
+@@ -74,14 +74,14 @@ def logger(self) -> SSHLogger:
+ 
+         return self._logger
+ 
+-    def compute_key(self, k: int, h: bytes, x: bytes,
++    def compute_key(self, k: bytes, h: bytes, x: bytes,
+                     session_id: bytes, keylen: int) -> bytes:
+         """Compute keys from output of key exchange"""
+ 
+         key = b''
+         while len(key) < keylen:
+             hash_obj = self._hash_alg()
+-            hash_obj.update(MPInt(k))
++            hash_obj.update(k)
+             hash_obj.update(h)
+             hash_obj.update(key if key else x + session_id)
+             key += hash_obj.digest()
+diff --git a/asyncssh/kex_dh.py b/asyncssh/kex_dh.py
+index da00759..f0413ae 100644
+--- a/asyncssh/kex_dh.py
++++ b/asyncssh/kex_dh.py
+@@ -27,6 +27,9 @@
+ from .constants import DEFAULT_LANG
+ from .crypto import curve25519_available, curve448_available
+ from .crypto import Curve25519DH, Curve448DH, DH, ECDH
++from .crypto import sntrup761_available
++from .crypto import sntrup761_pubkey_bytes, sntrup761_ciphertext_bytes
++from .crypto import sntrup761_keypair, sntrup761_encaps, sntrup761_decaps
+ from .gss import GSSError
+ from .kex import Kex, register_kex_alg, register_gss_kex_alg
+ from .misc import HashType, KeyExchangeFailed, ProtocolError
+@@ -141,7 +144,7 @@ def _init_group(self, g: int, p: int) -> None:
+         self._g = g
+         self._p = p
+ 
+-    def _compute_hash(self, host_key_data: bytes, k: int) -> bytes:
++    def _compute_hash(self, host_key_data: bytes, k: bytes) -> bytes:
+         """Compute a hash of key information associated with the connection"""
+ 
+         hash_obj = self._hash_alg()
+@@ -150,7 +153,7 @@ def _compute_hash(self, host_key_data: bytes, k: int) -> bytes:
+         hash_obj.update(self._gex_data)
+         hash_obj.update(self._format_client_key())
+         hash_obj.update(self._format_server_key())
+-        hash_obj.update(MPInt(k))
++        hash_obj.update(k)
+         return hash_obj.digest()
+ 
+     def _parse_client_key(self, packet: SSHPacket) -> None:
+@@ -198,16 +201,16 @@ def _perform_init(self) -> None:
+ 
+         self._send_init()
+ 
+-    def _compute_client_shared(self) -> int:
++    def _compute_client_shared(self) -> bytes:
+         """Compute client shared key"""
+ 
+         if not 1 <= self._f < self._p:
+             raise ProtocolError('Kex DH f out of range')
+ 
+         assert self._dh is not None
+-        return self._dh.get_shared(self._f)
++        return MPInt(self._dh.get_shared(self._f))
+ 
+-    def _compute_server_shared(self) -> int:
++    def _compute_server_shared(self) -> bytes:
+         """Compute server shared key"""
+ 
+         if not 1 <= self._e < self._p:
+@@ -216,7 +219,7 @@ def _compute_server_shared(self) -> int:
+         self._dh = DH(self._g, self._p)
+         self._f = self._dh.get_public()
+ 
+-        return self._dh.get_shared(self._e)
++        return MPInt(self._dh.get_shared(self._e))
+ 
+     def _perform_reply(self, key: SigningKey, key_data: bytes) -> None:
+         """Compute server shared key and send reply message"""
+@@ -436,19 +439,19 @@ def _format_server_key(self) -> bytes:
+ 
+         return String(self._server_pub)
+ 
+-    def _compute_client_shared(self) -> int:
++    def _compute_client_shared(self) -> bytes:
+         """Compute client shared key"""
+ 
+         try:
+-            return self._priv.get_shared(self._server_pub)
++            return MPInt(self._priv.get_shared(self._server_pub))
+         except ValueError:
+             raise ProtocolError('Invalid ECDH server public key') from None
+ 
+-    def _compute_server_shared(self) -> int:
++    def _compute_server_shared(self) -> bytes:
+         """Compute server shared key"""
+ 
+         try:
+-            return self._priv.get_shared(self._client_pub)
++            return MPInt(self._priv.get_shared(self._client_pub))
+         except ValueError:
+             raise ProtocolError('Invalid ECDH client public key') from None
+ 
+@@ -464,6 +467,60 @@ def start(self) -> None:
+     }
+ 
+ 
++class _KexSNTRUP761(_KexECDH):
++    """Handler for Streamlined NTRU Prime post-quantum key exchange"""
++
++    def __init__(self, alg: bytes, conn: 'SSHConnection', hash_alg: HashType,
++                 *args: object):
++        super().__init__(alg, conn, hash_alg, Curve25519DH)
++
++        if conn.is_client():
++            sntrup_pub, self._sntrup_priv = sntrup761_keypair()
++            self._client_pub = sntrup_pub + self._client_pub
++
++    def _compute_client_shared(self) -> bytes:
++        """Compute client shared key"""
++
++        ciphertext = self._server_pub[:sntrup761_ciphertext_bytes]
++        curve25519_pub = self._server_pub[sntrup761_ciphertext_bytes:]
++
++        try:
++            sntrup_secret = sntrup761_decaps(ciphertext, self._sntrup_priv)
++        except ValueError:
++            raise ProtocolError('Invalid SNTRUP server ciphertext') from None
++
++        try:
++            priv = cast(Curve25519DH, self._priv)
++            curve25519_shared = priv.get_shared_bytes(curve25519_pub)
++        except ValueError:
++            raise ProtocolError('Invalid ECDH server public key') from None
++
++        return String(self._hash_alg(sntrup_secret +
++                                     curve25519_shared).digest())
++
++    def _compute_server_shared(self) -> bytes:
++        """Compute server shared key"""
++
++        sntrup_pub = self._client_pub[:sntrup761_pubkey_bytes]
++        curve25519_pub = self._client_pub[sntrup761_pubkey_bytes:]
++
++        try:
++            sntrup_secret, ciphertext = sntrup761_encaps(sntrup_pub)
++        except ValueError:
++            raise ProtocolError('Invalid SNTRUP client public key') from None
++
++        try:
++            priv = cast(Curve25519DH, self._priv)
++            curve25519_shared = priv.get_shared_bytes(curve25519_pub)
++        except ValueError:
++            raise ProtocolError('Invalid ECDH client public key') from None
++
++        self._server_pub = ciphertext + self._server_pub
++
++        return String(self._hash_alg(sntrup_secret +
++                                     curve25519_shared).digest())
++
++
+ class _KexGSSBase(_KexDHBase):
+     """Handler for GSS key exchange"""
+ 
+@@ -681,6 +738,10 @@ class _KexGSSECDH(_KexGSSBase, _KexECDH):
+ 
+ 
+ if curve25519_available: # pragma: no branch
++    if sntrup761_available: # pragma: no branch
++        register_kex_alg(b'sntrup761x25519-sha512@openssh.com', _KexSNTRUP761,
++                         sha512, (), True)
++
+     register_kex_alg(b'curve25519-sha256', _KexECDH, sha256,
+                      (Curve25519DH,), True)
+     register_kex_alg(b'curve25519-sha256@libssh.org', _KexECDH, sha256,
+diff --git a/asyncssh/kex_rsa.py b/asyncssh/kex_rsa.py
+index de678c5..3e28dc6 100644
+--- a/asyncssh/kex_rsa.py
++++ b/asyncssh/kex_rsa.py
+@@ -142,7 +142,7 @@ def _process_secret(self, _pkttype: int, _pktid: int,
+ 
+         self.send_packet(MSG_KEXRSA_DONE, String(sig))
+ 
+-        self._conn.send_newkeys(self._k, h)
++        self._conn.send_newkeys(MPInt(self._k), h)
+ 
+     def _process_done(self, _pkttype: int, _pktid: int,
+                       packet: SSHPacket) -> None:
+@@ -161,7 +161,7 @@ def _process_done(self, _pkttype: int, _pktid: int,
+         if not host_key.verify(h, sig):
+             raise KeyExchangeFailed('Key exchange hash mismatch')
+ 
+-        self._conn.send_newkeys(self._k, h)
++        self._conn.send_newkeys(MPInt(self._k), h)
+ 
+     _packet_handlers = {
+         MSG_KEXRSA_PUBKEY: _process_pubkey,
+diff --git a/docs/api.rst b/docs/api.rst
+index def940b..8a7ca1b 100644
+--- a/docs/api.rst
++++ b/docs/api.rst
+@@ -2191,6 +2191,7 @@ by AsyncSSH:
+   | gss-group17-sha512
+   | gss-group18-sha512
+   | gss-group14-sha1
++  | sntrup761x25519-sha512\@openssh.com
+   | curve25519-sha256
+   | curve25519-sha256\@libssh.org
+   | curve448-sha512

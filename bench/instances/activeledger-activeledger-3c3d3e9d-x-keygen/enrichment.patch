@@ -1,0 +1,37 @@
+diff --git a/tests/post-quantum-own-keygen.test.ts b/tests/post-quantum-own-keygen.test.ts
+new file mode 100644
+index 0000000..ad354b4
+--- /dev/null
++++ b/tests/post-quantum-own-keygen.test.ts
+@@ -0,0 +1,31 @@
++import { expect } from "chai";
++import "mocha";
++import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
++import { falcon512 } from "@noble/post-quantum/falcon.js";
++import { ActiveCrypto } from "../packages/crypto/src";
++
++// generate() is checked against the library directly: the pair it returns must be a
++// coherent key pair, shown by signing with one half and verifying with the other, so
++// these tests do not depend on KeyPair's own sign, verify or key loading.
++const ALGOS: { [t: string]: any } = { "ml-dsa-65": ml_dsa65, "falcon-512": falcon512 };
++
++describe("own: post-quantum key generation", () => {
++  for (const type of Object.keys(ALGOS)) {
++    it(`${type} generate() returns a matching public and private key`, () => {
++      const keys = new ActiveCrypto.KeyPair(type).generate();
++      const pub = new Uint8Array(Buffer.from(keys.pub.pkcs8pem, "base64"));
++      const prv = new Uint8Array(Buffer.from(keys.prv.pkcs8pem, "base64"));
++      const algo = ALGOS[type];
++      expect(pub.length).to.equal(algo.lengths.publicKey);
++      expect(prv.length).to.equal(algo.lengths.secretKey);
++      const msg = new Uint8Array(Buffer.from("own keygen check"));
++      expect(algo.verify(algo.sign(msg, prv), msg, pub)).to.equal(true);
++    });
++
++    it(`${type} generate() gives a different pair every time`, () => {
++      const a = new ActiveCrypto.KeyPair(type).generate();
++      const b = new ActiveCrypto.KeyPair(type).generate();
++      expect(a.pub.pkcs8pem).to.not.equal(b.pub.pkcs8pem);
++    });
++  }
++});

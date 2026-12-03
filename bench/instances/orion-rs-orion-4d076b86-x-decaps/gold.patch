@@ -1,0 +1,102 @@
+diff --git a/src/hazardous/kem/ml_kem/internal/mod.rs b/src/hazardous/kem/ml_kem/internal/mod.rs
+index 8d6efc2..01baebd 100644
+--- a/src/hazardous/kem/ml_kem/internal/mod.rs
++++ b/src/hazardous/kem/ml_kem/internal/mod.rs
+@@ -623,8 +623,49 @@ impl<
+     ///
+     /// k \in [2, 3, 4]
+     fn decrypt(&self, c: &[u8]) -> Result<[u8; 32], UnknownCryptoError> {
++        debug_assert_eq!(Pke::K, K);
++        debug_assert_eq!(c.len(), Pke::CIPHERTEXT_SIZE);
++
++        // Step 1:
++        let c1 = &c[..Pke::ENCODE_SIZE_D_U * Pke::K];
++        // Step 2:
++        let c2 = &c[Pke::ENCODE_SIZE_D_U * Pke::K..Pke::CIPHERTEXT_SIZE];
++
++        // Step 3:
++        let mut u = [RingElement::zero(); K];
++        for (c1_part, u_poly) in c1
++            .chunks(Pke::ENCODE_SIZE_D_U)
++            .take(Pke::K)
++            .zip(u.iter_mut())
++        {
++            Pke::decode_du(c1_part, &mut u_poly.coefficients);
++            for fe in u_poly.coefficients.iter_mut() {
++                *fe = FieldElement::decompress(fe.0, Pke::D_U);
++            }
++        }
++
++        // Step 4:
++        let mut v = RingElement::zero();
++        Pke::decode_dv(c2, &mut v.coefficients);
++        for fe in v.coefficients.iter_mut() {
++            *fe = FieldElement::decompress(fe.0, Pke::D_V);
++        }
++
++        // Step 6:
++        let mut product = RingElementNTT::zero();
++        for (sh, ue) in self.s_hat.iter().zip(u.iter()) {
++            product += *sh * to_ntt(ue);
++        }
++
++        let mut w = v - inverse_ntt(&product);
++        product.zeroize();
++        let mut m = [0u8; 32];
++        for fe in w.coefficients.iter_mut() {
++            *fe = FieldElement::new(fe.compress(1));
++        }
++        ByteSerialization::encode_1(&w.coefficients, &mut m);
++
++        Ok(m)
+-        let _ = c;
+-        Err(UnknownCryptoError)
+     }
+ 
+     /// FIPS-203, Algorithm 18.
+@@ -636,8 +677,43 @@ impl<
+         c: &[u8],
+         c_prime: &mut [u8],
+     ) -> Result<[u8; 32], UnknownCryptoError> {
++        debug_assert_eq!(c.len(), Pke::CIPHERTEXT_SIZE);
++
++        // Step 1:
++        let dk_pke = &self.bytes[0..ENCODE_SIZE_POLY * Pke::K];
++        // Step 2:
++        let ek_pke = &self.bytes[dk_pke.len()..(768 * Pke::K) + 32];
++        // Step 3:
++        let h = &self.bytes[dk_pke.len() + ek_pke.len()..(768 * Pke::K) + 64];
++        // Step 4:
++        let z = &self.bytes[dk_pke.len() + ek_pke.len() + h.len()..(768 * Pke::K) + 96];
++
++        // Step 5:
++        let m = self.decrypt(c)?;
++
++        // Step 6:
++        let (mut k, r) = g(&[&m, h]);
++
++        // Step 7:
++        let mut k_bar = Zeroizing::new([0u8; 32]);
++        let mut xof = shake256::Shake256::new();
++        xof.absorb(z)?;
++        xof.absorb(c)?;
++        xof.squeeze(k_bar.as_mut())?;
++
++        // Step 8:
++        let ek = EncapKey::<K, ENCODED_SIZE_EK, Pke>::from_slice(ek_pke)?;
++        ek.encrypt(&m, r.as_ref(), c_prime)?;
++
++        // Step 9:
++        let ct_choice = c.ct_ne(c_prime);
++        c_prime.zeroize(); // Discard c_prime, as we only need it as a buffer.
++
++        for (x, y) in k.iter_mut().zip(k_bar.iter()) {
++            u8::conditional_assign(x, y, ct_choice);
++        }
++
++        Ok(k)
+-        let _ = (c, c_prime);
+-        Err(UnknownCryptoError)
+     }
+ 
+     pub(crate) fn unprotected_as_bytes(&self) -> &[u8] {

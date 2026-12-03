@@ -1,0 +1,84 @@
+diff --git a/src/types/params/public/ml_dsa65_ed25519.rs b/src/types/params/public/ml_dsa65_ed25519.rs
+index d1749cd..a420352 100644
+--- a/src/types/params/public/ml_dsa65_ed25519.rs
++++ b/src/types/params/public/ml_dsa65_ed25519.rs
+@@ -16,32 +16,19 @@ impl Eq for MlDsa65Ed25519PublicParams {}
+ 
+ impl MlDsa65Ed25519PublicParams {
+     /// <https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-part-for-ed2>
+-    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
+-        // ed25519 public key
+-        let p = i.read_array::<32>()?;
+-        let ed25519 = ed25519_dalek::VerifyingKey::from_bytes(&p)?;
+-
+-        // ML DSA key
+-        let p = i.read_array_boxed::<1952>()?;
+-        let mut boxed = Box::new(ml_dsa::EncodedVerifyingKey::<MlDsa65>::default());
+-        boxed.copy_from_slice(&p[..]);
+-        let ml_dsa = ml_dsa::VerifyingKey::decode(&boxed);
+-
+-        Ok(Self {
+-            ed25519,
+-            ml_dsa: Box::new(ml_dsa),
+-        })
++    pub fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
++        drop(i);
++        unimplemented!()
+     }
+ }
+ 
+ impl Serialize for MlDsa65Ed25519PublicParams {
+     fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
+-        writer.write_all(&self.ed25519.as_bytes()[..])?;
+-        writer.write_all(&self.ml_dsa.encode()[..])?;
+-        Ok(())
++        let _ = writer;
++        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
+-        32 + 1952
++        unimplemented!()
+     }
+ }
+diff --git a/src/types/params/public/ml_dsa87_ed448.rs b/src/types/params/public/ml_dsa87_ed448.rs
+index 0cdcf88..49d619d 100644
+--- a/src/types/params/public/ml_dsa87_ed448.rs
++++ b/src/types/params/public/ml_dsa87_ed448.rs
+@@ -15,30 +15,19 @@ pub struct MlDsa87Ed448PublicParams {
+ impl Eq for MlDsa87Ed448PublicParams {}
+ 
+ impl MlDsa87Ed448PublicParams {
+-    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
+-        // ed448 public key
+-        let p = i.read_array::<57>()?;
+-        let ed448 = cx448::VerifyingKey::from_bytes(&p)?;
+-
+-        // ML DSA key
+-        let p = i.read_array::<2592>()?;
+-        let ml_dsa = ml_dsa::VerifyingKey::decode(&(p.into()));
+-
+-        Ok(Self {
+-            ed448,
+-            ml_dsa: Box::new(ml_dsa),
+-        })
++    pub fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
++        drop(i);
++        unimplemented!()
+     }
+ }
+ 
+ impl Serialize for MlDsa87Ed448PublicParams {
+     fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
+-        writer.write_all(&self.ed448.as_bytes()[..])?;
+-        writer.write_all(&self.ml_dsa.encode()[..])?;
+-        Ok(())
++        let _ = writer;
++        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
+-        57 + 2592
++        unimplemented!()
+     }
+ }

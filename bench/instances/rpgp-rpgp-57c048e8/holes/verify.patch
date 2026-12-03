@@ -1,0 +1,78 @@
+diff --git a/src/crypto/slh_dsa_shake128f.rs b/src/crypto/slh_dsa_shake128f.rs
+index 378f5b0..d6831a1 100644
+--- a/src/crypto/slh_dsa_shake128f.rs
++++ b/src/crypto/slh_dsa_shake128f.rs
+@@ -76,19 +76,6 @@ pub fn verify(
+     hashed: &[u8],
+     sig_bytes: &[u8],
+ ) -> Result<()> {
+-    ensure!(
+-        ![
+-            HashAlgorithm::Md5,
+-            HashAlgorithm::Ripemd160,
+-            HashAlgorithm::Sha1
+-        ]
+-        .contains(&hash),
+-        "invalid hash algorithm"
+-    );
+-    ensure_eq!(sig_bytes.len(), 17088, "invalid signature length");
+-
+-    let sig = slh_dsa::Signature::<Shake128f>::try_from(sig_bytes)?;
+-    key.verify(hashed, &sig)?;
+-
+-    Ok(())
++    let _ = (key, hash, hashed, sig_bytes);
++    unimplemented!()
+ }
+diff --git a/src/crypto/slh_dsa_shake128s.rs b/src/crypto/slh_dsa_shake128s.rs
+index f6449c6..cd038b3 100644
+--- a/src/crypto/slh_dsa_shake128s.rs
++++ b/src/crypto/slh_dsa_shake128s.rs
+@@ -76,19 +76,6 @@ pub fn verify(
+     hashed: &[u8],
+     sig_bytes: &[u8],
+ ) -> Result<()> {
+-    ensure!(
+-        ![
+-            HashAlgorithm::Md5,
+-            HashAlgorithm::Ripemd160,
+-            HashAlgorithm::Sha1
+-        ]
+-        .contains(&hash),
+-        "invalid hash algorithm"
+-    );
+-    ensure_eq!(sig_bytes.len(), 7856, "invalid signature length");
+-
+-    let sig = slh_dsa::Signature::<Shake128s>::try_from(sig_bytes)?;
+-    key.verify(hashed, &sig)?;
+-
+-    Ok(())
++    let _ = (key, hash, hashed, sig_bytes);
++    unimplemented!()
+ }
+diff --git a/src/crypto/slh_dsa_shake256s.rs b/src/crypto/slh_dsa_shake256s.rs
+index 847c811..ef10b9b 100644
+--- a/src/crypto/slh_dsa_shake256s.rs
++++ b/src/crypto/slh_dsa_shake256s.rs
+@@ -76,19 +76,6 @@ pub fn verify(
+     hashed: &[u8],
+     sig_bytes: &[u8],
+ ) -> Result<()> {
+-    ensure!(
+-        ![
+-            HashAlgorithm::Md5,
+-            HashAlgorithm::Ripemd160,
+-            HashAlgorithm::Sha1
+-        ]
+-        .contains(&hash),
+-        "invalid hash algorithm"
+-    );
+-    ensure_eq!(sig_bytes.len(), 29792, "invalid signature length");
+-
+-    let sig = slh_dsa::Signature::<Shake256s>::try_from(sig_bytes)?;
+-    key.verify(hashed, &sig)?;
+-
+-    Ok(())
++    let _ = (key, hash, hashed, sig_bytes);
++    unimplemented!()
+ }

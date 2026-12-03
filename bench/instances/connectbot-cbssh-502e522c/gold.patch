@@ -1,0 +1,1052 @@
+diff --git a/README.md b/README.md
+index ce15aa6..dec15f7 100644
+--- a/README.md
++++ b/README.md
+@@ -33,10 +33,10 @@ that runs in reaction to state changes.
+ 
+ ## Algorithm Support
+ 
+-The library supports a wide range of modern SSH algorithms, including:
++The library supports a wide range of post-quantum and other modern SSH algorithms, including:
+ 
+ - **Authentication**: `publickey` (including FIDO2/SK), `password`, `keyboard-interactive`
+-- **Host Keys**: Ed25519, Ed448, ECDSA, RSA (SHA-2)
++- **Host Keys**: ML-DSA hybrid, Ed25519, Ed448, ECDSA, RSA (SHA-2)
+ - **Key Exchange**: ML-KEM hybrid, Curve25519, ECDH, DH groups 14/16/18,
+   DH group-exchange
+ - **Encryption**: ChaCha20-Poly1305, AES-GCM, AES-CTR
+diff --git a/docs/ALGORITHMS.md b/docs/ALGORITHMS.md
+index b8acc0a..d934c29 100644
+--- a/docs/ALGORITHMS.md
++++ b/docs/ALGORITHMS.md
+@@ -29,6 +29,10 @@ base-key algorithm is used.
+ 
+ ## Host Keys
+ 
++- `ssh-mldsa44-ed25519` ([SSH composite signatures draft](https://datatracker.ietf.org/doc/draft-ietf-sshm-composite-sigs/00/)) — requires platform support
++- `ssh-mldsa-44` ([SSH ML-DSA draft](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/08/)) — requires platform support, opt-in
++- `ssh-mldsa-65` ([SSH ML-DSA draft](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/08/)) — requires platform support, opt-in
++- `ssh-mldsa-87` ([SSH ML-DSA draft](https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/08/)) — requires platform support, opt-in
+ - `ssh-ed25519` ([RFC 8709](https://tools.ietf.org/html/rfc8709))
+ - `ssh-ed448` ([RFC 8709](https://tools.ietf.org/html/rfc8709))
+ - `ecdsa-sha2-nistp256` ([RFC 5656](https://tools.ietf.org/html/rfc5656#section-3))
+@@ -38,6 +42,15 @@ base-key algorithm is used.
+ - `rsa-sha2-256` ([RFC 8332](https://tools.ietf.org/html/rfc8332#section-3))
+ - `ssh-rsa` ([RFC 4253](https://tools.ietf.org/html/rfc4253#section-8.1)) — **legacy opt-in**
+ 
++ML-DSA requires a capable installed JCA provider. On Android, call Google Play
++Services' `ProviderInstaller.installIfNeeded` before creating `SshClientConfig`
++to use its updated security provider. The composite is preferred automatically
++when available; pure ML-DSA host keys require an explicit `hostKeyAlgorithms` setting.
++
++Pure ML-DSA does not have a defined OpenSSH private-key layout; use PKCS#8 PEM.
++ML-DSA PEM imports require an embedded public key or an appended `PUBLIC KEY`
++PEM block.
++
+ ## Key Exchange
+ 
+ - `mlkem768x25519-sha256` ([RFC 10042](https://datatracker.ietf.org/doc/html/rfc10042#section-2.3.3))
+diff --git a/docs/agents/testing.md b/docs/agents/testing.md
+index 636b915..4c7a724 100644
+--- a/docs/agents/testing.md
++++ b/docs/agents/testing.md
+@@ -10,9 +10,9 @@ real SSH servers in Docker. All require Docker to be running.
+ 
+ | Test class | Server | Docker resource dir | Port | Wait log pattern |
+ |---|---|---|---|---|
+-| `SshClientIntegrationTest` | OpenSSH 9.9p2 | `openssh-server/` | 22 | `Server listening` |
+-| `PortForwardingIntegrationTest` | OpenSSH 9.9p2 | `openssh-server/` | 22 | `Server listening` |
+-| `SftpClientIntegrationTest` | OpenSSH 9.9p2 | `openssh-server/` | 22 | `Server listening` |
++| `SshClientIntegrationTest` | OpenSSH 10.6p1 | `openssh-server/` | 22 | `Server listening` |
++| `PortForwardingIntegrationTest` | OpenSSH 10.6p1 | `openssh-server/` | 22 | `Server listening` |
++| `SftpClientIntegrationTest` | OpenSSH 10.6p1 | `openssh-server/` | 22 | `Server listening` |
+ | `AsyncSshCompatibilityTest` | AsyncSSH (Python) | `asyncssh-server/` | 8022 | `LISTENER READY` |
+ | `DropbearCompatibilityTest` | Dropbear | `dropbear-server/` | 22 | `Not backgrounding` |
+ 
+@@ -29,6 +29,10 @@ are injected into the Docker build via `withFileFromClasspath`.
+ 
+ ## Known Compatibility Issues
+ 
++- **ML-DSA**: Conscrypt and Bouncy Castle are JVM test-only dependencies. Composite tests
++  temporarily register Conscrypt and remove it in `finally`; annotate such tests with
++  `@ResourceLock("JCA_PROVIDERS")`. Bouncy Castle independently checks component signatures.
++
+ - **Dropbear + RSA pubkey auth**: Dropbear rejects RSA public key authentication. The `rsa_unencrypted` key is excluded from Dropbear pubkey tests.
+ - **AsyncSSH + legacy algorithms**: AsyncSSH disables legacy algorithms by default. The server's `create_server()` call in `server.py` explicitly enables them (CBC ciphers, DH group1, hmac-sha1, etc.).
+ - **AsyncSSH + ML-KEM**: AsyncSSH requires the `liboqs` C library for post-quantum kex (`mlkem768x25519-sha256`). This is not installed in the test Docker image, so ML-KEM is only tested against Dropbear.
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index b97edd8..465fb20 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -8,6 +8,8 @@ kstatemachine = "0.38.1"
+ ktor = "3.6.0"
+ slf4j = "2.0.20"
+ tink = "1.23.0"
++conscrypt = "2.7.0"
++bouncycastle = "1.86"
+ kyber = "2.1.0"
+ # Keccak 2.3.0 requires Java 21; retain Java 17 compatibility.
+ keccak = { strictly = "2.5.0" }
+@@ -34,6 +36,8 @@ kstatemachine = { module = "io.github.nsk90:kstatemachine-jvm", version.ref = "k
+ ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
+ slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+ tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
++conscrypt-test = { module = "org.conscrypt:conscrypt-openjdk-uber", version.ref = "conscrypt" }
++bouncycastle-test = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+ kyber = { module = "asia.hombre:kyber", version.ref = "kyber" }
+ keccak = { module = "asia.hombre:keccak-jvm", version.ref = "keccak" }
+ jbcrypt = { module = "org.connectbot:jbcrypt", version.ref = "jbcrypt" }
+diff --git a/gradle/verification-metadata.xml b/gradle/verification-metadata.xml
+index 8dbedc7..1dd1fc3 100644
+--- a/gradle/verification-metadata.xml
++++ b/gradle/verification-metadata.xml
+@@ -5,6 +5,7 @@
+       <verify-signatures>true</verify-signatures>
+       <keyring-format>armored</keyring-format>
+       <ignored-keys>
++         <ignored-key id="655CCC51B9BD2C38" reason="Key couldn't be downloaded from any key server"/>
+          <ignored-key id="689CBE64F4BC997F" reason="Key couldn't be downloaded from any key server"/>
+       </ignored-keys>
+       <trusted-keys>
+@@ -571,6 +572,14 @@
+             <pgp value="7510899FD19227B38B6907B2B4D6B92E9CABB6C3"/>
+          </artifact>
+       </component>
++      <component group="org.conscrypt" name="conscrypt-openjdk-uber" version="2.7.0">
++         <artifact name="conscrypt-openjdk-uber-2.7.0.jar">
++            <sha256 value="a82c2efe7d75df6cb077cb72a3cbd9bb437fb9624d62b469013f10114b0cffa4" origin="Generated by Gradle" reason="A key couldn't be downloaded"/>
++         </artifact>
++         <artifact name="conscrypt-openjdk-uber-2.7.0.pom">
++            <sha256 value="190acba35a21e16d30dec6942819ed6d806f50d733b41f940b521dfe32564d8b" origin="Generated by Gradle" reason="A key couldn't be downloaded"/>
++         </artifact>
++      </component>
+       <component group="org.cyclonedx" name="cyclonedx-core-java" version="11.0.1">
+          <artifact name="cyclonedx-core-java-11.0.1.jar">
+             <pgp value="DC61AE5DFD409C64F592AC1A6FD54E1F311B47E9"/>
+diff --git a/protocol/src/main/resources/kaitai/openssh_mldsa_ed25519_private_key.ksy b/protocol/src/main/resources/kaitai/openssh_mldsa_ed25519_private_key.ksy
+new file mode 100644
+index 0000000..87e306b
+--- /dev/null
++++ b/protocol/src/main/resources/kaitai/openssh_mldsa_ed25519_private_key.ksy
+@@ -0,0 +1,16 @@
++meta:
++  id: openssh_mldsa_ed25519_private_key
++  endian: be
++doc: OpenSSH ML-DSA-44/Ed25519 private key fields, following the key type string.
++doc-ref: https://github.com/openssh/openssh-portable/blob/V_10_6_P1/ssh-mldsa-eddsa.c
++seq:
++- id: len_public_key
++  type: u4
++  valid: 1344
++- id: public_key
++  size: len_public_key
++- id: len_private_key
++  type: u4
++  valid: 64
++- id: private_key
++  size: len_private_key
+diff --git a/protocol/src/main/resources/kaitai/ssh.ksy b/protocol/src/main/resources/kaitai/ssh.ksy
+index fcc3398..c63405a 100644
+--- a/protocol/src/main/resources/kaitai/ssh.ksy
++++ b/protocol/src/main/resources/kaitai/ssh.ksy
+@@ -56,6 +56,9 @@ meta:
+   - ssh_ed25519_signature_blob
+   - ssh_ed448_public_key_blob
+   - ssh_ed448_signature_blob
++  - ssh_mldsa_public_key_blob
++  - ssh_mldsa_signature_blob
++  - openssh_mldsa_ed25519_private_key
+   - ssh_msg_channel_close
+   - ssh_msg_channel_data
+   - ssh_msg_channel_eof
+diff --git a/protocol/src/main/resources/kaitai/ssh_mldsa_public_key_blob.ksy b/protocol/src/main/resources/kaitai/ssh_mldsa_public_key_blob.ksy
+new file mode 100644
+index 0000000..b1a4a6b
+--- /dev/null
++++ b/protocol/src/main/resources/kaitai/ssh_mldsa_public_key_blob.ksy
+@@ -0,0 +1,14 @@
++meta:
++  id: ssh_mldsa_public_key_blob
++  endian: be
++params:
++- id: expected_size
++  type: u4
++doc-ref: https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/08/
++doc: Fixed-size raw ML-DSA or ML-DSA-44/Ed25519 key in an SSH string.
++seq:
++- id: len_key
++  type: u4
++  valid: expected_size
++- id: key
++  size: len_key
+diff --git a/protocol/src/main/resources/kaitai/ssh_mldsa_signature_blob.ksy b/protocol/src/main/resources/kaitai/ssh_mldsa_signature_blob.ksy
+new file mode 100644
+index 0000000..37603cc
+--- /dev/null
++++ b/protocol/src/main/resources/kaitai/ssh_mldsa_signature_blob.ksy
+@@ -0,0 +1,14 @@
++meta:
++  id: ssh_mldsa_signature_blob
++  endian: be
++params:
++- id: expected_size
++  type: u4
++doc-ref: https://datatracker.ietf.org/doc/draft-sfluhrer-ssh-mldsa/08/
++doc: Fixed-size raw ML-DSA or ML-DSA-44/Ed25519 signature in an SSH string.
++seq:
++- id: len_signature
++  type: u4
++  valid: expected_size
++- id: signature
++  size: len_signature
+diff --git a/protocol/src/main/resources/kaitai/ssh_public_key.ksy b/protocol/src/main/resources/kaitai/ssh_public_key.ksy
+index 945fd25..3df9208 100644
+--- a/protocol/src/main/resources/kaitai/ssh_public_key.ksy
++++ b/protocol/src/main/resources/kaitai/ssh_public_key.ksy
+@@ -3,6 +3,7 @@ meta:
+   endian: be
+   imports:
+   - byte_string
++  - ssh_mldsa_public_key_blob
+   - ecdsa_public_key_blob
+   - ssh_dss_public_key_blob
+   - ssh_ed25519_public_key_blob
+@@ -36,4 +37,8 @@ seq:
+       '"ssh-ed448"': ssh_ed448_public_key_blob
+       '"sk-ssh-ed25519@openssh.com"': sk_ed25519_public_key_blob
+       '"sk-ecdsa-sha2-nistp256@openssh.com"': sk_ecdsa_p256_public_key_blob
++      '"ssh-mldsa-44"': ssh_mldsa_public_key_blob(1312)
++      '"ssh-mldsa-65"': ssh_mldsa_public_key_blob(1952)
++      '"ssh-mldsa-87"': ssh_mldsa_public_key_blob(2592)
++      '"ssh-mldsa44-ed25519"': ssh_mldsa_public_key_blob(1344)
+       _: byte_string
+diff --git a/protocol/src/main/resources/kaitai/ssh_signature.ksy b/protocol/src/main/resources/kaitai/ssh_signature.ksy
+index 381ea33..6c8f68e 100644
+--- a/protocol/src/main/resources/kaitai/ssh_signature.ksy
++++ b/protocol/src/main/resources/kaitai/ssh_signature.ksy
+@@ -3,6 +3,7 @@ meta:
+   endian: be
+   imports:
+   - byte_string
++  - ssh_mldsa_signature_blob
+   - ecdsa_signature_blob
+   - ssh_dss_signature_blob
+   - ssh_ed25519_signature_blob
+@@ -38,4 +39,8 @@ seq:
+       '"ssh-ed448"': ssh_ed448_signature_blob
+       '"sk-ssh-ed25519@openssh.com"': sk_ed25519_signature_blob
+       '"sk-ecdsa-sha2-nistp256@openssh.com"': sk_ecdsa_p256_signature_blob
++      '"ssh-mldsa-44"': ssh_mldsa_signature_blob(2420)
++      '"ssh-mldsa-65"': ssh_mldsa_signature_blob(3309)
++      '"ssh-mldsa-87"': ssh_mldsa_signature_blob(4627)
++      '"ssh-mldsa44-ed25519"': ssh_mldsa_signature_blob(2484)
+       _: byte_string
+diff --git a/sshlib/build.gradle.kts b/sshlib/build.gradle.kts
+index 0986343..56db675 100644
+--- a/sshlib/build.gradle.kts
++++ b/sshlib/build.gradle.kts
+@@ -52,6 +52,8 @@ dependencies {
+     testImplementation(libs.kotlinx.coroutines.test)
+     testImplementation(libs.equalsverifier)
+     testImplementation(libs.mockk)
++    testImplementation(libs.conscrypt.test)
++    testImplementation(libs.bouncycastle.test)
+ 
+     // Integration test dependencies
+     testImplementation(libs.junit.jupiter.api)
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/SshKeys.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/SshKeys.kt
+index 62a0b0c..643ea38 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/SshKeys.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/SshKeys.kt
+@@ -38,6 +38,11 @@ object SshKeys {
+      * - PEM/PKCS#1 RSA (`BEGIN RSA PRIVATE KEY`)
+      * - PEM/SEC1 EC (`BEGIN EC PRIVATE KEY`)
+      * - PKCS#8 (`BEGIN PRIVATE KEY`)
++     * - ML-DSA-44/Ed25519 composite keys in OpenSSH or PKCS#8 format
++     * - Pure ML-DSA keys in PKCS#8 format
++     *
++     * ML-DSA requires a capable installed provider. PKCS#8 must include the public
++     * key (RFC 5958), or be followed by a matching `BEGIN PUBLIC KEY` PEM block.
+      *
+      * @param pem Private key contents as a string
+      * @param password Passphrase for encrypted keys, or null if unencrypted
+@@ -52,10 +57,11 @@ object SshKeys {
+      * - RSA keys are encoded as PKCS#1 (`BEGIN RSA PRIVATE KEY`)
+      * - EC keys are encoded as SEC1 (`BEGIN EC PRIVATE KEY`)
+      * - Ed25519 keys are encoded as PKCS#8 (`BEGIN PRIVATE KEY`)
++     * - ML-DSA and composite keys use PKCS#8 with an embedded public key (RFC 5958)
+      *
+      * @param keyPair JCA key pair to encode
+      * @param password Optional passphrase to encrypt the key. RSA and EC use legacy
+-     *   PEM AES-256-CBC encryption; Ed25519 uses PBES2 encrypted PKCS#8.
++     *   PEM AES-256-CBC encryption; Ed25519 and ML-DSA use PBES2 encrypted PKCS#8.
+      * @return PEM-encoded private key string
+      * @throws SshException if the key type is unsupported
+      */
+@@ -63,6 +69,8 @@ object SshKeys {
+ 
+     /**
+      * Encode a [KeyPair] to OpenSSH format (`BEGIN OPENSSH PRIVATE KEY`).
++     * ML-DSA-44/Ed25519 composites require exportable seeds. Pure ML-DSA has no
++     * defined OpenSSH private-key layout; use [encodePemPrivateKey] instead.
+      *
+      * @param keyPair JCA key pair to encode
+      * @param password Optional passphrase to encrypt the key (AES-256-CTR with bcrypt KDF)
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/SshSigning.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/SshSigning.kt
+index ec93aa8..3797669 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/SshSigning.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/SshSigning.kt
+@@ -1,6 +1,6 @@
+ /*
+  * ConnectBot SSH Library
+- * Copyright 2025 Kenny Root
++ * Copyright 2025-2026 Kenny Root
+  *
+  * Licensed under the Apache License, Version 2.0 (the "License");
+  * you may not use this file except in compliance with the License.
+@@ -17,6 +17,7 @@
+ 
+ package org.connectbot.sshlib
+ 
++import org.connectbot.sshlib.crypto.MldsaAlgorithm
+ import org.connectbot.sshlib.crypto.PrivateKeyReader
+ import org.connectbot.sshlib.crypto.SignatureEntry
+ import org.connectbot.sshlib.crypto.SshPublicKeyEncoder
+@@ -111,6 +112,9 @@ object SshSigning {
+      * "rsa-sha2-256", construct the [AuthPublicKey] with the desired algorithm name
+      * using the returned blob.
+      *
++     * ML-DSA keys and complete ML-DSA-44/Ed25519 composite keys are supported
++     * when supplied by a capable platform provider. See [SshKeys] for private-key import/export.
++     *
+      * @param keyPair JCA key pair
+      * @return The corresponding [AuthPublicKey]
+      */
+@@ -125,6 +129,7 @@ object SshSigning {
+      *
+      * @param algorithmName SSH signature algorithm (e.g., "ssh-ed25519", "rsa-sha2-256")
+      * @param keyPair JCA key pair containing the private key
++     *   (including complete ML-DSA-44/Ed25519 composite key pairs)
+      * @param dataToSign The data to sign (as provided by [AuthHandler.onSignatureRequest])
+      * @return SSH-encoded signature blob
+      */
+@@ -134,6 +139,9 @@ object SshSigning {
+         dataToSign: ByteArray,
+     ): ByteArray {
+         rejectSkAlgorithm(algorithmName)
++        if (MldsaAlgorithm.fromSshName(algorithmName) != null && inferKeyType(keyPair) != algorithmName) {
++            throw SshException("Key pair does not match $algorithmName")
++        }
+         val sigEntry = SignatureEntry.fromSshName(algorithmName)
+             ?: throw SshException("Unknown signature algorithm: $algorithmName")
+         return sigEntry.algorithm.sign(algorithmName, keyPair.private, dataToSign)
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/client/SshConnection.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/client/SshConnection.kt
+index 7330d68..5b87a0c 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/client/SshConnection.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/client/SshConnection.kt
+@@ -598,6 +598,7 @@ class SshConnection(
+         pendingConnect = deferred
+ 
+         return try {
++            SignatureEntry.validateHostAlgorithms(hostKeyAlgorithms)
+             dispatchCommand("Connect") { connect() }
+ 
+             // Version exchange — text protocol, handled inline
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/Algorithms.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/Algorithms.kt
+index 5986ea5..3ba072e 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/Algorithms.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/Algorithms.kt
+@@ -17,6 +17,10 @@
+ 
+ package org.connectbot.sshlib.crypto
+ 
++import org.connectbot.sshlib.SshException
++import java.security.Provider
++import java.security.Security
++
+ private const val HASH_SHA256 = "SHA-256"
+ private const val HASH_SHA512 = "SHA-512"
+ private const val KEY_TYPE_SSH_RSA = "ssh-rsa"
+@@ -292,6 +296,10 @@ internal enum class SignatureEntry(
+     val sshName: String,
+     internal val algorithm: SshSignatureAlgorithm,
+ ) {
++    SSH_MLDSA44_ED25519("ssh-mldsa44-ed25519", MldsaSignatureAlgorithm(MldsaAlgorithm.MLDSA44_ED25519)),
++    SSH_MLDSA44("ssh-mldsa-44", MldsaSignatureAlgorithm(MldsaAlgorithm.MLDSA44)),
++    SSH_MLDSA65("ssh-mldsa-65", MldsaSignatureAlgorithm(MldsaAlgorithm.MLDSA65)),
++    SSH_MLDSA87("ssh-mldsa-87", MldsaSignatureAlgorithm(MldsaAlgorithm.MLDSA87)),
+     SSH_ED25519("ssh-ed25519", Ed25519SignatureAlgorithm),
+     SSH_ED448("ssh-ed448", Ed448SignatureAlgorithm),
+     ECDSA_SHA2_NISTP256("ecdsa-sha2-nistp256", EcdsaSignatureAlgorithm),
+@@ -303,9 +311,23 @@ internal enum class SignatureEntry(
+     ;
+ 
+     companion object {
+-        val defaults: List<SignatureEntry> = entries.filter { it != SSH_RSA }
++        // Resolve providers when constructing configuration, rather than freezing availability at class load.
++        val defaults: List<SignatureEntry>
++            get() = entries.filter {
++                when (it) {
++                    SSH_RSA, SSH_MLDSA44, SSH_MLDSA65, SSH_MLDSA87 -> false
++                    SSH_MLDSA44_ED25519 -> MldsaAlgorithm.MLDSA44_ED25519.isAvailable()
++                    else -> true
++                }
++            }
+ 
+-        val defaultString: String = defaults.joinToString(",") { it.sshName }
++        val defaultString: String get() = defaults.joinToString(",") { it.sshName }
++
++        fun validateHostAlgorithms(names: String, providers: List<Provider> = Security.getProviders().toList()) {
++            names.split(',').mapNotNull(MldsaAlgorithm::fromSshName).forEach {
++                if (!it.isAvailable(providers)) throw SshException("Host key algorithm ${it.sshName} is unavailable on this platform")
++            }
++        }
+ 
+         fun fromSshName(name: String): SignatureEntry? = entries.firstOrNull { it.sshName == name }
+ 
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/Der.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/Der.kt
+index 7fc6680..589291d 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/Der.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/Der.kt
+@@ -87,6 +87,10 @@ internal class DerWriter {
+         writeTag(0xA0 or tag, content)
+     }
+ 
++    fun primitiveContextTag(tag: Int, content: ByteArray) {
++        writeTag(0x80 or tag, content)
++    }
++
+     private fun writeTag(tag: Int, content: ByteArray) {
+         buffer.write(tag)
+         writeLength(content.size)
+@@ -199,6 +203,11 @@ internal class DerReader(private val data: ByteBuffer) {
+         return tag
+     }
+ 
++    fun readPrimitiveContextTag(tag: Int): ByteArray {
++        readExpectedTag(0x80 or tag, "primitive context tag [$tag]")
++        return readBytes(readLength(), "primitive context tag [$tag]")
++    }
++
+     fun <T> readContextTag(tag: Int, block: (DerReader) -> T): T {
+         val expectedTag = 0xA0 or tag
+         readExpectedTag(expectedTag, "context tag [$tag]")
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/KeyTypes.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/KeyTypes.kt
+index 8902b4a..7ac8766 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/KeyTypes.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/KeyTypes.kt
+@@ -46,7 +46,9 @@ internal fun inferKeyType(publicKey: PublicKey): String = when (publicKey.algori
+     "RSA" -> "ssh-rsa"
+ 
+     else -> {
+-        if (isEd25519Key(publicKey)) {
++        if (MldsaAlgorithm.isMldsaKey(publicKey)) {
++            MldsaAlgorithm.decodePublicKey(publicKey).first.sshName
++        } else if (isEd25519Key(publicKey)) {
+             KEY_TYPE_ED25519
+         } else {
+             throw SshException("Unsupported key type: ${publicKey.algorithm}")
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaAlgorithm.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaAlgorithm.kt
+new file mode 100644
+index 0000000..1bd4cbc
+--- /dev/null
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaAlgorithm.kt
+@@ -0,0 +1,179 @@
++/*
++ * ConnectBot SSH Library
++ * Copyright 2026 Kenny Root
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package org.connectbot.sshlib.crypto
++
++import org.connectbot.sshlib.SshException
++import java.security.GeneralSecurityException
++import java.security.KeyFactory
++import java.security.KeyPair
++import java.security.PrivateKey
++import java.security.Provider
++import java.security.PublicKey
++import java.security.Security
++import java.security.Signature
++import java.security.spec.PKCS8EncodedKeySpec
++import java.security.spec.X509EncodedKeySpec
++
++/** Platform-only ML-DSA support. The composite service performs the entire COMPSIG construction. */
++internal enum class MldsaAlgorithm(
++    val sshName: String,
++    val jcaName: String,
++    val publicKeySize: Int,
++    val signatureSize: Int,
++    val oid: ByteArray,
++) {
++    MLDSA44("ssh-mldsa-44", "ML-DSA-44", 1312, 2420, byteArrayOf(0x60, 0x86.toByte(), 0x48, 1, 0x65, 3, 4, 3, 17)),
++    MLDSA65("ssh-mldsa-65", "ML-DSA-65", 1952, 3309, byteArrayOf(0x60, 0x86.toByte(), 0x48, 1, 0x65, 3, 4, 3, 18)),
++    MLDSA87("ssh-mldsa-87", "ML-DSA-87", 2592, 4627, byteArrayOf(0x60, 0x86.toByte(), 0x48, 1, 0x65, 3, 4, 3, 19)),
++    MLDSA44_ED25519(
++        "ssh-mldsa44-ed25519",
++        "MLDSA44-Ed25519-SHA512",
++        1344,
++        2484,
++        byteArrayOf(0x2b, 6, 1, 5, 5, 7, 6, 39),
++    ),
++    ;
++
++    // Android providers may expose only the generic service, with the parameter set taken from the key.
++    private val serviceNames = if (jcaName.startsWith("ML-DSA-")) listOf(jcaName, "ML-DSA") else listOf(jcaName)
++
++    fun subjectPublicKeyInfo(rawKey: ByteArray): ByteArray {
++        if (rawKey.size != publicKeySize) throw SshException("Invalid $sshName public key size: ${rawKey.size}")
++        return encodeDer {
++            sequence {
++                sequence { objectIdentifier(oid) }
++                bitString(rawKey)
++            }
++        }
++    }
++
++    /** Try key conversion and signature initialization together, including Android raw-key restrictions. */
++    fun verifier(rawKey: ByteArray, providers: List<Provider> = Security.getProviders().toList()): Signature {
++        val spec = X509EncodedKeySpec(subjectPublicKeyInfo(rawKey))
++        var lastFailure: Exception? = null
++        for (provider in providers) {
++            for (factoryName in serviceNames) {
++                for (signatureName in serviceNames) {
++                    try {
++                        val key = KeyFactory.getInstance(factoryName, provider).generatePublic(spec)
++                        return Signature.getInstance(signatureName, provider).apply { initVerify(key) }
++                    } catch (e: GeneralSecurityException) {
++                        lastFailure = e
++                    } catch (e: RuntimeException) {
++                        // Provider implementations can reject non-keystore keys with unchecked exceptions.
++                        lastFailure = e
++                    }
++                }
++            }
++        }
++        throw SshException("No installed provider can verify $sshName", lastFailure)
++    }
++
++    fun signer(privateKey: PrivateKey, providers: List<Provider> = Security.getProviders().toList()): Signature {
++        var lastFailure: Exception? = null
++        for (provider in providers) {
++            for (name in serviceNames) {
++                try {
++                    return Signature.getInstance(name, provider).apply { initSign(privateKey) }
++                } catch (e: GeneralSecurityException) {
++                    lastFailure = e
++                } catch (e: RuntimeException) {
++                    lastFailure = e
++                }
++            }
++        }
++        throw SshException("No installed provider can sign $sshName with this key", lastFailure)
++    }
++
++    fun importKeyPair(rawPublicKey: ByteArray, privateEncoding: ByteArray): KeyPair {
++        var lastFailure: Exception? = null
++        for (provider in Security.getProviders()) {
++            for (name in serviceNames) {
++                try {
++                    val factory = KeyFactory.getInstance(name, provider)
++                    val pair = KeyPair(
++                        factory.generatePublic(X509EncodedKeySpec(subjectPublicKeyInfo(rawPublicKey))),
++                        factory.generatePrivate(PKCS8EncodedKeySpec(privateEncoding)),
++                    )
++                    // Reject a public key that does not belong to the supplied private key.
++                    val challenge = "cbssh private key consistency".toByteArray(Charsets.US_ASCII)
++                    val signer = signer(pair.private, listOf(provider))
++                    signer.update(challenge)
++                    val signature = signer.sign()
++                    val verifier = verifier(rawPublicKey, listOf(provider))
++                    verifier.update(challenge)
++                    if (!verifier.verify(signature)) throw SshException("$sshName public and private keys do not match")
++                    return pair
++                } catch (e: SshException) {
++                    lastFailure = e
++                } catch (e: GeneralSecurityException) {
++                    lastFailure = e
++                } catch (e: RuntimeException) {
++                    lastFailure = e
++                }
++            }
++        }
++        throw SshException("No installed provider can import $sshName key material", lastFailure)
++    }
++
++    fun isAvailable(providers: List<Provider> = Security.getProviders().toList()): Boolean = try {
++        // Any t1 coefficients encode an ML-DSA public key. Use a valid Ed25519 point for the composite.
++        val rawKey = ByteArray(publicKeySize)
++        if (this == MLDSA44_ED25519) {
++            val ed25519 = byteArrayOf(
++                0xd7.toByte(), 0x5a, 0x98.toByte(), 1, 0x82.toByte(), 0xb1.toByte(), 0x0a, 0xb7.toByte(),
++                0xd5.toByte(), 0x4b, 0xfe.toByte(), 0xd3.toByte(), 0xc9.toByte(), 0x64, 7, 0x3a,
++                0x0e, 0xe1.toByte(), 0x72, 0xf3.toByte(), 0xda.toByte(), 0xa6.toByte(), 0x23, 0x25,
++                0xaf.toByte(), 2, 0x1a, 0x68, 0xf7.toByte(), 7, 0x51, 0x1a,
++            )
++            ed25519.copyInto(rawKey, 1312)
++        }
++        verifier(rawKey, providers)
++        true
++    } catch (_: SshException) {
++        false
++    }
++
++    companion object {
++        fun fromSshName(name: String): MldsaAlgorithm? = entries.firstOrNull { it.sshName == name }
++
++        fun fromOid(oid: ByteArray): MldsaAlgorithm? = entries.firstOrNull { it.oid.contentEquals(oid) }
++
++        fun isMldsaKey(key: PublicKey): Boolean = key.algorithm.startsWith("ML-DSA", ignoreCase = true) ||
++            key.algorithm.startsWith("MLDSA", ignoreCase = true) ||
++            key.algorithm.startsWith("COMPSIG-MLDSA", ignoreCase = true)
++
++        /** Read the OID, not encoded-key length or provider-specific key classes. */
++        fun decodePublicKey(key: PublicKey): Pair<MldsaAlgorithm, ByteArray> {
++            val encoding = key.encoded ?: throw SshException("ML-DSA public key is not exportable")
++            val reader = DerReader(encoding)
++            val decoded = reader.readSequence { spki ->
++                val algorithm = spki.readSequence { identifier ->
++                    val oid = identifier.readObjectIdentifier()
++                    entries.firstOrNull { it.oid.contentEquals(oid) }
++                        ?: throw SshException("Unsupported ML-DSA public key algorithm identifier")
++                }
++                val raw = spki.readBitString()
++                if (raw.size != algorithm.publicKeySize) throw SshException("Invalid ${algorithm.sshName} public key size: ${raw.size}")
++                algorithm to raw
++            }
++            reader.ensureFullyConsumed()
++            return decoded
++        }
++    }
++}
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaPrivateKeys.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaPrivateKeys.kt
+new file mode 100644
+index 0000000..e9965e1
+--- /dev/null
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaPrivateKeys.kt
+@@ -0,0 +1,122 @@
++/*
++ * ConnectBot SSH Library
++ * Copyright 2026 Kenny Root
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package org.connectbot.sshlib.crypto
++
++import org.connectbot.sshlib.SshException
++import java.math.BigInteger
++import java.security.KeyPair
++
++/** Standard PKCS#8 / RFC 5958 encodings and OpenSSH's composite seed representation. */
++internal object MldsaPrivateKeys {
++    private data class Parts(val parameter: MldsaAlgorithm, val privateKey: ByteArray, val publicKey: ByteArray?)
++
++    private fun parse(data: ByteArray): Parts? {
++        val reader = DerReader(data)
++        val result = reader.readSequence { seq ->
++            val version = seq.readInteger()
++            val parameter = seq.readSequence { identifier ->
++                val algorithm = MldsaAlgorithm.fromOid(identifier.readObjectIdentifier())
++                if (algorithm == null) while (identifier.hasRemaining()) identifier.skipTag()
++                algorithm
++            }
++            if (parameter == null) {
++                while (seq.hasRemaining()) seq.skipTag()
++                null
++            } else {
++                if (version != BigInteger.ZERO && version != BigInteger.ONE) throw SshException("Invalid ML-DSA PKCS#8 version")
++                val privateKey = seq.readOctetString()
++                if (seq.peekTag() == 0xa0) seq.skipTag() // Optional attributes.
++                val publicKey = if (seq.peekTag() == 0x81) {
++                    val bits = seq.readPrimitiveContextTag(1)
++                    if (bits.isEmpty() || bits[0] != 0.toByte()) throw SshException("Invalid ML-DSA public-key BIT STRING")
++                    bits.copyOfRange(1, bits.size)
++                } else {
++                    null
++                }
++                if ((publicKey != null) != (version == BigInteger.ONE)) throw SshException("ML-DSA PKCS#8 version does not match public-key field")
++                Parts(parameter, privateKey, publicKey)
++            }
++        }
++        reader.ensureFullyConsumed()
++        return result
++    }
++
++    private fun encode(parameter: MldsaAlgorithm, privateKey: ByteArray, publicKey: ByteArray? = null): ByteArray = encodeDer {
++        sequence {
++            integer(if (publicKey == null) BigInteger.ZERO else BigInteger.ONE)
++            sequence { objectIdentifier(parameter.oid) }
++            octetString(privateKey)
++            if (publicKey != null) primitiveContextTag(1, byteArrayOf(0) + publicKey)
++        }
++    }
++
++    fun readPem(data: ByteArray, companionPublicKey: ByteArray?): SshPrivateKey? {
++        val parts = parse(data) ?: return null
++        val companion = companionPublicKey?.let { encoding ->
++            val reader = DerReader(encoding)
++            val raw = reader.readSequence { seq ->
++                seq.readSequence { identifier ->
++                    if (MldsaAlgorithm.fromOid(identifier.readObjectIdentifier()) != parts.parameter) {
++                        throw SshException("ML-DSA public and private key algorithms do not match")
++                    }
++                }
++                seq.readBitString()
++            }
++            reader.ensureFullyConsumed()
++            raw
++        }
++        if (parts.publicKey != null && companion != null && !parts.publicKey.contentEquals(companion)) {
++            throw SshException("Conflicting ML-DSA public keys in PEM")
++        }
++        val rawPublic = parts.publicKey ?: companion
++            ?: throw SshException("ML-DSA PKCS#8 requires an embedded public key or an accompanying PUBLIC KEY PEM block")
++        val pair = parts.parameter.importKeyPair(rawPublic, encode(parts.parameter, parts.privateKey))
++        return SshPrivateKey(parts.parameter.sshName, pair, parts.parameter.sshName)
++    }
++
++    fun writePem(keyPair: KeyPair): ByteArray {
++        val (parameter, rawPublic) = MldsaAlgorithm.decodePublicKey(keyPair.public)
++        val parts = parse(exportableEncoding(keyPair)) ?: throw SshException("Not an ML-DSA private key")
++        if (parts.parameter != parameter) throw SshException("ML-DSA public and private key algorithms do not match")
++        parameter.importKeyPair(rawPublic, encode(parameter, parts.privateKey))
++        return encode(parameter, parts.privateKey, rawPublic)
++    }
++
++    fun readOpenSsh(rawPublic: ByteArray, seeds: ByteArray): KeyPair {
++        if (seeds.size != 64) throw SshException("OpenSSH composite private key must contain two 32-byte seeds")
++        val parameter = MldsaAlgorithm.MLDSA44_ED25519
++        return parameter.importKeyPair(rawPublic, encode(parameter, seeds))
++    }
++
++    fun openSshSeeds(keyPair: KeyPair): ByteArray {
++        val parts = parse(exportableEncoding(keyPair)) ?: throw SshException("Not an ML-DSA private key")
++        if (parts.parameter != MldsaAlgorithm.MLDSA44_ED25519 || parts.privateKey.size != 64) {
++            throw SshException("OpenSSH requires an ML-DSA-44/Ed25519 composite key with exportable seeds")
++        }
++        val rawPublic = MldsaAlgorithm.decodePublicKey(keyPair.public).second
++        readOpenSsh(rawPublic, parts.privateKey)
++        return parts.privateKey
++    }
++
++    private fun exportableEncoding(keyPair: KeyPair): ByteArray = try {
++        if (keyPair.private.format != "PKCS#8") throw SshException("ML-DSA private key is not exportable as PKCS#8")
++        keyPair.private.encoded ?: throw SshException("ML-DSA private key is not exportable")
++    } catch (e: RuntimeException) {
++        throw SshException("ML-DSA private key is not exportable", e)
++    }
++}
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt
+new file mode 100644
+index 0000000..5bf98d6
+--- /dev/null
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt
+@@ -0,0 +1,87 @@
++/*
++ * ConnectBot SSH Library
++ * Copyright 2026 Kenny Root
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package org.connectbot.sshlib.crypto
++
++import org.connectbot.sshlib.SshException
++import org.connectbot.sshlib.protocol.SshMldsaPublicKeyBlob
++import org.connectbot.sshlib.protocol.SshMldsaSignatureBlob
++import org.connectbot.sshlib.protocol.SshPublicKey
++import org.connectbot.sshlib.protocol.SshSignature
++import org.connectbot.sshlib.protocol.toByteArray
++import java.security.GeneralSecurityException
++import java.security.PrivateKey
++import java.security.PublicKey
++
++internal class MldsaSignatureAlgorithm(private val parameter: MldsaAlgorithm) : SshSignatureAlgorithm {
++    override fun verify(pubKey: SshPublicKey, sig: SshSignature, data: ByteArray): Boolean {
++        if (pubKey.algorithmName() != parameter.sshName || sig.algorithmName() != parameter.sshName) return false
++        val key = (pubKey.keyBlob() as? SshMldsaPublicKeyBlob)?.key() ?: return false
++        val signature = (sig.signatureBlob() as? SshMldsaSignatureBlob)?.signature() ?: return false
++        if (key.size != parameter.publicKeySize || signature.size != parameter.signatureSize) return false
++        val verifier = parameter.verifier(key)
++        return try {
++            verifier.update(data)
++            verifier.verify(signature)
++        } catch (_: GeneralSecurityException) {
++            false
++        } catch (_: RuntimeException) {
++            false
++        }
++    }
++
++    override fun sign(algorithmName: String, privateKey: PrivateKey, data: ByteArray): ByteArray {
++        if (algorithmName != parameter.sshName) throw SshException("Wrong algorithm for ${parameter.sshName}: $algorithmName")
++        val signer = parameter.signer(privateKey)
++        val raw = try {
++            signer.update(data)
++            signer.sign()
++        } catch (e: GeneralSecurityException) {
++            throw SshException("${parameter.sshName} signing failed", e)
++        } catch (e: RuntimeException) {
++            throw SshException("${parameter.sshName} signing failed", e)
++        }
++        if (raw.size != parameter.signatureSize) throw SshException("Invalid ${parameter.sshName} signature size: ${raw.size}")
++        val body = SshMldsaSignatureBlob(parameter.signatureSize.toLong()).apply {
++            setLenSignature(raw.size.toLong())
++            setSignature(raw)
++            _check()
++        }
++        return SshSignature().apply {
++            setAlgorithmNameLen(parameter.sshName.length.toLong())
++            setAlgorithmName(parameter.sshName)
++            setSignatureBlob(body)
++        }.toByteArray()
++    }
++
++    companion object {
++        fun encodePublicKey(publicKey: PublicKey, keyType: String): ByteArray {
++            val (parameter, raw) = MldsaAlgorithm.decodePublicKey(publicKey)
++            if (parameter.sshName != keyType) throw SshException("ML-DSA key does not match $keyType")
++            val body = SshMldsaPublicKeyBlob(parameter.publicKeySize.toLong()).apply {
++                setLenKey(raw.size.toLong())
++                setKey(raw)
++                _check()
++            }
++            return SshPublicKey().apply {
++                setAlgorithmNameLen(keyType.length.toLong())
++                setAlgorithmName(keyType)
++                setKeyBlob(body)
++            }.toByteArray()
++        }
++    }
++}
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/OpenSshKeyReader.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/OpenSshKeyReader.kt
+index 410dfb4..16f9417 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/OpenSshKeyReader.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/OpenSshKeyReader.kt
+@@ -17,7 +17,9 @@
+ 
+ package org.connectbot.sshlib.crypto
+ 
++import io.kaitai.struct.ByteBufferKaitaiStream
+ import org.connectbot.sshlib.SshException
++import org.connectbot.sshlib.protocol.OpensshMldsaEd25519PrivateKey
+ import org.connectbot.sshlib.protocol.readByteString
+ import org.connectbot.sshlib.protocol.readMpintUnsigned
+ import org.connectbot.sshlib.protocol.readString
+@@ -59,7 +61,7 @@ internal object OpenSshKeyReader {
+             throw SshException("Only one key supported, but encountered bundle of $numberOfKeys")
+         }
+ 
+-        buf.readByteString() // public key blob (discarded)
++        val publicKeyBlob = buf.readByteString()
+ 
+         var privateSection = buf.readByteString()
+ 
+@@ -95,6 +97,17 @@ internal object OpenSshKeyReader {
+         val sigAlgorithm: String
+ 
+         when {
++            keyType == "ssh-mldsa44-ed25519" -> {
++                val fields = OpensshMldsaEd25519PrivateKey(ByteBufferKaitaiStream(priv.slice())).apply { _read() }
++                priv.position(priv.position() + fields._io().pos().toInt())
++                keyPair = MldsaPrivateKeys.readOpenSsh(fields.publicKey(), fields.privateKey())
++                sigAlgorithm = keyType
++                if (!SshPublicKeyEncoder.encode(keyPair, keyType).contentEquals(publicKeyBlob)) {
++                    throw SshException("OpenSSH outer public key does not match private section")
++                }
++                if (buf.hasRemaining()) throw SshException("Trailing data after OpenSSH private key")
++            }
++
+             keyType == "ssh-ed25519" -> {
+                 priv.readByteString() // public key (64 bytes but we only need the seed)
+                 val privateBytes = priv.readByteString() // 64 bytes: seed || public
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/OpenSshKeyWriter.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/OpenSshKeyWriter.kt
+index 413ca17..dbad18c 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/OpenSshKeyWriter.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/OpenSshKeyWriter.kt
+@@ -18,6 +18,8 @@
+ package org.connectbot.sshlib.crypto
+ 
+ import org.connectbot.sshlib.SshException
++import org.connectbot.sshlib.protocol.OpensshMldsaEd25519PrivateKey
++import org.connectbot.sshlib.protocol.toByteArray
+ import java.io.ByteArrayOutputStream
+ import java.security.KeyPair
+ import java.security.SecureRandom
+@@ -104,6 +106,7 @@ internal object OpenSshKeyWriter {
+         out.write(encodeUint32(checkInt))
+ 
+         when {
++            keyType == "ssh-mldsa44-ed25519" -> writeMldsaEd25519Private(out, keyPair)
+             keyType == "ssh-ed25519" -> writeEd25519Private(out, keyPair)
+             keyType.startsWith("ecdsa-sha2-") -> writeEcdsaPrivate(out, keyPair, keyType)
+             keyType == "ssh-rsa" -> writeRsaPrivate(out, keyPair)
+@@ -124,6 +127,20 @@ internal object OpenSshKeyWriter {
+         return out.toByteArray()
+     }
+ 
++    private fun writeMldsaEd25519Private(out: ByteArrayOutputStream, keyPair: KeyPair) {
++        val rawPublic = MldsaAlgorithm.decodePublicKey(keyPair.public).second
++        val seeds = MldsaPrivateKeys.openSshSeeds(keyPair)
++        val fields = OpensshMldsaEd25519PrivateKey().apply {
++            setLenPublicKey(rawPublic.size.toLong())
++            setPublicKey(rawPublic)
++            setLenPrivateKey(seeds.size.toLong())
++            setPrivateKey(seeds)
++            _check()
++        }
++        out.write(encodeSshString("ssh-mldsa44-ed25519".toByteArray(Charsets.US_ASCII)))
++        out.write(fields.toByteArray())
++    }
++
+     private fun writeEd25519Private(out: ByteArrayOutputStream, keyPair: KeyPair) {
+         out.write(encodeSshString("ssh-ed25519".toByteArray(Charsets.US_ASCII)))
+ 
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/PemKeyReader.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/PemKeyReader.kt
+index efd4900..ac2bb9c 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/PemKeyReader.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/PemKeyReader.kt
+@@ -68,11 +68,11 @@ internal object PemKeyReader {
+ 
+             PemType.EC -> readSec1Ec(ps.data)
+ 
+-            PemType.PKCS8 -> readPkcs8(ps.data)
++            PemType.PKCS8 -> readPkcs8(ps.data, companionPublicKey(text))
+ 
+             PemType.ENCRYPTED_PKCS8 -> {
+                 val password = passphrase ?: throw SshException("PKCS#8 key is encrypted, but no passphrase was specified")
+-                readPkcs8(Pkcs8Encryption.decrypt(ps.data, password))
++                readPkcs8(Pkcs8Encryption.decrypt(ps.data, password), companionPublicKey(text))
+             }
+         }
+     }
+@@ -220,7 +220,18 @@ internal object PemKeyReader {
+         }
+     }
+ 
+-    private fun readPkcs8(data: ByteArray): SshPrivateKey {
++    private fun companionPublicKey(text: String): ByteArray? {
++        val begin = "-----BEGIN PUBLIC KEY-----"
++        val end = "-----END PUBLIC KEY-----"
++        val start = text.indexOf(begin)
++        if (start < 0) return null
++        val finish = text.indexOf(end, start + begin.length)
++        if (finish < 0) throw SshException("Unterminated PUBLIC KEY PEM block")
++        return Base64Compat.decode(text.substring(start + begin.length, finish).filterNot(Char::isWhitespace))
++    }
++
++    private fun readPkcs8(data: ByteArray, companionPublicKey: ByteArray? = null): SshPrivateKey {
++        MldsaPrivateKeys.readPem(data, companionPublicKey)?.let { return it }
+         // Use JCA's built-in PKCS#8 parsing — try each algorithm
+         try {
+             val keySpec = PKCS8EncodedKeySpec(data)
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/PemKeyWriter.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/PemKeyWriter.kt
+index 2c50b5c..45daf1e 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/PemKeyWriter.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/PemKeyWriter.kt
+@@ -33,8 +33,20 @@ internal object PemKeyWriter {
+         val keyType = inferKeyType(keyPair)
+         return when {
+             keyType == "ssh-rsa" -> writeRsa(keyPair, password)
++
+             keyType.startsWith("ecdsa-sha2-") -> writeEc(keyPair, password)
++
+             keyType == "ssh-ed25519" -> writeEd25519(keyPair, password)
++
++            MldsaAlgorithm.fromSshName(keyType) != null -> {
++                val der = MldsaPrivateKeys.writePem(keyPair)
++                if (password == null) {
++                    wrapPem("PRIVATE KEY", der, null)
++                } else {
++                    wrapPem("ENCRYPTED PRIVATE KEY", Pkcs8Encryption.encrypt(der, password), null)
++                }
++            }
++
+             else -> throw SshException("Unsupported key type for PEM encoding: $keyType")
+         }
+     }
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/SignatureVerifier.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/SignatureVerifier.kt
+index ec3a8b6..17f6f79 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/SignatureVerifier.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/SignatureVerifier.kt
+@@ -33,6 +33,7 @@ internal object SignatureVerifier {
+     fun verify(serverHostKey: ByteArray, signatureData: ByteArray, exchangeHash: ByteArray, expectedAlgorithm: String): Boolean {
+         val sig = SshSignature(ByteBufferKaitaiStream(signatureData))
+         sig._read()
++        if (MldsaAlgorithm.fromSshName(sig.algorithmName()) != null && !sig._io().isEof) return false
+ 
+         // RFC 8332 §3.2: reject if the algorithm in the signature blob doesn't match
+         // what was negotiated. Prevents a server from downgrading e.g. rsa-sha2-256 → ssh-rsa.
+@@ -42,6 +43,7 @@ internal object SignatureVerifier {
+ 
+         val pubKey = SshPublicKey(ByteBufferKaitaiStream(serverHostKey))
+         pubKey._read()
++        if (MldsaAlgorithm.fromSshName(pubKey.algorithmName()) != null && !pubKey._io().isEof) return false
+ 
+         if (!isAlgorithmCompatibleWithKeyType(expectedAlgorithm, pubKey.algorithmName())) {
+             return false
+@@ -66,9 +68,11 @@ internal object SignatureVerifier {
+     fun verifyWithKeyType(hostKey: ByteArray, signatureData: ByteArray, data: ByteArray): Boolean {
+         val sig = SshSignature(ByteBufferKaitaiStream(signatureData))
+         sig._read()
++        if (MldsaAlgorithm.fromSshName(sig.algorithmName()) != null && !sig._io().isEof) return false
+ 
+         val pubKey = SshPublicKey(ByteBufferKaitaiStream(hostKey))
+         pubKey._read()
++        if (MldsaAlgorithm.fromSshName(pubKey.algorithmName()) != null && !pubKey._io().isEof) return false
+ 
+         val sigAlgorithm = sig.algorithmName()
+         val keyType = pubKey.algorithmName()
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/SshPublicKeyEncoder.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/SshPublicKeyEncoder.kt
+index d0bfd75..63591b6 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/SshPublicKeyEncoder.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/SshPublicKeyEncoder.kt
+@@ -1,6 +1,6 @@
+ /*
+  * ConnectBot SSH Library
+- * Copyright 2025 Kenny Root
++ * Copyright 2025-2026 Kenny Root
+  *
+  * Licensed under the Apache License, Version 2.0 (the "License");
+  * you may not use this file except in compliance with the License.
+@@ -28,6 +28,7 @@ internal object SshPublicKeyEncoder {
+     fun encode(keyPair: KeyPair, keyType: String): ByteArray = encode(keyPair.public, keyType)
+ 
+     fun encode(publicKey: PublicKey, keyType: String): ByteArray = when {
++        MldsaAlgorithm.fromSshName(keyType) != null -> MldsaSignatureAlgorithm.encodePublicKey(publicKey, keyType)
+         keyType == "ssh-ed25519" -> encodeEd25519(publicKey)
+         keyType.startsWith("ecdsa-sha2-") -> encodeEcdsa(publicKey as ECPublicKey, keyType)
+         keyType == "ssh-rsa" -> encodeRsa(publicKey as RSAPublicKey)

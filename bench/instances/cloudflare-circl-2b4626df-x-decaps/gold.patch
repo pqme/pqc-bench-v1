@@ -1,0 +1,154 @@
+diff --git a/kem/kyber/templates/pkg.templ.go b/kem/kyber/templates/pkg.templ.go
+index a58f1ad..44a3114 100644
+--- a/kem/kyber/templates/pkg.templ.go
++++ b/kem/kyber/templates/pkg.templ.go
+@@ -199,6 +199,24 @@ func (sk *PrivateKey) DecapsulateTo(ss, ct []byte) {
+ 	var ct2 [CiphertextSize]byte
+ 	sk.pk.EncryptTo(ct2[:], m2[:], kr2[32:])
+ 
++	{{ if .NIST -}}
++	var ss2 [SharedKeySize]byte
++
++	// Compute shared secret in case of rejection: ss₂ = PRF(z ‖ c)
++	prf := sha3.NewShake256()
++	prf.Write(sk.z[:])
++	prf.Write(ct[:CiphertextSize])
++	prf.Read(ss2[:])
++
++	// Set ss2 to the real shared secret if c = c'.
++	subtle.ConstantTimeCopy(
++		subtle.ConstantTimeCompare(ct, ct2[:]),
++		ss2[:],
++		kr2[:SharedKeySize],
++	)
++
++	copy(ss, ss2[:])
++	{{- else -}}
+ 	// Compute H(c) and put in second slot of kr2, which will be (K'', H(c)).
+ 	h := sha3.New256()
+ 	h.Write(ct[:CiphertextSize])
+@@ -215,6 +233,7 @@ func (sk *PrivateKey) DecapsulateTo(ss, ct []byte) {
+ 	kdf := sha3.NewShake256()
+ 	kdf.Write(kr2[:])
+ 	kdf.Read(ss)
++	{{- end }}
+ }
+ 
+ // Packs sk to buf.
+diff --git a/kem/mlkem/mlkem1024/kyber.go b/kem/mlkem/mlkem1024/kyber.go
+index af049a8..a1e73b8 100644
+--- a/kem/mlkem/mlkem1024/kyber.go
++++ b/kem/mlkem/mlkem1024/kyber.go
+@@ -165,22 +165,22 @@ func (sk *PrivateKey) DecapsulateTo(ss, ct []byte) {
+ 	var ct2 [CiphertextSize]byte
+ 	sk.pk.EncryptTo(ct2[:], m2[:], kr2[32:])
+ 
++	var ss2 [SharedKeySize]byte
++
++	// Compute shared secret in case of rejection: ss₂ = PRF(z ‖ c)
++	prf := sha3.NewShake256()
++	prf.Write(sk.z[:])
++	prf.Write(ct[:CiphertextSize])
++	prf.Read(ss2[:])
+-	// Compute H(c) and put in second slot of kr2, which will be (K'', H(c)).
+-	h := sha3.New256()
+-	h.Write(ct[:CiphertextSize])
+-	h.Read(kr2[32:])
+ 
++	// Set ss2 to the real shared secret if c = c'.
+-	// Replace K'' by  z in the first slot of kr2 if c ≠ c'.
+ 	subtle.ConstantTimeCopy(
++		subtle.ConstantTimeCompare(ct, ct2[:]),
++		ss2[:],
++		kr2[:SharedKeySize],
+-		1-subtle.ConstantTimeCompare(ct, ct2[:]),
+-		kr2[:32],
+-		sk.z[:],
+ 	)
+ 
++	copy(ss, ss2[:])
+-	// K = KDF(K''/z, H(c))
+-	kdf := sha3.NewShake256()
+-	kdf.Write(kr2[:])
+-	kdf.Read(ss)
+ }
+ 
+ // Packs sk to buf.
+diff --git a/kem/mlkem/mlkem512/kyber.go b/kem/mlkem/mlkem512/kyber.go
+index 40b4b0d..8bb2ce1 100644
+--- a/kem/mlkem/mlkem512/kyber.go
++++ b/kem/mlkem/mlkem512/kyber.go
+@@ -165,22 +165,22 @@ func (sk *PrivateKey) DecapsulateTo(ss, ct []byte) {
+ 	var ct2 [CiphertextSize]byte
+ 	sk.pk.EncryptTo(ct2[:], m2[:], kr2[32:])
+ 
++	var ss2 [SharedKeySize]byte
++
++	// Compute shared secret in case of rejection: ss₂ = PRF(z ‖ c)
++	prf := sha3.NewShake256()
++	prf.Write(sk.z[:])
++	prf.Write(ct[:CiphertextSize])
++	prf.Read(ss2[:])
+-	// Compute H(c) and put in second slot of kr2, which will be (K'', H(c)).
+-	h := sha3.New256()
+-	h.Write(ct[:CiphertextSize])
+-	h.Read(kr2[32:])
+ 
++	// Set ss2 to the real shared secret if c = c'.
+-	// Replace K'' by  z in the first slot of kr2 if c ≠ c'.
+ 	subtle.ConstantTimeCopy(
++		subtle.ConstantTimeCompare(ct, ct2[:]),
++		ss2[:],
++		kr2[:SharedKeySize],
+-		1-subtle.ConstantTimeCompare(ct, ct2[:]),
+-		kr2[:32],
+-		sk.z[:],
+ 	)
+ 
++	copy(ss, ss2[:])
+-	// K = KDF(K''/z, H(c))
+-	kdf := sha3.NewShake256()
+-	kdf.Write(kr2[:])
+-	kdf.Read(ss)
+ }
+ 
+ // Packs sk to buf.
+diff --git a/kem/mlkem/mlkem768/kyber.go b/kem/mlkem/mlkem768/kyber.go
+index 0ff0497..61271cd 100644
+--- a/kem/mlkem/mlkem768/kyber.go
++++ b/kem/mlkem/mlkem768/kyber.go
+@@ -165,22 +165,22 @@ func (sk *PrivateKey) DecapsulateTo(ss, ct []byte) {
+ 	var ct2 [CiphertextSize]byte
+ 	sk.pk.EncryptTo(ct2[:], m2[:], kr2[32:])
+ 
++	var ss2 [SharedKeySize]byte
++
++	// Compute shared secret in case of rejection: ss₂ = PRF(z ‖ c)
++	prf := sha3.NewShake256()
++	prf.Write(sk.z[:])
++	prf.Write(ct[:CiphertextSize])
++	prf.Read(ss2[:])
+-	// Compute H(c) and put in second slot of kr2, which will be (K'', H(c)).
+-	h := sha3.New256()
+-	h.Write(ct[:CiphertextSize])
+-	h.Read(kr2[32:])
+ 
++	// Set ss2 to the real shared secret if c = c'.
+-	// Replace K'' by  z in the first slot of kr2 if c ≠ c'.
+ 	subtle.ConstantTimeCopy(
++		subtle.ConstantTimeCompare(ct, ct2[:]),
++		ss2[:],
++		kr2[:SharedKeySize],
+-		1-subtle.ConstantTimeCompare(ct, ct2[:]),
+-		kr2[:32],
+-		sk.z[:],
+ 	)
+ 
++	copy(ss, ss2[:])
+-	// K = KDF(K''/z, H(c))
+-	kdf := sha3.NewShake256()
+-	kdf.Write(kr2[:])
+-	kdf.Read(ss)
+ }
+ 
+ // Packs sk to buf.

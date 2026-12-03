@@ -1,0 +1,58 @@
+diff --git a/src/crypto/ml_dsa65_ed25519.rs b/src/crypto/ml_dsa65_ed25519.rs
+index 80001dd..a0d3c92 100644
+--- a/src/crypto/ml_dsa65_ed25519.rs
++++ b/src/crypto/ml_dsa65_ed25519.rs
+@@ -96,6 +96,22 @@ pub fn verify(
+     hashed: &[u8],
+     sig_bytes: &[u8],
+ ) -> Result<()> {
++    ensure!(
++        ![
++            HashAlgorithm::Md5,
++            HashAlgorithm::Ripemd160,
++            HashAlgorithm::Sha1
++        ]
++        .contains(&hash),
++        "invalid hash algorithm"
++    );
++    ensure_eq!(sig_bytes.len(), 64 + 3309, "invalid signature length");
++
++    let ed_sig = ed25519_dalek::Signature::try_from(&sig_bytes[..64])?;
++    ed_key.verify(hashed, &ed_sig)?;
++
++    let ml_sig = sig_bytes[64..].try_into()?;
++    ml_dsa_key.verify(hashed, &ml_sig)?;
++
++    Ok(())
+-    let _ = (ed_key, ml_dsa_key, hash, hashed, sig_bytes);
+-    unimplemented!()
+ }
+diff --git a/src/crypto/ml_dsa87_ed448.rs b/src/crypto/ml_dsa87_ed448.rs
+index 7bf7ff3..c246f03 100644
+--- a/src/crypto/ml_dsa87_ed448.rs
++++ b/src/crypto/ml_dsa87_ed448.rs
+@@ -96,6 +96,22 @@ pub fn verify(
+     hashed: &[u8],
+     sig_bytes: &[u8],
+ ) -> Result<()> {
++    ensure!(
++        ![
++            HashAlgorithm::Md5,
++            HashAlgorithm::Ripemd160,
++            HashAlgorithm::Sha1
++        ]
++        .contains(&hash),
++        "invalid hash algorithm"
++    );
++    ensure_eq!(sig_bytes.len(), 114 + 4627, "invalid signature length");
++
++    let ed_sig = cx448::Signature::try_from(&sig_bytes[..114])?;
++    ed_key.verify(hashed, &ed_sig)?;
++
++    let ml_sig = sig_bytes[114..].try_into()?;
++    ml_dsa_key.verify(hashed, &ml_sig)?;
++
++    Ok(())
+-    let _ = (ed_key, ml_dsa_key, hash, hashed, sig_bytes);
+-    unimplemented!()
+ }

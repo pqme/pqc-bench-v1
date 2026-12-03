@@ -1,0 +1,29 @@
+diff --git a/tests/post-quantum-contract.test.ts b/tests/post-quantum-contract.test.ts
+new file mode 100644
+index 0000000..71a0481
+--- /dev/null
++++ b/tests/post-quantum-contract.test.ts
+@@ -0,0 +1,23 @@
++import { expect } from "chai";
++import "mocha";
++import { ActiveCrypto } from "../packages/crypto/src";
++
++describe("PostQuantumKeyPairContract", () => {
++  it("key types", () => {
++    const types: [string, number][] = [
++      ["ml-dsa-65", 1952],
++      ["falcon-512", 897],
++    ];
++    for (const [type, publicKeySize] of types) {
++      const keys = new ActiveCrypto.KeyPair(type).generate();
++      expect(Buffer.from(keys.pub.pkcs8pem, "base64").length).to.equal(publicKeySize);
++      const asPublic = new ActiveCrypto.KeyPair(type, keys.pub.pkcs8pem);
++      expect(asPublic.handler.pub.pkcs8pem).to.equal(keys.pub.pkcs8pem);
++      expect(asPublic.handler.prv.pkcs8pem).to.equal("");
++      const asPrivate = new ActiveCrypto.KeyPair(type, keys.prv.pkcs8pem);
++      expect(asPrivate.handler.prv.pkcs8pem).to.equal(keys.prv.pkcs8pem);
++      expect(() => asPrivate.verify({}, "AAAA")).to.throw(/Private Key/);
++      expect(() => new ActiveCrypto.KeyPair(type, Buffer.alloc(100).toString("base64"))).to.throw(/expected/);
++    }
++  });
++});

@@ -1,0 +1,25 @@
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt
+index 5bf98d6..614ec5f 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt
+@@ -29,19 +29,7 @@ import java.security.PublicKey
+ 
+ internal class MldsaSignatureAlgorithm(private val parameter: MldsaAlgorithm) : SshSignatureAlgorithm {
+     override fun verify(pubKey: SshPublicKey, sig: SshSignature, data: ByteArray): Boolean {
+-        if (pubKey.algorithmName() != parameter.sshName || sig.algorithmName() != parameter.sshName) return false
+-        val key = (pubKey.keyBlob() as? SshMldsaPublicKeyBlob)?.key() ?: return false
+-        val signature = (sig.signatureBlob() as? SshMldsaSignatureBlob)?.signature() ?: return false
+-        if (key.size != parameter.publicKeySize || signature.size != parameter.signatureSize) return false
+-        val verifier = parameter.verifier(key)
+-        return try {
+-            verifier.update(data)
+-            verifier.verify(signature)
+-        } catch (_: GeneralSecurityException) {
+-            false
+-        } catch (_: RuntimeException) {
+-            false
+-        }
++        return false
+     }
+ 
+     override fun sign(algorithmName: String, privateKey: PrivateKey, data: ByteArray): ByteArray {

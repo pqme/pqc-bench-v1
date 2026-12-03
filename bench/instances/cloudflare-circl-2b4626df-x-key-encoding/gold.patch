@@ -1,0 +1,143 @@
+diff --git a/pke/kyber/kyber1024/internal/cpapke.go b/pke/kyber/kyber1024/internal/cpapke.go
+index 9149b79..bea07e8 100644
+--- a/pke/kyber/kyber1024/internal/cpapke.go
++++ b/pke/kyber/kyber1024/internal/cpapke.go
+@@ -3,7 +3,10 @@
+ package internal
+ 
+ import (
++	"bytes"
++
+ 	"github.com/cloudflare/circl/internal/sha3"
++	"github.com/cloudflare/circl/kem"
+ 	"github.com/cloudflare/circl/pke/kyber/internal/common"
+ )
+ 
+@@ -41,6 +44,13 @@ func (pk *PublicKey) Pack(buf []byte) {
+ // Unpacks the public key from buf. Checks if the public key is normalized.
+ func (pk *PublicKey) UnpackMLKEM(buf []byte) error {
+ 	pk.Unpack(buf)
++
++	// FIPS 203 §7.2 "encapsulation key check" (2).
++	var buf2 [K * common.PolySize]byte
++	pk.th.Pack(buf2[:])
++	if !bytes.Equal(buf[:len(buf2)], buf2[:]) {
++		return kem.ErrPubKey
++	}
+ 	return nil
+ }
+ 
+diff --git a/pke/kyber/kyber1024/kyber.go b/pke/kyber/kyber1024/kyber.go
+index ef7ad11..86cc6c6 100644
+--- a/pke/kyber/kyber1024/kyber.go
++++ b/pke/kyber/kyber1024/kyber.go
+@@ -156,8 +156,7 @@ func (pk *PublicKey) UnpackMLKEM(buf []byte) error {
+ 	if len(buf) != PublicKeySize {
+ 		return kem.ErrPubKeySize
+ 	}
++	return (*internal.PublicKey)(pk).UnpackMLKEM(buf)
+-	(*internal.PublicKey)(pk).Unpack(buf)
+-	return nil
+ }
+ 
+ // Unpacks sk from the given buffer.
+diff --git a/pke/kyber/kyber512/internal/cpapke.go b/pke/kyber/kyber512/internal/cpapke.go
+index 0492c9b..be9bd6e 100644
+--- a/pke/kyber/kyber512/internal/cpapke.go
++++ b/pke/kyber/kyber512/internal/cpapke.go
+@@ -1,7 +1,10 @@
+ package internal
+ 
+ import (
++	"bytes"
++
+ 	"github.com/cloudflare/circl/internal/sha3"
++	"github.com/cloudflare/circl/kem"
+ 	"github.com/cloudflare/circl/pke/kyber/internal/common"
+ )
+ 
+@@ -39,6 +42,13 @@ func (pk *PublicKey) Pack(buf []byte) {
+ // Unpacks the public key from buf. Checks if the public key is normalized.
+ func (pk *PublicKey) UnpackMLKEM(buf []byte) error {
+ 	pk.Unpack(buf)
++
++	// FIPS 203 §7.2 "encapsulation key check" (2).
++	var buf2 [K * common.PolySize]byte
++	pk.th.Pack(buf2[:])
++	if !bytes.Equal(buf[:len(buf2)], buf2[:]) {
++		return kem.ErrPubKey
++	}
+ 	return nil
+ }
+ 
+diff --git a/pke/kyber/kyber512/kyber.go b/pke/kyber/kyber512/kyber.go
+index 19a9e89..d4b166a 100644
+--- a/pke/kyber/kyber512/kyber.go
++++ b/pke/kyber/kyber512/kyber.go
+@@ -156,8 +156,7 @@ func (pk *PublicKey) UnpackMLKEM(buf []byte) error {
+ 	if len(buf) != PublicKeySize {
+ 		return kem.ErrPubKeySize
+ 	}
++	return (*internal.PublicKey)(pk).UnpackMLKEM(buf)
+-	(*internal.PublicKey)(pk).Unpack(buf)
+-	return nil
+ }
+ 
+ // Unpacks sk from the given buffer.
+diff --git a/pke/kyber/kyber768/internal/cpapke.go b/pke/kyber/kyber768/internal/cpapke.go
+index 9149b79..bea07e8 100644
+--- a/pke/kyber/kyber768/internal/cpapke.go
++++ b/pke/kyber/kyber768/internal/cpapke.go
+@@ -3,7 +3,10 @@
+ package internal
+ 
+ import (
++	"bytes"
++
+ 	"github.com/cloudflare/circl/internal/sha3"
++	"github.com/cloudflare/circl/kem"
+ 	"github.com/cloudflare/circl/pke/kyber/internal/common"
+ )
+ 
+@@ -41,6 +44,13 @@ func (pk *PublicKey) Pack(buf []byte) {
+ // Unpacks the public key from buf. Checks if the public key is normalized.
+ func (pk *PublicKey) UnpackMLKEM(buf []byte) error {
+ 	pk.Unpack(buf)
++
++	// FIPS 203 §7.2 "encapsulation key check" (2).
++	var buf2 [K * common.PolySize]byte
++	pk.th.Pack(buf2[:])
++	if !bytes.Equal(buf[:len(buf2)], buf2[:]) {
++		return kem.ErrPubKey
++	}
+ 	return nil
+ }
+ 
+diff --git a/pke/kyber/kyber768/kyber.go b/pke/kyber/kyber768/kyber.go
+index c0ccdd0..75bb7bd 100644
+--- a/pke/kyber/kyber768/kyber.go
++++ b/pke/kyber/kyber768/kyber.go
+@@ -156,8 +156,7 @@ func (pk *PublicKey) UnpackMLKEM(buf []byte) error {
+ 	if len(buf) != PublicKeySize {
+ 		return kem.ErrPubKeySize
+ 	}
++	return (*internal.PublicKey)(pk).UnpackMLKEM(buf)
+-	(*internal.PublicKey)(pk).Unpack(buf)
+-	return nil
+ }
+ 
+ // Unpacks sk from the given buffer.
+diff --git a/pke/kyber/templates/pkg.templ.go b/pke/kyber/templates/pkg.templ.go
+index 6bdb716..1e4ed5b 100644
+--- a/pke/kyber/templates/pkg.templ.go
++++ b/pke/kyber/templates/pkg.templ.go
+@@ -160,8 +160,7 @@ func (pk *PublicKey) UnpackMLKEM(buf []byte) error {
+ 	if len(buf) != PublicKeySize {
+ 		return kem.ErrPubKeySize
+ 	}
++	return (*internal.PublicKey)(pk).UnpackMLKEM(buf)
+-	(*internal.PublicKey)(pk).Unpack(buf)
+-	return nil
+ }
+ 
+ // Unpacks sk from the given buffer.

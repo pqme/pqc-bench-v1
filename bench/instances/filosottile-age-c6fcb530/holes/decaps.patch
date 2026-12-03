@@ -1,0 +1,45 @@
+diff --git a/pq.go b/pq.go
+index 46a5b06..1794de1 100644
+--- a/pq.go
++++ b/pq.go
+@@ -12,7 +12,6 @@ import (
+ 	"filippo.io/age/internal/bech32"
+ 	"filippo.io/age/internal/format"
+ 	"filippo.io/hpke"
+-	"golang.org/x/crypto/chacha20poly1305"
+ )
+ 
+ const pqLabel = "age-encryption.org/mlkem768x25519"
+@@ -141,31 +140,7 @@ func (i *HybridIdentity) Unwrap(stanzas []*Stanza) ([]byte, error) {
+ }
+ 
+ func (i *HybridIdentity) unwrap(block *Stanza) ([]byte, error) {
+-	if block.Type != "mlkem768x25519" {
+-		return nil, ErrIncorrectIdentity
+-	}
+-	if len(block.Args) != 1 {
+-		return nil, errors.New("invalid mlkem768x25519 recipient block")
+-	}
+-	enc, err := format.DecodeString(block.Args[0])
+-	if err != nil {
+-		return nil, fmt.Errorf("failed to parse mlkem768x25519 recipient: %v", err)
+-	}
+-	if len(block.Body) != fileKeySize+chacha20poly1305.Overhead {
+-		return nil, errIncorrectCiphertextSize
+-	}
+-
+-	r, err := hpke.NewRecipient(enc, i.k, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte(pqLabel))
+-	if err != nil {
+-		// MLKEM768-X25519 does implicit rejection, so a mismatched key does not
+-		// hit this error path, but is only detected later when trying to open.
+-		return nil, fmt.Errorf("invalid mlkem768x25519 recipient: %v", err)
+-	}
+-	fileKey, err := r.Open(nil, block.Body)
+-	if err != nil {
+-		return nil, ErrIncorrectIdentity
+-	}
+-	return fileKey, nil
++	return nil, errors.New("not implemented")
+ }
+ 
+ // Recipient returns the public [HybridRecipient] value corresponding to i.

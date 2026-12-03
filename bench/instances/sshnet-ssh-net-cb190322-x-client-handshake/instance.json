@@ -1,0 +1,88 @@
+{
+  "id": "sshnet-ssh-net-cb190322-x-client-handshake",
+  "repo_url": "https://github.com/pqme/sshnet___SSH.NET",
+  "languages": [
+    "csharp"
+  ],
+  "base_commit": "8ff7cc4d449a9063e4344035118f06134adabf05",
+  "gold_commit": "cb190322fa9f073ffe29ca4cfbfaf2ff0ffd8b69",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../sshnet-ssh-net-cb190322/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": null,
+  "dependency_paths": [],
+  "problem_statement": "Add mlkem768x25519-sha256.\n\nMost of this change is already in the repository. What is missing is the `client-handshake` part. The client side of the `mlkem768x25519-sha256` key exchange: `Start` and `HandleServerHybridReply` of `KeyExchangeMLKem768X25519Sha256` in `src/Renci.SshNet/Security/KeyExchangeMLKem768X25519Sha256.cs`. `Start` makes an ML-KEM-768 key pair and an X25519 key pair and sends their public keys, concatenated, in the hybrid init message. On the server's reply, `HandleServerHybridReply` rejects a value of the wrong length, decapsulates the ML-KEM ciphertext, completes the X25519 agreement and sets the shared key to the SHA-256 of both secrets. Its functions are in place as stubs that do nothing useful yet (typically they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#Curve25519Sha256",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#Curve25519Sha256Libssh",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#DiffieHellmanGroup14Sha1",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#DiffieHellmanGroup14Sha256",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#DiffieHellmanGroup16Sha512",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#DiffieHellmanGroup1Sha1",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#DiffieHellmanGroupExchangeSha1",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#DiffieHellmanGroupExchangeSha256",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#EcdhSha2Nistp256",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#EcdhSha2Nistp384",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#MLKem768X25519Sha256",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#SNtruP761X25519Sha512",
+    "Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests#SNtruP761X25519Sha512OpenSsh"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "Renci.SshNet.Tests.Classes.Messages.Transport.KeyExchangeDhGroupExchangeReplyTest#Test_KeyExchangeDhGroupExchangeReply_Load",
+    "Renci.SshNet.Tests.Classes.Messages.Transport.KeyExchangeDhGroupExchangeRequestTest#Load",
+    "Renci.SshNet.Tests.Classes.Messages.Transport.KeyExchangeDhGroupExchangeRequestTest#Test_KeyExchangeDhGroupExchangeRequest_GetBytes",
+    "Renci.SshNet.Tests.Classes.Messages.Transport.KeyExchangeInitMessageTest#Test_KeyExchangeInitMessage_GetBytes",
+    "Renci.SshNet.Tests.Classes.Messages.Transport.KeyExchangeInitMessageTest#Test_KeyExchangeInitMessage_Load",
+    "Renci.SshNet.Tests.Classes.Security.KeyExchangeDiffieHellmanGroup14Sha1Test#GroupPrimeShouldBeSecondOakleyGroup",
+    "Renci.SshNet.Tests.Classes.Security.KeyExchangeDiffieHellmanGroup14Sha1Test#NameShouldBeDiffieHellmanGroup14Sha1",
+    "Renci.SshNet.Tests.Classes.Security.KeyExchangeDiffieHellmanGroup14Sha256Test#GroupPrimeShouldBeSecondOakleyGroup",
+    "Renci.SshNet.Tests.Classes.Security.KeyExchangeDiffieHellmanGroup14Sha256Test#NameShouldBeDiffieHellmanGroup14Sha256",
+    "Renci.SshNet.Tests.Classes.Security.KeyExchangeDiffieHellmanGroup16Sha512Test#GroupPrimeShouldBeMoreModularExponentialGroup16",
+    "Renci.SshNet.Tests.Classes.Security.KeyExchangeDiffieHellmanGroup16Sha512Test#NameShouldBeDiffieHellmanGroup16Sha512",
+    "Renci.SshNet.Tests.Classes.Security.KeyExchangeDiffieHellmanGroup1Sha1Test#GroupPrimeShouldBeSecondOakleyGroup",
+    "Renci.SshNet.Tests.Classes.Security.KeyExchangeDiffieHellmanGroup1Sha1Test#NameShouldBeDiffieHellmanGroup1Sha1",
+    "Renci.SshNet.Tests.Classes.SessionTest_Connected#SessionIdShouldReturnExchangeHashCalculatedFromKeyExchangeInitMessage",
+    "Renci.SshNet.Tests.Classes.SshMessageFactoryTest#DisableNonKeyExchangeMessagesShouldDisableNonKeyExchangeMessages",
+    "Renci.SshNet.Tests.Classes.SshMessageFactoryTest#DisableNonKeyExchangeMessagesShouldNotDisableKeyExchangeMessages",
+    "Renci.SshNet.Tests.Classes.SshMessageFactoryTest#EnableActivatedMessagesShouldEnableMessagesThatWereEnabledPriorToInvokingDisableNonKeyExchangeMessages",
+    "Renci.SshNet.Tests.Classes.SshMessageFactoryTest#EnableActivatedMessagesShouldLeaveMessagesEnabledThatWereEnabledAfterInvokingDisableNonKeyExchangeMessages",
+    "Renci.SshNet.Tests.Classes.SshMessageFactoryTest#EnableActivatedMessagesShouldNotEnableMessagesThatWereDisabledAfterInvokingDisableNonKeyExchangeMessages",
+    "Renci.SshNet.Tests.Classes.SshMessageFactoryTest#EnableActivatedMessagesShouldNotEnableMessagesThatWereDisabledPriorToInvokingDisableNonKeyExchangeMessages",
+    "Renci.SshNet.Tests.Classes.SshMessageFactoryTest#EnableActivatedMessagesShouldThrowSshExceptionWhenAnothersMessageWithSameMessageNumberWasEnabledAfterInvokingDisableNonKeyExchangeMessages"
+  ],
+  "crypto_change": {
+    "before": [
+      "DH",
+      "ECDH",
+      "X25519"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/sshnet___SSH.NET/compare/8ff7cc4d449a9063e4344035118f06134adabf05...cb190322fa9f073ffe29ca4cfbfaf2ff0ffd8b69",
+  "upstream_url": "https://github.com/sshnet/SSH.NET",
+  "split_provenance": {
+    "upstream_base_commit": "9e1ee0a380873a485a90e7c5778ed83f8dc44a15",
+    "upstream_gold_commit": "7e71bb419275d4d97599c8e356359c348457907b",
+    "included": [
+      "ML-KEM"
+    ],
+    "excluded": [],
+    "notes": "Base is a synthetic prelude commit on top of upstream's parent: CI files removed, plus the upstream commit's doc-comment corrections on the existing ECDH key exchange and message classes, which aren't part of its mlkem768x25519-sha256 key exchange. Gold's tree equals the upstream commit's minus CI files."
+  },
+  "parent_id": "sshnet-ssh-net-cb190322",
+  "component": "client-handshake",
+  "component_role": null,
+  "hole_patch_path": "../sshnet-ssh-net-cb190322/holes/client-handshake.patch",
+  "discovery_fingerprint": "0563ef06a55bdb4a84fea59642361dde714260e7d6f4311785ecd1074db64e48",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

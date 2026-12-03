@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      Key generation for the post-quantum key types, the `ml-dsa-65` and `falcon-512` branch of
+      `KeyPair.generate` in `packages/crypto/src/crypto/keypair.ts`: it generates a fresh key
+      pair from a random seed of the scheme's seed length and stores the private and public key,
+      each as base64 of the raw key bytes, in the key handler it returns.
+    hole_patch_path: holes/keygen.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      Loading existing post-quantum key material, the `ml-dsa-65` and `falcon-512` branch of the
+      `KeyPair` constructor in `packages/crypto/src/crypto/keypair.ts`: the base64 string is raw
+      key bytes, not PEM, and whether it is the public or the private key is read off its length
+      alone; a length that is neither is refused with an error that names both expected sizes.
+    hole_patch_path: holes/key-encoding.patch
+  - id: sign
+    role: sign
+    description: >-
+      Signing for the post-quantum key types, the `ml-dsa-65` and `falcon-512` branch of
+      `KeyPair.sign` in `packages/crypto/src/crypto/keypair.ts`: it signs the data with the
+      private key and returns the signature in the requested encoding. Signing must not depend on
+      `globalThis.crypto`, which a contract VM or a test can replace.
+    hole_patch_path: holes/sign.patch
+  - id: verify
+    role: verify
+    description: >-
+      Verification for the post-quantum key types, the `ml-dsa-65` and `falcon-512` branch of
+      `KeyPair.verify` in `packages/crypto/src/crypto/keypair.ts`: it checks a signature over the
+      data with the public key; an instance holding only a private key cannot verify and says so;
+      a malformed or wrong-length signature gives `false`, never an exception.
+    hole_patch_path: holes/verify.patch

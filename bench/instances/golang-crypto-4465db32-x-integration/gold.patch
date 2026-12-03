@@ -1,0 +1,17 @@
+diff --git a/ssh/certs.go b/ssh/certs.go
+index 66a5de0..bad08fd 100644
+--- a/ssh/certs.go
++++ b/ssh/certs.go
+@@ -610,6 +610,12 @@ func (c *Certificate) Type() string {
+ // checkCertifiableKey returns an error if no certificate algorithm is defined
+ // for the type of key, as is the case for ML-DSA.
+ func checkCertifiableKey(key PublicKey) error {
++	if key == nil {
++		return errors.New("ssh: certificate has no key")
++	}
++	if _, ok := certificateAlgo(key.Type()); !ok {
++		return fmt.Errorf("ssh: no certificate algorithm defined for key type %q", key.Type())
++	}
+ 	return nil
+ }
+ 

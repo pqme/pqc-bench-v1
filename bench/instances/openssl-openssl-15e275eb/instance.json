@@ -1,0 +1,86 @@
+{
+  "id": "openssl-openssl-15e275eb",
+  "repo_url": "https://github.com/pqme/openssl___openssl",
+  "languages": [
+    "c"
+  ],
+  "base_commit": "95a3662626602c7298170849819e02002b7add42",
+  "gold_commit": "15e275eb3081ad358af050eb8ae4b0f37ee00e40",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "contract_test_path": "contract.patch",
+  "enrichment_patch_path": null,
+  "dependency_paths": [],
+  "problem_statement": "Add ML-KEM-768.",
+  "bucket": "native",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "openssl#30-test_evp_extra",
+    "openssl#mlkem_internal_test"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "openssl#02-test_internal_keymgmt",
+    "openssl#02-test_internal_provider",
+    "openssl#04-test_encoder_decoder",
+    "openssl#04-test_provfetch",
+    "openssl#04-test_provider",
+    "openssl#04-test_provider_pkey",
+    "openssl#30-test_evp",
+    "openssl#30-test_evp_byname",
+    "openssl#30-test_evp_fetch_prov",
+    "openssl#30-test_evp_libctx",
+    "openssl#30-test_evp_pkey_dhkem",
+    "openssl#30-test_evp_pkey_provided",
+    "openssl#70-test_tls13hrr",
+    "openssl#70-test_tls13kexmodes",
+    "openssl#80-test_ssl_new",
+    "openssl#90-test_sslapi"
+  ],
+  "crypto_change": {
+    "before": [
+      "DH",
+      "ECDH",
+      "X25519",
+      "X448"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/openssl___openssl/compare/95a3662626602c7298170849819e02002b7add42...15e275eb3081ad358af050eb8ae4b0f37ee00e40",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": null,
+  "component": null,
+  "component_role": null,
+  "hole_patch_path": null,
+  "discovery_fingerprint": "39bd4fa9c9e613d45be584578dcd55644270b0c1f87acff0866c98f845cbd966",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [
+    "Configure",
+    "crypto/build.info",
+    "crypto/mlkem/build.info",
+    "crypto/mlkem/mlkem768.c",
+    "include/crypto/mlkem.h",
+    "include/internal/constant_time.h",
+    "include/internal/tlsgroups.h",
+    "providers/common/capabilities.c",
+    "providers/defltprov.c",
+    "providers/implementations/include/prov/implementations.h",
+    "providers/implementations/include/prov/mlkem.h",
+    "providers/implementations/include/prov/names.h",
+    "providers/implementations/kem/build.info",
+    "providers/implementations/kem/ml_kem.c",
+    "providers/implementations/keymgmt/build.info",
+    "providers/implementations/keymgmt/mlkem_kmgmt.c"
+  ],
+  "_test_paths": [
+    "test/build.info",
+    "test/evp_extra_test.c",
+    "test/mlkem_internal_test.c"
+  ],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

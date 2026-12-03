@@ -1,0 +1,1053 @@
+diff --git a/package-lock.json b/package-lock.json
+index d2ad6b9..d681322 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "activeledger-monorepo",
+-  "version": "4.5.17",
++  "version": "4.6.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "activeledger-monorepo",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "workspaces": [
+         "packages/*"
+       ],
+@@ -240,6 +240,62 @@
+         "win32"
+       ]
+     },
++    "node_modules/@noble/ciphers": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/ciphers/-/ciphers-2.4.0.tgz",
++      "integrity": "sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
++    "node_modules/@noble/curves": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/curves/-/curves-2.4.0.tgz",
++      "integrity": "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==",
++      "license": "MIT",
++      "dependencies": {
++        "@noble/hashes": "2.4.0"
++      },
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
++    "node_modules/@noble/hashes": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
++      "integrity": "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
++    "node_modules/@noble/post-quantum": {
++      "version": "0.7.1",
++      "resolved": "https://registry.npmjs.org/@noble/post-quantum/-/post-quantum-0.7.1.tgz",
++      "integrity": "sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==",
++      "license": "MIT",
++      "dependencies": {
++        "@noble/ciphers": "2.4.0",
++        "@noble/curves": "2.4.0",
++        "@noble/hashes": "2.4.0"
++      },
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
+     "node_modules/@so-ric/colorspace": {
+       "version": "1.1.6",
+       "resolved": "https://registry.npmjs.org/@so-ric/colorspace/-/colorspace-1.1.6.tgz",
+@@ -2116,16 +2172,16 @@
+     },
+     "packages/activeledger": {
+       "name": "@activeledger/activeledger",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activecontracts": "4.5.17",
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activenetwork": "4.5.17",
+-        "@activeledger/activeoptions": "4.5.17",
+-        "@activeledger/activestorage": "4.5.17",
+-        "@activeledger/activetoolkits": "4.5.17"
++        "@activeledger/activecontracts": "4.6.0",
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activenetwork": "4.6.0",
++        "@activeledger/activeoptions": "4.6.0",
++        "@activeledger/activestorage": "4.6.0",
++        "@activeledger/activetoolkits": "4.6.0"
+       },
+       "bin": {
+         "activeledger": "lib/index.js"
+@@ -2134,37 +2190,43 @@
+         "@types/node": "24.10.1",
+         "copyfiles": "2.4.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/contracts": {
+       "name": "@activeledger/activecontracts",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activedefinitions": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activequery": "4.5.17",
+-        "@activeledger/activeutilities": "4.5.17"
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activedefinitions": "4.6.0",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activequery": "4.6.0",
++        "@activeledger/activeutilities": "4.6.0"
+       },
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/core": {
+       "name": "@activeledger/activecore",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activenetwork": "4.5.17",
+-        "@activeledger/activeoptions": "4.5.17",
+-        "@activeledger/activequery": "4.5.17",
+-        "@activeledger/activestorage": "4.5.17",
+-        "@activeledger/activeutilities": "4.5.17",
+-        "@activeledger/httpd": "4.5.17"
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activenetwork": "4.6.0",
++        "@activeledger/activeoptions": "4.6.0",
++        "@activeledger/activequery": "4.6.0",
++        "@activeledger/activestorage": "4.6.0",
++        "@activeledger/activeutilities": "4.6.0",
++        "@activeledger/httpd": "4.6.0"
+       },
+       "bin": {
+         "activecore": "lib/index.js"
+@@ -2172,25 +2234,32 @@
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "copyfiles": "2.4.1"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/crypto": {
+       "name": "@activeledger/activecrypto",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activelogger": "4.5.17",
++        "@activeledger/activelogger": "4.6.0",
++        "@noble/post-quantum": "^0.7.1",
+         "asn1.js": "5.4.1"
+       },
+       "devDependencies": {
+-        "@activeledger/activedefinitions": "4.5.17",
++        "@activeledger/activedefinitions": "4.6.0",
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/definitions": {
+       "name": "@activeledger/activedefinitions",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+         "@types/events": "^3.0.0"
+@@ -2198,37 +2267,43 @@
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/httpd": {
+       "name": "@activeledger/httpd",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activeutilities": "4.5.17",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activeutilities": "4.6.0",
+         "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.67.0"
+       },
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/hybrid": {
+       "name": "@activeledger/activehybrid",
+-      "version": "4.5.17",
+-      "license": "MIT",
+-      "dependencies": {
+-        "@activeledger/activecontracts": "4.5.17",
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activedefinitions": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activeoptions": "4.5.17",
+-        "@activeledger/activeprotocol": "4.5.17",
+-        "@activeledger/activestorage": "4.5.17",
+-        "@activeledger/activetoolkits": "4.5.17",
+-        "@activeledger/activeutilities": "4.5.17",
+-        "@activeledger/httpd": "4.5.17",
++      "version": "4.6.0",
++      "license": "MIT",
++      "dependencies": {
++        "@activeledger/activecontracts": "4.6.0",
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activedefinitions": "4.6.0",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activeoptions": "4.6.0",
++        "@activeledger/activeprotocol": "4.6.0",
++        "@activeledger/activestorage": "4.6.0",
++        "@activeledger/activetoolkits": "4.6.0",
++        "@activeledger/activeutilities": "4.6.0",
++        "@activeledger/httpd": "4.6.0",
+         "typescript": "5.6.3"
+       },
+       "bin": {
+@@ -2237,11 +2312,14 @@
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "copyfiles": "2.4.1"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/logger": {
+       "name": "@activeledger/activelogger",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+         "winston": "^3.15.0",
+@@ -2250,18 +2328,21 @@
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/nano-gateway": {
+       "name": "@activeledger/nano-gateway",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activedefinitions": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activeoptions": "4.5.17",
+-        "@activeledger/httpd": "4.5.17",
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activedefinitions": "4.6.0",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activeoptions": "4.6.0",
++        "@activeledger/httpd": "4.6.0",
+         "typescript": "5.6.3"
+       },
+       "bin": {
+@@ -2270,41 +2351,50 @@
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "copyfiles": "2.4.1"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/network": {
+       "name": "@activeledger/activenetwork",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activedefinitions": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activeoptions": "4.5.17",
+-        "@activeledger/activeprotocol": "4.5.17",
+-        "@activeledger/activequery": "4.5.17",
+-        "@activeledger/activeutilities": "4.5.17",
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activedefinitions": "4.6.0",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activeoptions": "4.6.0",
++        "@activeledger/activeprotocol": "4.6.0",
++        "@activeledger/activequery": "4.6.0",
++        "@activeledger/activeutilities": "4.6.0",
+         "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.67.0"
+       },
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/options": {
+       "name": "@activeledger/activeoptions",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activeutilities": "4.5.17",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activeutilities": "4.6.0",
+         "minimist": "1.2.6"
+       },
+       "devDependencies": {
+-        "@activeledger/activedefinitions": "4.5.17",
++        "@activeledger/activedefinitions": "4.6.0",
+         "@types/minimist": "1.2.2",
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/options/node_modules/@types/minimist": {
+@@ -2322,43 +2412,49 @@
+     },
+     "packages/protocol": {
+       "name": "@activeledger/activeprotocol",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activecontracts": "4.5.17",
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activedefinitions": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activeoptions": "4.5.17",
+-        "@activeledger/activequery": "4.5.17",
+-        "@activeledger/activetoolkits": "4.5.17",
++        "@activeledger/activecontracts": "4.6.0",
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activedefinitions": "4.6.0",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activeoptions": "4.6.0",
++        "@activeledger/activequery": "4.6.0",
++        "@activeledger/activetoolkits": "4.6.0",
+         "@activeledger/vm2": "^3.9.20",
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/query": {
+       "name": "@activeledger/activequery",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activedefinitions": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17"
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activedefinitions": "4.6.0",
++        "@activeledger/activelogger": "4.6.0"
+       },
+       "devDependencies": {
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/restore": {
+       "name": "@activeledger/activerestore",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activecrypto": "4.5.17",
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activenetwork": "4.5.17",
+-        "@activeledger/activeoptions": "4.5.17",
++        "@activeledger/activecrypto": "4.6.0",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activenetwork": "4.6.0",
++        "@activeledger/activeoptions": "4.6.0",
+         "typescript": "5.6.3"
+       },
+       "bin": {
+@@ -2366,17 +2462,20 @@
+       },
+       "devDependencies": {
+         "@types/node": "24.10.1"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/storage": {
+       "name": "@activeledger/activestorage",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activelogger": "4.5.17",
+-        "@activeledger/activeoptions": "4.5.17",
+-        "@activeledger/activeutilities": "4.5.17",
+-        "@activeledger/httpd": "4.5.17",
++        "@activeledger/activelogger": "4.6.0",
++        "@activeledger/activeoptions": "4.6.0",
++        "@activeledger/activeutilities": "4.6.0",
++        "@activeledger/httpd": "4.6.0",
+         "classic-level": "^3.0.0"
+       },
+       "devDependencies": {
+@@ -2385,24 +2484,30 @@
+         "copyfiles": "2.4.1",
+         "levelup": "5.1.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/toolkits": {
+       "name": "@activeledger/activetoolkits",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+-        "@activeledger/activeutilities": "4.5.17"
++        "@activeledger/activeutilities": "4.6.0"
+       },
+       "devDependencies": {
+-        "@activeledger/activedefinitions": "4.5.17",
++        "@activeledger/activedefinitions": "4.6.0",
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     },
+     "packages/utilities": {
+       "name": "@activeledger/activeutilities",
+-      "version": "4.5.17",
++      "version": "4.6.0",
+       "license": "MIT",
+       "dependencies": {
+         "msgpackr": "^2.0.1",
+@@ -2411,6 +2516,9 @@
+       "devDependencies": {
+         "@types/node": "24.10.1",
+         "typescript": "5.6.3"
++      },
++      "engines": {
++        "node": ">=20.18.1"
+       }
+     }
+   }
+diff --git a/packages/activeledger/package.json b/packages/activeledger/package.json
+index b668fbc..5ed40da 100644
+--- a/packages/activeledger/package.json
++++ b/packages/activeledger/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activeledger",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package contains the main application for running the Activeledger blockchain",
+   "keywords": [
+diff --git a/packages/contracts/package.json b/packages/contracts/package.json
+index 95582a1..c440965 100644
+--- a/packages/contracts/package.json
++++ b/packages/contracts/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activecontracts",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package contains the base classes that smart contracts must inherit from for use with Activeledger",
+   "keywords": [
+diff --git a/packages/core/package.json b/packages/core/package.json
+index b0e5d29..79e6d0c 100644
+--- a/packages/core/package.json
++++ b/packages/core/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activecore",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package contains the basic API application to access the data stored on Activeledger.",
+   "keywords": [
+diff --git a/packages/crypto/package.json b/packages/crypto/package.json
+index 8de7a5b..4f23dcf 100644
+--- a/packages/crypto/package.json
++++ b/packages/crypto/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activecrypto",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package contains a wrapper for managing multiple cryptographic algorithms for Activeledger",
+   "keywords": [
+@@ -48,6 +48,7 @@
+   "module": "./es/index.js",
+   "dependencies": {
+     "@activeledger/activelogger": "4.6.0",
++    "@noble/post-quantum": "^0.7.1",
+     "asn1.js": "5.4.1"
+   }
+ }
+diff --git a/packages/crypto/src/crypto/keypair.ts b/packages/crypto/src/crypto/keypair.ts
+index ca191bc..4d00da0 100644
+--- a/packages/crypto/src/crypto/keypair.ts
++++ b/packages/crypto/src/crypto/keypair.ts
+@@ -24,6 +24,8 @@
+ import * as crypto from "crypto";
+ import { ActiveLogger } from "@activeledger/activelogger";
+ import { Hash } from "./hash";
++import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
++import { falcon512 } from "@noble/post-quantum/falcon.js";
+ import { AsnParser } from "./asn";
+ 
+ /**
+@@ -59,6 +61,44 @@ export interface KeyHandler {
+  * @export
+  * @class KeyPair
+  */
++/**
++ * The post-quantum signature schemes, by the type string that goes into a
++ * stream's `meta.authorities[].type`.
++ *
++ * Named for their parameter sets rather than shortened, because that string
++ * is written into ledger metadata once and read for the life of the identity
++ * - "ml-dsa" without the 65 would be ambiguous the moment a second parameter
++ * set is wanted, and nothing can rewrite it afterwards.
++ *
++ * ML-DSA-65 is FIPS 204, the conservative choice. Falcon-512 is FN-DSA,
++ * still a draft standard, and earns its place on size: 653 byte signatures
++ * against ML-DSA-65's 3309, which matters because every signature is
++ * broadcast to every node and then stored for good.
++ *
++ * Both come from @noble/post-quantum - pure JavaScript, no native binding,
++ * so the same code runs in a node, in the SDK and in a React Native client.
++ */
++const POST_QUANTUM: {
++  [type: string]: {
++    keygen: (seed: Uint8Array) => { publicKey: Uint8Array; secretKey: Uint8Array };
++    sign: (
++      msg: Uint8Array,
++      secretKey: Uint8Array,
++      opts?: { extraEntropy?: Uint8Array | false }
++    ) => Uint8Array;
++    verify: (sig: Uint8Array, msg: Uint8Array, publicKey: Uint8Array) => boolean;
++    // Deliberately no `signature` here. ML-DSA's is fixed at 3309 bytes, but
++    // Falcon's varies with the signature it produces - 649 to 662 bytes over
++    // 300 samples - and noble does not declare one for it at all. Nothing
++    // here needs it, and declaring it would assert a fact that is false for
++    // half the table.
++    lengths: { publicKey: number; secretKey: number; seed: number };
++  };
++} = {
++  "ml-dsa-65": ml_dsa65 as any,
++  "falcon-512": falcon512 as any,
++};
++
+ export class KeyPair {
+   /**
+    * Holds Public Private Data
+@@ -99,6 +139,24 @@ export class KeyPair {
+   constructor(type?: string, pem?: string);
+   constructor(private type: string = "rsa", public pem?: string) {
+     if (pem) {
++      // Post-quantum keys are raw bytes, not PEM. Which of the pair this is
++      // can be read off its length - the parameter sets fix both, and they
++      // never collide - so a caller does not have to say, exactly as the
++      // hex branch below infers it for secp256k1.
++      const pq = POST_QUANTUM[type];
++      if (pq) {
++        const raw = Buffer.from(pem, "base64");
++        if (raw.length === pq.lengths.publicKey) {
++          this.createHandler("", pem);
++        } else if (raw.length === pq.lengths.secretKey) {
++          this.createHandler(pem, "");
++        } else {
++          throw ActiveLogger.fatal(
++            `${type} key is ${raw.length} bytes, expected ${pq.lengths.publicKey} (public) or ${pq.lengths.secretKey} (private)`
++          );
++        }
++        return;
++      }
+       switch (type) {
+         case "rsa":
+         case "bitcoin":
+@@ -316,6 +374,18 @@ export class KeyPair {
+     pem?: boolean,
+     compressed?: boolean
+   ): KeyHandler {
++    const pq = POST_QUANTUM[this.type];
++    if (pq) {
++      const keys = pq.keygen(
++        new Uint8Array(crypto.randomBytes(pq.lengths.seed))
++      );
++      this.createHandler(
++        Buffer.from(keys.secretKey).toString("base64"),
++        Buffer.from(keys.publicKey).toString("base64")
++      );
++      return this.handler;
++    }
++
+     switch (this.type) {
+       case "rsa":
+         // Node or Browser (Webpack doesn't have this yet)
+@@ -489,6 +559,29 @@ export class KeyPair {
+       );
+     }
+ 
++    const pq = POST_QUANTUM[this.type];
++    if (pq) {
++      // Entropy is supplied rather than left to noble, which otherwise reads
++      // globalThis.crypto.getRandomValues. That global is not ours to rely
++      // on: the contract VM hands contracts an Activeledger `crypto` object
++      // under the same name, and anything doing that process-wide - as
++      // tests/contract.test.ts does - takes getRandomValues away and signing
++      // fails with "crypto.getRandomValues must be defined". Passing it
++      // explicitly keeps signing hedged (FIPS 204 recommends it over
++      // deterministic) while depending only on node's own crypto, which is
++      // already imported here.
++      //
++      // The length differs per scheme - 32 for ML-DSA, 48 for Falcon - and
++      // both happen to equal that scheme's seed length.
++      return Buffer.from(
++        pq.sign(
++          new Uint8Array(Buffer.from(data, "utf8")),
++          new Uint8Array(Buffer.from(this.handler.prv.pkcs8pem, "base64")),
++          { extraEntropy: new Uint8Array(crypto.randomBytes(pq.lengths.seed)) }
++        )
++      ).toString(encoding);
++    }
++
+     // Signing Digest Object
+     let sign;
+ 
+@@ -555,6 +648,30 @@ export class KeyPair {
+     signature: string,
+     encoding: any = "base64"
+   ): boolean {
++    const pq = POST_QUANTUM[this.type];
++    if (pq) {
++      if (!this.handler.pub.pkcs8pem) {
++        throw ActiveLogger.fatal(
++          data,
++          `Cannot verify with ${this.type} Private Key`
++        );
++      }
++      // Deliberately never throws on malformed input. A bad signature and a
++      // signature of the wrong length mean the same thing to a caller -
++      // this signature is not valid - and shared.signatureCheck() treats a
++      // throw as a check failure anyway, so raising would only turn a clean
++      // false into a logged error on every junk signature.
++      try {
++        return pq.verify(
++          new Uint8Array(Buffer.from(signature, encoding)),
++          new Uint8Array(Buffer.from(this.getString(data), "utf8")),
++          new Uint8Array(Buffer.from(this.handler.pub.pkcs8pem, "base64"))
++        );
++      } catch {
++        return false;
++      }
++    }
++
+     // Presence of pub key may not be in pem.
+     if (!this.handler.pub.pkcs8pem) {
+       throw ActiveLogger.fatal(
+diff --git a/packages/definitions/package.json b/packages/definitions/package.json
+index 27a566f..23e4672 100644
+--- a/packages/definitions/package.json
++++ b/packages/definitions/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activedefinitions",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package contains definition files used within Activeledger.",
+   "keywords": [
+diff --git a/packages/httpd/package.json b/packages/httpd/package.json
+index 37ca90e..32fa68c 100644
+--- a/packages/httpd/package.json
++++ b/packages/httpd/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/httpd",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "Lightweight portable HTTP server used by Activeledger",
+   "publishConfig": {
+diff --git a/packages/hybrid/package.json b/packages/hybrid/package.json
+index b00a32e..0dfd788 100644
+--- a/packages/hybrid/package.json
++++ b/packages/hybrid/package.json
+@@ -3,7 +3,7 @@
+   "description": "Activeledger Hybrid Connect, Maintain every permissioned chain yourself",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "publishConfig": {
+     "access": "public"
+diff --git a/packages/logger/package.json b/packages/logger/package.json
+index 237820f..9adfecc 100644
+--- a/packages/logger/package.json
++++ b/packages/logger/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activelogger",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package is used to manage the logs generated by Activeledger.",
+   "keywords": [
+diff --git a/packages/nano-gateway/package.json b/packages/nano-gateway/package.json
+index 9a68dc9..ccf4b1b 100644
+--- a/packages/nano-gateway/package.json
++++ b/packages/nano-gateway/package.json
+@@ -3,7 +3,7 @@
+   "description": "Lightweight, permissioned SSE + read gateway for nano light-node clients - runs alongside a real Activeledger node, direct DB access like activehybrid, no Activecore dependency.",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "publishConfig": {
+     "access": "public"
+diff --git a/packages/network/package.json b/packages/network/package.json
+index 13b13a7..f89661d 100644
+--- a/packages/network/package.json
++++ b/packages/network/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activenetwork",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package manages the network communication of the Activeledger nodes.",
+   "keywords": [
+diff --git a/packages/options/package.json b/packages/options/package.json
+index 5020da1..bfaf94b 100644
+--- a/packages/options/package.json
++++ b/packages/options/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activeoptions",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package manages the optional runtime classes used within Activeledger",
+   "keywords": [
+diff --git a/packages/protocol/package.json b/packages/protocol/package.json
+index dbf704a..57d45c2 100644
+--- a/packages/protocol/package.json
++++ b/packages/protocol/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activeprotocol",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "Underlying protocol which handles consensus and the smart contract virtual machine of Activeledger",
+   "keywords": [
+diff --git a/packages/query/package.json b/packages/query/package.json
+index ee105d3..eccb97a 100644
+--- a/packages/query/package.json
++++ b/packages/query/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activequery",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "Wrapper to enable querying of Activeledger data.",
+   "keywords": [
+diff --git a/packages/restore/package.json b/packages/restore/package.json
+index d32c579..af4b03b 100644
+--- a/packages/restore/package.json
++++ b/packages/restore/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activerestore",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This pakacage contains the application which handles the network healing and rebuilding from an empty Activeledger node.",
+   "keywords": [
+diff --git a/packages/storage/package.json b/packages/storage/package.json
+index cfd6886..44cf7dc 100644
+--- a/packages/storage/package.json
++++ b/packages/storage/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activestorage",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package is Activeledger's built-in data storage engine",
+   "publishConfig": {
+diff --git a/packages/toolkits/package.json b/packages/toolkits/package.json
+index b572c2f..40dcca2 100644
+--- a/packages/toolkits/package.json
++++ b/packages/toolkits/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activetoolkits",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "Toolkit SDKs available for Activeledger Smart Contracts",
+   "keywords": [
+diff --git a/packages/utilities/package.json b/packages/utilities/package.json
+index 0557a46..861aa61 100644
+--- a/packages/utilities/package.json
++++ b/packages/utilities/package.json
+@@ -2,7 +2,7 @@
+   "name": "@activeledger/activeutilities",
+   "version": "4.6.0",
+   "engines": {
+-    "node": ">=20.18.1"
++    "node": ">=24.0.0"
+   },
+   "description": "This package manages shared classes between Activeledger and Activetoolkits",
+   "publishConfig": {
+diff --git a/tests/post-quantum-keys.test.ts b/tests/post-quantum-keys.test.ts
+new file mode 100644
+index 0000000..f311f0a
+--- /dev/null
++++ b/tests/post-quantum-keys.test.ts
+@@ -0,0 +1,147 @@
++import { expect } from "chai";
++import "mocha";
++import { ActiveCrypto } from "../packages/crypto/src";
++
++/**
++ * ML-DSA-65 (FIPS 204) and Falcon-512 (FN-DSA) as Activeledger key types.
++ *
++ * The point of these is that a post-quantum identity is an ordinary identity:
++ * the type string is all that distinguishes it, and everything from the
++ * onboard contract to permissionsChecker passes that string through without
++ * inspecting it. So the contract worth pinning is KeyPair's, because KeyPair
++ * is the only thing in the stack that has to understand the algorithm.
++ */
++const PQ_TYPES = ["ml-dsa-65", "falcon-512"];
++
++// Sizes from the standards, asserted rather than assumed - a silent change
++// here would alter what every identity stream stores for good.
++// Falcon's signature length VARIES - 649 to 662 bytes over 300 samples,
++// because its encoding compresses - so it is bounded rather than fixed.
++// ML-DSA's is fixed. Anyone sizing storage or wire budgets needs to know
++// which of those they are dealing with.
++const SIZES: { [t: string]: { pub: number; sigMin: number; sigMax: number } } = {
++  "ml-dsa-65": { pub: 1952, sigMin: 3309, sigMax: 3309 },
++  "falcon-512": { pub: 897, sigMin: 600, sigMax: 700 },
++};
++
++describe("ActiveCrypto.KeyPair - post-quantum signatures", () => {
++  for (const type of PQ_TYPES) {
++    describe(type, () => {
++      it("generates a usable pair", () => {
++        const keys = new ActiveCrypto.KeyPair(type).generate();
++        expect(Buffer.from(keys.pub.pkcs8pem, "base64").length).to.equal(SIZES[type].pub);
++        expect(Buffer.from(keys.prv.pkcs8pem, "base64").length).to.be.greaterThan(0);
++      });
++
++      it("signs and verifies a transaction body", () => {
++        const kp = new ActiveCrypto.KeyPair(type);
++        const keys = kp.generate();
++        const tx = { $namespace: "default", $contract: "transfer", $i: { alice: { amount: "100" } } };
++        const sig = kp.sign(tx);
++        const sigLen = Buffer.from(sig, "base64").length;
++        expect(sigLen).to.be.at.least(SIZES[type].sigMin);
++        expect(sigLen).to.be.at.most(SIZES[type].sigMax);
++        // Verified through a SEPARATE instance built from the public key
++        // alone - which is how a node does it, holding no private key.
++        expect(new ActiveCrypto.KeyPair(type, keys.pub.pkcs8pem).verify(tx, sig)).to.equal(true);
++      });
++
++      it("rejects a signature over different data", () => {
++        const kp = new ActiveCrypto.KeyPair(type);
++        const keys = kp.generate();
++        const sig = kp.sign({ amount: "100" });
++        const pub = new ActiveCrypto.KeyPair(type, keys.pub.pkcs8pem);
++        expect(pub.verify({ amount: "101" }, sig)).to.equal(false);
++      });
++
++      it("rejects another key's signature", () => {
++        const mine = new ActiveCrypto.KeyPair(type);
++        mine.generate();
++        const theirs = new ActiveCrypto.KeyPair(type);
++        const theirKeys = theirs.generate();
++        const tx = { $i: { alice: {} } };
++        expect(
++          new ActiveCrypto.KeyPair(type, theirKeys.pub.pkcs8pem).verify(tx, mine.sign(tx))
++        ).to.equal(false);
++      });
++
++      it("returns false rather than throwing on a malformed signature", () => {
++        // shared.signatureCheck() treats a throw as a failed check anyway, so
++        // raising here would only log an error for every junk signature.
++        const keys = new ActiveCrypto.KeyPair(type).generate();
++        const pub = new ActiveCrypto.KeyPair(type, keys.pub.pkcs8pem);
++        expect(pub.verify({ a: 1 }, "not-a-signature")).to.equal(false);
++        expect(pub.verify({ a: 1 }, Buffer.from("short").toString("base64"))).to.equal(false);
++      });
++
++      it("knows a public key from a private one by length alone", () => {
++        const keys = new ActiveCrypto.KeyPair(type).generate();
++        const asPublic = new ActiveCrypto.KeyPair(type, keys.pub.pkcs8pem);
++        const asPrivate = new ActiveCrypto.KeyPair(type, keys.prv.pkcs8pem);
++        expect(asPublic.handler.pub.pkcs8pem).to.equal(keys.pub.pkcs8pem);
++        expect(asPublic.handler.prv.pkcs8pem).to.equal("");
++        expect(asPrivate.handler.prv.pkcs8pem).to.equal(keys.prv.pkcs8pem);
++        // A private-key-only instance cannot verify, and says so.
++        expect(() => asPrivate.verify({ a: 1 }, "AAAA")).to.throw(/Private Key/);
++      });
++
++      it("rejects key material of the wrong size outright", () => {
++        expect(() => new ActiveCrypto.KeyPair(type, Buffer.alloc(100).toString("base64")))
++          .to.throw(/expected/);
++      });
++    });
++  }
++
++  it("falcon-512 signature length varies, ml-dsa-65's does not", () => {
++    // Worth pinning: a fixed-size assumption about Falcon would hold for a
++    // long time and then quietly not.
++    const sizes: { [t: string]: Set<number> } = {};
++    for (const type of PQ_TYPES) {
++      const kp = new ActiveCrypto.KeyPair(type);
++      kp.generate();
++      sizes[type] = new Set();
++      for (let i = 0; i < 40; i++) {
++        sizes[type].add(Buffer.from(kp.sign({ n: i }), "base64").length);
++      }
++    }
++    expect(sizes["ml-dsa-65"].size).to.equal(1);
++    expect(sizes["falcon-512"].size).to.be.greaterThan(1);
++  });
++
++  it("signs even when the crypto global has been replaced", () => {
++    // The contract VM gives contracts an Activeledger `crypto` object under
++    // that name, and tests/contract.test.ts installs one process-wide. noble
++    // reads globalThis.crypto.getRandomValues unless entropy is supplied, so
++    // without that this fails with "crypto.getRandomValues must be defined"
++    // - and only once another suite has run first, which is the kind of
++    // failure that looks like flakiness rather than a missing dependency.
++    const original = Object.getOwnPropertyDescriptor(globalThis, "crypto");
++    try {
++      Object.defineProperty(globalThis, "crypto", {
++        value: { notWebCrypto: true },
++        configurable: true,
++      });
++      for (const type of PQ_TYPES) {
++        const kp = new ActiveCrypto.KeyPair(type);
++        const keys = kp.generate();
++        const tx = { $i: { alice: {} } };
++        const sig = kp.sign(tx);
++        expect(
++          new ActiveCrypto.KeyPair(type, keys.pub.pkcs8pem).verify(tx, sig)
++        ).to.equal(true, `${type} signs without the crypto global`);
++      }
++    } finally {
++      if (original) Object.defineProperty(globalThis, "crypto", original);
++    }
++  });
++
++  it("leaves the existing types alone", () => {
++    for (const type of ["rsa", "secp256k1"]) {
++      const kp = new ActiveCrypto.KeyPair(type);
++      const keys = type === "rsa" ? kp.generate() : kp.generate(256, true);
++      const tx = { $i: { alice: {} } };
++      expect(new ActiveCrypto.KeyPair(type, keys.pub.pkcs8pem).verify(tx, kp.sign(tx)))
++        .to.equal(true, `${type} still works`);
++    }
++  });
++});

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: client-handshake
+    description: >-
+      The client side of the `mlkem768x25519-sha256` key exchange: `Start` and
+      `HandleServerHybridReply` of `KeyExchangeMLKem768X25519Sha256` in
+      `src/Renci.SshNet/Security/KeyExchangeMLKem768X25519Sha256.cs`. `Start` makes an ML-KEM-768 key
+      pair and an X25519 key pair and sends their public keys, concatenated, in the hybrid init
+      message. On the server's reply, `HandleServerHybridReply` rejects a value of the wrong length,
+      decapsulates the ML-KEM ciphertext, completes the X25519 agreement and sets the shared key to the
+      SHA-256 of both secrets.
+    hole_patch_path: holes/client-handshake.patch

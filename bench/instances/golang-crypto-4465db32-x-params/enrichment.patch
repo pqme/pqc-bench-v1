@@ -1,0 +1,47 @@
+diff --git a/ssh/mldsa_own_params_test.go b/ssh/mldsa_own_params_test.go
+new file mode 100644
+index 0000000..31ff3da
+--- /dev/null
++++ b/ssh/mldsa_own_params_test.go
+@@ -0,0 +1,41 @@
++// Copyright 2026 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++//go:build go1.27 && !fips140v1.0
++
++package ssh
++
++import (
++	"crypto/mldsa"
++	"testing"
++)
++
++// mldsaParameters and mldsaKeyAlgo are checked against crypto/mldsa directly, so these tests
++// do not depend on parsing, verification or registration.
++func TestOwnParamsMapAlgorithmsToParameterSets(t *testing.T) {
++	for algo, want := range map[string]mldsa.Parameters{
++		KeyAlgoMLDSA44: mldsa.MLDSA44(),
++		KeyAlgoMLDSA65: mldsa.MLDSA65(),
++		KeyAlgoMLDSA87: mldsa.MLDSA87(),
++	} {
++		got, err := mldsaParameters(algo)
++		if err != nil {
++			t.Fatalf("mldsaParameters(%q): %v", algo, err)
++		}
++		if got != want {
++			t.Errorf("mldsaParameters(%q) = %v, want %v", algo, got, want)
++		}
++		if name := mldsaKeyAlgo(want); name != algo {
++			t.Errorf("mldsaKeyAlgo(%v) = %q, want %q", want, name, algo)
++		}
++	}
++}
++
++func TestOwnParamsRefuseAnAlgorithmThatIsNotMLDSA(t *testing.T) {
++	for _, algo := range []string{"", KeyAlgoRSA, KeyAlgoED25519, "ssh-mldsa-99"} {
++		if _, err := mldsaParameters(algo); err == nil {
++			t.Errorf("mldsaParameters(%q) succeeded", algo)
++		}
++	}
++}

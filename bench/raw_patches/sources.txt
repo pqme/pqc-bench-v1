@@ -1,0 +1,2 @@
+# One GitHub commit/compare/pull URL per line. Blank lines and '#' comments are ignored.
+# Run: pqcbench ingest --file bench/raw_patches/sources.txt

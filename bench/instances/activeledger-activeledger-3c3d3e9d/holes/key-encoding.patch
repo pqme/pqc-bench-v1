@@ -1,0 +1,30 @@
+diff --git a/packages/crypto/src/crypto/keypair.ts b/packages/crypto/src/crypto/keypair.ts
+index 4d00da0..535bf64 100644
+--- a/packages/crypto/src/crypto/keypair.ts
++++ b/packages/crypto/src/crypto/keypair.ts
+@@ -139,23 +139,10 @@ export class KeyPair {
+   constructor(type?: string, pem?: string);
+   constructor(private type: string = "rsa", public pem?: string) {
+     if (pem) {
+-      // Post-quantum keys are raw bytes, not PEM. Which of the pair this is
+-      // can be read off its length - the parameter sets fix both, and they
+-      // never collide - so a caller does not have to say, exactly as the
+-      // hex branch below infers it for secp256k1.
++      // Post-quantum keys are raw bytes, not PEM.
+       const pq = POST_QUANTUM[type];
+       if (pq) {
+-        const raw = Buffer.from(pem, "base64");
+-        if (raw.length === pq.lengths.publicKey) {
+-          this.createHandler("", pem);
+-        } else if (raw.length === pq.lengths.secretKey) {
+-          this.createHandler(pem, "");
+-        } else {
+-          throw ActiveLogger.fatal(
+-            `${type} key is ${raw.length} bytes, expected ${pq.lengths.publicKey} (public) or ${pq.lengths.secretKey} (private)`
+-          );
+-        }
+-        return;
++        throw new Error("unimplemented");
+       }
+       switch (type) {
+         case "rsa":

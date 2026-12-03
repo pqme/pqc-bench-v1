@@ -1,0 +1,509 @@
+{
+  "metadata": {
+    "started_at": "2026-09-23T21:19:13.728381+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "deepseek/deepseek-v4.1-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/deepseek/deepseek-v4.1-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.05185166,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "cisco-mlspp-c3d640ce": {
+                  "id": "cisco-mlspp-c3d640ce",
+                  "repo_url": "https://github.com/pqme/cisco___mlspp",
+                  "languages": [
+                    "cpp",
+                    "c"
+                  ],
+                  "base_commit": "c13d725e6cce923f66496ecc3c43d5d3cd831ec2",
+                  "gold_commit": "c3d640ceb9a92b95918a34d817c02190594380d4",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": "enrichment.patch",
+                  "dependency_paths": [
+                    "CMakeLists.txt",
+                    "lib/hpke/CMakeLists.txt",
+                    "vcpkg"
+                  ],
+                  "problem_statement": "Add support for ML-KEM",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair is deterministic",
+                    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair round-trip with deserialize_private",
+                    "hpke_test.mlkem_enrichment#MLKEM encap/decap round-trip",
+                    "hpke_test.mlkem_enrichment#MLKEM public key serialize/deserialize round-trip",
+                    "hpke_test.mlkem_enrichment#MLKEM sizes"
+                  ],
+                  "none_to_pass": [
+                    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair is deterministic",
+                    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair round-trip with deserialize_private",
+                    "hpke_test.mlkem_enrichment#MLKEM encap/decap round-trip",
+                    "hpke_test.mlkem_enrichment#MLKEM public key serialize/deserialize round-trip",
+                    "hpke_test.mlkem_enrichment#MLKEM sizes"
+                  ],
+                  "pass_to_pass": [
+                    "hpke_test.aead#AEAD Known-Answer",
+                    "hpke_test.aead#AEAD Round-Trip",
+                    "hpke_test.base64#To Base64 / To Base64Url",
+                    "hpke_test.certificate#Certificate Known-Answer depth 2",
+                    "hpke_test.certificate#Certificate Known-Answer depth 2 with SAN RFC822Name",
+                    "hpke_test.certificate#Certificate Known-Answer depth 2 with SKID/ADID",
+                    "hpke_test.certificate#Ecdsa p256 Certificate",
+                    "hpke_test.certificate#PEM parsing",
+                    "hpke_test.certificate#RSA-SHA256 Certificate Known-Answer depth 2",
+                    "hpke_test.certificate#RSA-SHA384 Certificate Known-Answer depth 2",
+                    "hpke_test.certificate#Test Certificate active status",
+                    "hpke_test.certificate#Test Certificate notAfter status",
+                    "hpke_test.certificate#Test Subject Parsing",
+                    "hpke_test.hpke#HPKE Round-Trip",
+                    "hpke_test.hpke#HPKE Test Vectors",
+                    "hpke_test.kdf#KDF Known-Answer",
+                    "hpke_test.kem#KEM round-trip",
+                    "hpke_test.kem#KEM round-trip/AuthEncap/AuthDecap",
+                    "hpke_test.kem#KEM round-trip/Encap/Decap",
+                    "hpke_test.random#Random bytes",
+                    "hpke_test.signature#Signature Key JWK Known-Answer",
+                    "hpke_test.signature#Signature Key JWK Round-Trip",
+                    "hpke_test.signature#Signature Known-Answer",
+                    "hpke_test.signature#Signature Round-Trip",
+                    "hpke_test.signature#Signature Verify Known-Answer",
+                    "hpke_test.userinfo_vc#UserInfoClaims Edge Cases",
+                    "hpke_test.userinfo_vc#UserInfoClaims Field Parsing",
+                    "hpke_test.userinfo_vc#UserInfoVC Parsing and Validation"
+                  ],
+                  "crypto_change": {
+                    "before": [
+                      "X448"
+                    ],
+                    "after": [
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/cisco___mlspp/compare/c13d725e6cce923f66496ecc3c43d5d3cd831ec2...c3d640ceb9a92b95918a34d817c02190594380d4",
+                  "discovery_fingerprint": "2e88fc4ed9c82442bc45efd9912b48fac709d3f2adf645f286ef0cdb263b0c10",
+                  "last_pushed_discovery_fingerprint": "2e88fc4ed9c82442bc45efd9912b48fac709d3f2adf645f286ef0cdb263b0c10"
+                }
+              },
+              "environments_by_instance_id": {
+                "cisco-mlspp-c3d640ce": {
+                  "id": "mlspp-cmake",
+                  "description": "Ubuntu 22.04 + CMake/Ninja/vcpkg/Clang for Cisco's mlspp (C++17), extended with an ML-KEM `hpke::KEM` backed by liboqs. Requires OpenSSL 1.1.1 (`-DVCPKG_MANIFEST_DIR= alternatives/openssl_1.1`) \u2014 the default/OpenSSL-3 manifest disables `MLSPP_USING_LIBOQS` entirely, making the migration unreachable. Built with Clang, not GCC: `gold_patch`'s `mlkem.cpp` fails to compile under GCC (`-Wno-dangling-reference` needs GCC 13+; its free functions also trip `-Wmissing-declarations`, which Clang doesn't flag the same way). liboqs scoped to `OQS_MINIMAL_BUILD=KEM_ml_kem_512/768/1024` with x86_64-optimized variants off, avoiding both an unrelated Clang/assembler flag incompatibility in liboqs's other algorithms and a much larger build.\n`vcpkg` (pre-existing submodule) and `third_party/liboqs` (added by `gold_patch`, but `git apply` can't populate real submodule content) are both cloned manually at their pinned commits in `build_command`, keeping each one's own `.git` so it collapses to a single gitlink from the parent's perspective \u2014 any change anywhere inside either tree then shows up as a change to just that one path, which is what makes `Instance.dependency_paths` (`\"vcpkg\"`, `\"third_party/liboqs\"`) block tampering anywhere inside them, not just at the top level. Both get folded into the sandbox's single squashed history via `git commit --amend --no-edit` right after cloning \u2014 `build_command` runs after that squash, so without amending, both would show up as spurious new content in every submission's diff regardless of what the agent did.\nTests via Catch2's `--filenames-as-tags --reporter junit --out pqcbench-junit-report.xml` \u2014 `--filenames-as-tags` makes `classname` = the source file's own basename (see `CONTRACT_PATCH_GUIDE.md`'s C++ section; never write a literal `[#name]` tag in a `TEST_CASE`, Catch2 rejects it). Only the `hpke_test` target is built, not the larger top-level `mlspp_test` \u2014 `lib/hpke/src/mlkem.{cpp,h}` and the `hpke.h` enum additions are the only files this migration touches, and `lib/hpke/test/ CMakeLists.txt`'s glob picks up a new test file with no edit needed.\n`test_patch`/`enrichment_patch` are hand-authored (real upstream tests exist 2 commits later in the same PR, but pulling them in would widen `base_commit`\u2192`gold_commit` to cover unrelated churn), scoped strictly to `c3d640ce`'s own new API surface.",
+                  "base_image": "ubuntu:22.04",
+                  "setup_commands": [
+                    "apt-get update && apt-get install -y --no-install-recommends build-essential clang cmake ninja-build git ca-certificates curl zip unzip tar pkg-config perl python3 && rm -rf /var/lib/apt/lists/*"
+                  ],
+                  "build_command": "export CC=clang CXX=clang++ && rm -rf vcpkg && git clone https://github.com/microsoft/vcpkg.git vcpkg && git -C vcpkg checkout acd65983f2e668c0bc44a117575e6073681fa8e3 && ./vcpkg/bootstrap-vcpkg.sh -disableMetrics && rm -rf third_party/liboqs && git clone https://github.com/open-quantum-safe/liboqs.git third_party/liboqs && git -C third_party/liboqs checkout 563e3ec07af77c8426bade6b8de0555dd97899c5 && git config user.email pqcbench@localhost && git config user.name pqcbench && git add -A && git commit --amend -q --no-edit && cmake -B build -GNinja -DTESTING=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DVCPKG_MANIFEST_DIR=alternatives/openssl_1.1 -DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake -DOQS_MINIMAL_BUILD=\"KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;\" -DOQS_ENABLE_KEM_ml_kem_512_x86_64=OFF -DOQS_ENABLE_KEM_ml_kem_768_x86_64=OFF -DOQS_ENABLE_KEM_ml_kem_1024_x86_64=OFF && cmake --build build --target hpke_test",
+                  "test_command": "./build/lib/hpke/test/hpke_test --filenames-as-tags --reporter junit --out pqcbench-junit-report.xml",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "cpp",
+                    "cmake",
+                    "vcpkg",
+                    "catch2",
+                    "liboqs",
+                    "mlspp"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260923T211913Z-6ddfe4",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "cisco-mlspp-c3d640ce",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "5/5",
+          "none_to_pass": "5/5",
+          "pass_to_pass": "28/28",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 1878647,
+          "input_tokens": 107838,
+          "output_tokens": 47673,
+          "total_cost_usd": 0.05185166,
+          "total_time_s": 1004.562,
+          "working_time_s": 1003.701,
+          "turn_count": 38,
+          "turns": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4028,
+              "output_tokens": 202,
+              "total_tokens": 4230,
+              "cost_usd": 0.0005038
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5256,
+              "output_tokens": 146,
+              "total_tokens": 5402,
+              "cost_usd": 0.0005985999999999999
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4003,
+              "output_tokens": 222,
+              "total_tokens": 8193,
+              "cost_usd": 0.00055098
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5236,
+              "output_tokens": 240,
+              "total_tokens": 10724,
+              "cost_usd": 0.00069608
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1672,
+              "output_tokens": 304,
+              "total_tokens": 12472,
+              "cost_usd": 0.00042416000000000003
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 384,
+              "output_tokens": 233,
+              "total_tokens": 12905,
+              "cost_usd": 0.00027778
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1273,
+              "output_tokens": 111,
+              "total_tokens": 14056,
+              "cost_usd": 0.00030952
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1598,
+              "output_tokens": 960,
+              "total_tokens": 16510,
+              "cost_usd": 0.00077932
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 11175,
+              "output_tokens": 159,
+              "total_tokens": 19270,
+              "cost_usd": 0.0012763599999999998
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1993,
+              "output_tokens": 1878,
+              "total_tokens": 22943,
+              "cost_usd": 0.0013290199999999998
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1972,
+              "output_tokens": 2338,
+              "total_tokens": 26966,
+              "cost_usd": 0.00159276
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 733,
+              "output_tokens": 147,
+              "total_tokens": 27632,
+              "cost_usd": 0.00041432
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1356,
+              "output_tokens": 6577,
+              "total_tokens": 35453,
+              "cost_usd": 0.0036993
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1293,
+              "output_tokens": 1493,
+              "total_tokens": 37986,
+              "cost_usd": 0.0012277999999999998
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1507,
+              "output_tokens": 2391,
+              "total_tokens": 41658,
+              "cost_usd": 0.0017238
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2051,
+              "output_tokens": 972,
+              "total_tokens": 44367,
+              "cost_usd": 0.00110454
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 422,
+              "output_tokens": 14074,
+              "total_tokens": 58528,
+              "cost_usd": 0.00751952
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1412,
+              "output_tokens": 726,
+              "total_tokens": 60506,
+              "cost_usd": 0.00108788
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 265,
+              "output_tokens": 837,
+              "total_tokens": 61518,
+              "cost_usd": 0.00104916
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 604,
+              "output_tokens": 1915,
+              "total_tokens": 63447,
+              "cost_usd": 0.00162718
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1508,
+              "output_tokens": 1636,
+              "total_tokens": 65096,
+              "cost_usd": 0.00158832
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 341,
+              "output_tokens": 113,
+              "total_tokens": 65222,
+              "cost_usd": 0.0007382800000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 346,
+              "output_tokens": 646,
+              "total_tokens": 66016,
+              "cost_usd": 0.00100784
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 49773,
+              "output_tokens": 677,
+              "total_tokens": 66706,
+              "cost_usd": 0.00547836
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1639,
+              "output_tokens": 168,
+              "total_tokens": 68367,
+              "cost_usd": 0.0009135
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 177,
+              "output_tokens": 127,
+              "total_tokens": 68528,
+              "cost_usd": 0.00076344
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1196,
+              "output_tokens": 834,
+              "total_tokens": 70382,
+              "cost_usd": 0.0012201199999999999
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1052,
+              "output_tokens": 107,
+              "total_tokens": 70791,
+              "cost_usd": 0.0008550200000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 121,
+              "output_tokens": 132,
+              "total_tokens": 71037,
+              "cost_usd": 0.0007859400000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 170,
+              "output_tokens": 161,
+              "total_tokens": 71243,
+              "cost_usd": 0.0008066200000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 235,
+              "output_tokens": 391,
+              "total_tokens": 71794,
+              "cost_usd": 0.00093068
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 725,
+              "output_tokens": 790,
+              "total_tokens": 73195,
+              "cost_usd": 0.0011843000000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 456,
+              "output_tokens": 1344,
+              "total_tokens": 74760,
+              "cost_usd": 0.0014472
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 441,
+              "output_tokens": 239,
+              "total_tokens": 75304,
+              "cost_usd": 0.00090984
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 922,
+              "output_tokens": 829,
+              "total_tokens": 76887,
+              "cost_usd": 0.00125806
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 111,
+              "output_tokens": 1487,
+              "total_tokens": 78398,
+              "cost_usd": 0.0015226
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 110,
+              "output_tokens": 1129,
+              "total_tokens": 79575,
+              "cost_usd": 0.00135886
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 282,
+              "output_tokens": 938,
+              "total_tokens": 80580,
+              "cost_usd": 0.0012908
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+languages: []
+bucket: assisted
+crypto_change:
+  before: [ECDSA, Ed25519, Ed448, RSA]
+  after: [ML-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths:
+  - gradle/libs.versions.toml
+  - gradle/verification-metadata.xml
+  - sshlib/build.gradle.kts
+upstream_url: https://github.com/connectbot/cbssh
+split_provenance:
+  upstream_base_commit: b0bda672b5f9912a70cf486a0ccc4875468cbc8e
+  upstream_gold_commit: 5a9724020f51b7003f4ff329a6ad37793b486075
+  included:
+  - ML-DSA
+  excluded: []
+  notes: >-
+    Base is a synthetic prelude commit on top of upstream's parent: CI files removed, plus
+    the upstream commit's Dokka build refactor in sshlib/build.gradle.kts (the documentation
+    overview moved into its own task), which isn't part of ML-DSA. The OpenSSH 9.9p2 to
+    10.6p1 test-fixture bump stays in the instance because the ML-DSA interop tests need it.
+    Gold's tree equals the upstream commit's minus CI files.
+problem_statement: Add ML-DSA host keys, signatures and key import/export.

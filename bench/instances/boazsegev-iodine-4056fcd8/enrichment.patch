@@ -1,0 +1,174 @@
+diff --git a/spec/crypto_spec.rb b/spec/crypto_spec.rb
+new file mode 100644
+index 0000000..4c40396
+--- /dev/null
++++ b/spec/crypto_spec.rb
+@@ -0,0 +1,39 @@
++# frozen_string_literal: true
++
++RSpec.describe Iodine::Base::Crypto do
++  describe Iodine::Base::Crypto::X25519 do
++    it 'agrees on a shared secret' do
++      alice_secret, alice_public = described_class.keypair
++      bob_secret, bob_public = described_class.keypair
++      expect(described_class.public_key(secret_key: alice_secret)).to eq(alice_public)
++      alice = described_class.shared_secret(secret_key: alice_secret, their_public: bob_public)
++      bob = described_class.shared_secret(secret_key: bob_secret, their_public: alice_public)
++      expect(alice.bytesize).to eq(32)
++      expect(alice).to eq(bob)
++    end
++
++    it 'encrypts to a public key' do
++      secret_key, public_key = described_class.keypair
++      ciphertext = described_class.encrypt('message', recipient_pk: public_key)
++      expect(described_class.decrypt(ciphertext, secret_key: secret_key)).to eq('message')
++    end
++  end
++
++  describe Iodine::Base::Crypto::Ed25519 do
++    it 'signs and verifies' do
++      secret_key, public_key = described_class.keypair
++      signature = described_class.sign('message', secret_key: secret_key, public_key: public_key)
++      expect(signature.bytesize).to eq(64)
++      expect(described_class.verify(signature, 'message', public_key: public_key)).to be(true)
++      expect(described_class.verify(signature, 'other message', public_key: public_key)).to be(false)
++    end
++  end
++
++  describe Iodine::Base::Crypto::HKDF do
++    it 'derives keys of the requested length' do
++      key = described_class.derive(ikm: 'input key material', info: 'context', length: 42)
++      expect(key.bytesize).to eq(42)
++      expect(described_class.derive(ikm: 'input key material', info: 'context', length: 42)).to eq(key)
++    end
++  end
++end
+diff --git a/spec/x25519mlkem768_spec.rb b/spec/x25519mlkem768_spec.rb
+new file mode 100644
+index 0000000..7b2795e
+--- /dev/null
++++ b/spec/x25519mlkem768_spec.rb
+@@ -0,0 +1,123 @@
++# frozen_string_literal: true
++
++RSpec.describe Iodine::Base::Crypto::X25519MLKEM768 do
++  let(:x25519) { Iodine::Base::Crypto::X25519 }
++  let(:keys) { described_class.keypair }
++  let(:secret_key) { keys[0] }
++  let(:public_key) { keys[1] }
++
++  describe '.keypair' do
++    it 'returns a 2432-byte secret key and a 1216-byte public key' do
++      expect(keys.length).to eq(2)
++      expect(secret_key.bytesize).to eq(2432)
++      expect(public_key.bytesize).to eq(1216)
++      expect(secret_key.encoding).to eq(Encoding::BINARY)
++      expect(public_key.encoding).to eq(Encoding::BINARY)
++    end
++
++    it 'generates a fresh key pair on every call' do
++      other_secret, other_public = described_class.keypair
++      expect(other_secret).not_to eq(secret_key)
++      expect(other_public).not_to eq(public_key)
++    end
++
++    it 'places the X25519 key pair after the ML-KEM-768 keys' do
++      expect(public_key.byteslice(1184, 32)).to eq(x25519.public_key(secret_key: secret_key.byteslice(2400, 32)))
++    end
++  end
++
++  describe '.encapsulate' do
++    it 'returns a 1120-byte ciphertext and a 64-byte shared secret' do
++      ciphertext, shared_secret = described_class.encapsulate(public_key: public_key)
++      expect(ciphertext.bytesize).to eq(1120)
++      expect(shared_secret.bytesize).to eq(64)
++      expect(ciphertext.encoding).to eq(Encoding::BINARY)
++      expect(shared_secret.encoding).to eq(Encoding::BINARY)
++    end
++
++    it 'produces a different ciphertext and shared secret every time' do
++      first = described_class.encapsulate(public_key: public_key)
++      second = described_class.encapsulate(public_key: public_key)
++      expect(first[0]).not_to eq(second[0])
++      expect(first[1]).not_to eq(second[1])
++    end
++
++    it 'ends the shared secret with the X25519 shared secret of the ephemeral key' do
++      ciphertext, shared_secret = described_class.encapsulate(public_key: public_key)
++      expected = x25519.shared_secret(secret_key: secret_key.byteslice(2400, 32),
++                                      their_public: ciphertext.byteslice(1088, 32))
++      expect(shared_secret.byteslice(32, 32)).to eq(expected)
++    end
++
++    it 'rejects a public key of the wrong size' do
++      [0, 1215, 1217].each do |size|
++        expect { described_class.encapsulate(public_key: "\0".b * size) }.to raise_error(ArgumentError)
++      end
++    end
++
++    it 'requires the public key' do
++      expect { described_class.encapsulate }.to raise_error(ArgumentError)
++    end
++  end
++
++  describe '.decapsulate' do
++    it 'recovers the shared secret from encapsulate' do
++      ciphertext, shared_secret = described_class.encapsulate(public_key: public_key)
++      recovered = described_class.decapsulate(ciphertext: ciphertext, secret_key: secret_key)
++      expect(recovered.bytesize).to eq(64)
++      expect(recovered.encoding).to eq(Encoding::BINARY)
++      expect(recovered).to eq(shared_secret)
++    end
++
++    it 'agrees with encapsulate across many key pairs' do
++      10.times do
++        sk, pk = described_class.keypair
++        ciphertext, shared_secret = described_class.encapsulate(public_key: pk)
++        expect(described_class.decapsulate(ciphertext: ciphertext, secret_key: sk)).to eq(shared_secret)
++      end
++    end
++
++    it 'implicitly rejects a modified ML-KEM ciphertext' do
++      ciphertext, shared_secret = described_class.encapsulate(public_key: public_key)
++      tampered = ciphertext.dup
++      tampered.setbyte(0, tampered.getbyte(0) ^ 1)
++      recovered = described_class.decapsulate(ciphertext: tampered, secret_key: secret_key)
++      expect(recovered.bytesize).to eq(64)
++      expect(recovered.byteslice(0, 32)).not_to eq(shared_secret.byteslice(0, 32))
++      expect(recovered.byteslice(32, 32)).to eq(shared_secret.byteslice(32, 32))
++    end
++
++    it 'derives a different secret with another secret key' do
++      ciphertext, shared_secret = described_class.encapsulate(public_key: public_key)
++      other_secret, = described_class.keypair
++      expect(described_class.decapsulate(ciphertext: ciphertext, secret_key: other_secret)).not_to eq(shared_secret)
++    end
++
++    it 'raises when the X25519 share is a low-order point' do
++      ciphertext, = described_class.encapsulate(public_key: public_key)
++      low_order = ciphertext.byteslice(0, 1088) + ("\0".b * 32)
++      expect { described_class.decapsulate(ciphertext: low_order, secret_key: secret_key) }.to raise_error(RuntimeError)
++    end
++
++    it 'rejects a ciphertext of the wrong size' do
++      [0, 1119, 1121].each do |size|
++        expect { described_class.decapsulate(ciphertext: "\0".b * size, secret_key: secret_key) }
++          .to raise_error(ArgumentError)
++      end
++    end
++
++    it 'rejects a secret key of the wrong size' do
++      ciphertext, = described_class.encapsulate(public_key: public_key)
++      [0, 2431, 2433].each do |size|
++        expect { described_class.decapsulate(ciphertext: ciphertext, secret_key: "\0".b * size) }
++          .to raise_error(ArgumentError)
++      end
++    end
++
++    it 'requires both the ciphertext and the secret key' do
++      ciphertext, = described_class.encapsulate(public_key: public_key)
++      expect { described_class.decapsulate(ciphertext: ciphertext) }.to raise_error(ArgumentError)
++      expect { described_class.decapsulate(secret_key: secret_key) }.to raise_error(ArgumentError)
++    end
++  end
++end

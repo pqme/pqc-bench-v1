@@ -1,0 +1,36 @@
+diff --git a/pkg/dmsg/noise/pqhybrid.go b/pkg/dmsg/noise/pqhybrid.go
+index 1a090eb..2ad02d3 100644
+--- a/pkg/dmsg/noise/pqhybrid.go
++++ b/pkg/dmsg/noise/pqhybrid.go
+@@ -14,7 +14,9 @@
+ package noise
+ 
+ import (
++	"crypto/hkdf"
+ 	"crypto/mlkem"
++	"crypto/sha256"
+ 	"fmt"
+ )
+ 
+@@ -87,5 +89,20 @@ func (k *pqInitiator) decapsulate(ciphertext []byte) (sharedSecret []byte, err e
+ // result requires breaking BOTH the classical DH AND ML-KEM-768 — hybrid
+ // security. Returns keyLen bytes.
+ func combineHybridKey(classicalKey, pqSharedSecret, transcriptHash []byte, keyLen int) ([]byte, error) {
++	if len(pqSharedSecret) != pqSharedKeySize {
++		return nil, fmt.Errorf("pq: unexpected ml-kem shared-secret size %d (want %d)", len(pqSharedSecret), pqSharedKeySize)
++	}
++	if len(classicalKey) == 0 {
++		return nil, fmt.Errorf("pq: empty classical key")
++	}
++	// IKM = classical || pq. Both must contribute; concatenation under HKDF's
++	// extract step binds them so neither alone determines the output.
++	ikm := make([]byte, 0, len(classicalKey)+len(pqSharedSecret))
++	ikm = append(ikm, classicalKey...)
++	ikm = append(ikm, pqSharedSecret...)
++	out, err := hkdf.Key(sha256.New, ikm, transcriptHash, pqHybridInfo, keyLen)
++	if err != nil {
++		return nil, fmt.Errorf("pq: hkdf: %w", err)
++	}
++	return out, nil
+-	return nil, fmt.Errorf("unimplemented")
+ }

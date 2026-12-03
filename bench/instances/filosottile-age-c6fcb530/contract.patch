@@ -1,0 +1,97 @@
+diff --git a/pqcbench_contract/contract_test.go b/pqcbench_contract/contract_test.go
+new file mode 100644
+index 0000000..495455f
+--- /dev/null
++++ b/pqcbench_contract/contract_test.go
+@@ -0,0 +1,91 @@
++package pqcbench_contract_test
++
++import (
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++	"testing"
++
++	"filippo.io/age"
++)
++
++const (
++	identity  = "AGE-SECRET-KEY-PQ-13FZAQH9JVDV8T9UFGFE44D7GHTYVYZPNDFUH0CALVP262VVSC8ESEKQX6J"
++	recipient = "age1pq1dlprm2cckjkms73gxsvwejjk6xg6l36ev6vkseqxjy4x65xyyuyz65svpap23xfwhq2e5anmwpugdyamndwt0y0daf9xk0quauum2v5fk7ex838fdsp9399s2n7vdqrqq0f85fx072v72vw9lzrxyhmyqrqvdsyz6j0q2er4nzkffe4utnsl8vsdch8u6a5knxptuc6shwpzq5p86ycxgdagwfmj42h6ckgshxgvvdxut22fdlv57lg6e8c99v5ywvrsjxdvu35ntxa4dmsh2cfrud7fjp9756xxmhcefa7fwljzk3zezeprejahk6jmq4mcw9gymphc6auj02zfv7g44v5ty4kpfpgas3kpyrn98tkpc27lctuy09aldzjd3l6hst352lehcy6cygr406zmed3vgtuh56vt2fq9u4g4hfavf3nyvhpy8q6650mkqyl00k4dg2d860dpwc8qcmzzkqt6z9upgsrfgrq695n0knxf5am9fmyw5gpcp69yrw02xe866yk477pwrksfwtl4qug62yhrhpece5gzsur2wmhfygdfwr2ee2rjzzv30ugqqnypd30xz6sr3j69dkqg30mx0mwm0v45vva0rvqm3qskv9ex2ltfkn7qw8vyyyuvkqa6h4q385z5np49ghpcwxy739kz5gr3hwshtev2zd6amzle6x7tseu2zq7zjl8fq366q7a5ljf7t3fqhu5mpxf25m2qx2mhufzc4v4hmy9ygtgkxhr3dxpmduuhjsfkdhl58k7rknv95xu592dj9pemf29t53euqa309vn8dcuvmpxxxl3nwlkzk68vdq6zxn9k8vc3h5fypunh383rajvhe4q6f7zjtkwfz8z7hylmv7qvms59xrske7avzjjcyn4az5eqrszhxakrnyc2kj0hgrfk5fsdq7vl5ejv7l8e3a2ppj7ax6nl7w7v7u5rmw7uva64w9h8a3f3ggtg2h44sh8e9q3ph9m6c2w2a5430pcsf3qspwq2w884adfgrxg98m4tuqnhw5xd5qluspaq55e0l04pu7nfczqmxjspy9eqlaxfcd9vxzcxddwvvma8txqutctwjqzcu65ctua2wx0dzjynnxxq34vvz96jrn85v4jgqc3m9wnc27z9yywk9e95dzdqlqps7fsvk7r4cgfstcx0zkt3dp2f9ectekvsslczgcqzvwpuqd8jk6wd643n4pxf9g722eqtmq3hr2p3ufumxxdpec9v5hnaaxf4qs9z22vvwxrq5uum3dtlt2jl7gn5vf4vm50yggwzdjl3mztpqvc4yg5u9hlx0w0f8vzhugjtr7vn64rqlzsq0w90v6vtk76sdcnhkf95f3suejqeyk8jasj2akcldyamjhkc3n009wvd0yt6vad4n9p52wwcyz6v9fpeskymgmq93n66mff5xj7jwmnevkux05t4gjjul44czv8fspwsxv4f0zctvk9m2wnynzwkj5vjtq00m6jqkqfyx27qsd9j0fd7nvny82ugkfp9nvj39u35enw6vyqkdc3v445j6528vs32pfw9lxdn6wsw8tnh2rx3pwknpsvfkcc4c9p07gqc95h2h2dc8335f27cjkmc9yy80yn44dsnwgj3np8knnqvpla3qm82y6k9k9fwvtq606gcl94t00ks5vycns77xsrtg2sy8fa3jkvpqj9pz7cg4w5vxqu5aask2rs2v96mw2ywzkyd0xg97q5mrwwk5r8jsgvfgjlvke5mk03crq7y45aacrs7mrp3v7d2mdfy7ucvegvycx0hgy5vxe6karf458ugs3rqdnl2cyj4m8xerl0rmpz2g3f4vjsz85w2vwptls0kdrwcxmjf7328umukswvezu07wmsrnku5sey8qgcrwxg368thqpxextdxcrkklvmseh7y2g5k0gc4"
++)
++
++func TestAPI(t *testing.T) {
++	var generate func() (*age.HybridIdentity, error) = age.GenerateHybridIdentity
++	var parseIdentity func(string) (*age.HybridIdentity, error) = age.ParseHybridIdentity
++	var parseRecipient func(string) (*age.HybridRecipient, error) = age.ParseHybridRecipient
++	var _ age.Identity = (*age.HybridIdentity)(nil)
++	var _ age.Recipient = (*age.HybridRecipient)(nil)
++
++	i, err := parseIdentity(identity)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if i.String() != identity || i.Recipient().String() != recipient {
++		t.Fatal(i)
++	}
++	r, err := parseRecipient(recipient)
++	if err != nil || r.String() != recipient {
++		t.Fatal(err)
++	}
++	g, err := generate()
++	if err != nil {
++		t.Fatal(err)
++	}
++	if !strings.HasPrefix(g.String(), "AGE-SECRET-KEY-PQ-1") || !strings.HasPrefix(g.Recipient().String(), "age1pq1") {
++		t.Fatal(g)
++	}
++}
++
++func TestCLI(t *testing.T) {
++	dir := t.TempDir()
++	build := exec.Command("go", "build", "-o", dir, "filippo.io/age/cmd/age", "filippo.io/age/cmd/age-keygen", "filippo.io/age/cmd/age-plugin-pq")
++	if out, err := build.CombinedOutput(); err != nil {
++		t.Fatal(err, string(out))
++	}
++	key := filepath.Join(dir, "key.txt")
++	if out, err := exec.Command(filepath.Join(dir, "age-keygen"), "-pq", "-o", key).CombinedOutput(); err != nil {
++		t.Fatal(err, string(out))
++	}
++	plugin := filepath.Join(dir, "plugin.txt")
++	if out, err := exec.Command(filepath.Join(dir, "age-plugin-pq"), "-identity", "-o", plugin, key).CombinedOutput(); err != nil {
++		t.Fatal(err, string(out))
++	}
++	k, _ := os.ReadFile(key)
++	p, _ := os.ReadFile(plugin)
++	if !strings.Contains(string(k), "AGE-SECRET-KEY-PQ-1") || !strings.HasPrefix(string(p), "AGE-PLUGIN-PQ-1") {
++		t.Fatal(string(k), string(p))
++	}
++
++	input := filepath.Join(dir, "input")
++	if err := os.WriteFile(input, []byte("test\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	encrypted := filepath.Join(dir, "test.age")
++	run := func(name string, args ...string) string {
++		cmd := exec.Command(filepath.Join(dir, name), args...)
++		cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"))
++		out, err := cmd.CombinedOutput()
++		if err != nil {
++			t.Fatal(name, args, err, string(out))
++		}
++		return string(out)
++	}
++	fixed := filepath.Join(dir, "fixed.txt")
++	if err := os.WriteFile(fixed, []byte(identity+"\n"), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	run("age", "-r", recipient, "-o", encrypted, input)
++	if out := run("age", "-d", "-i", fixed, encrypted); out != "test\n" {
++		t.Fatal(out)
++	}
++	run("age", "-e", "-i", key, "-o", encrypted, input)
++	if out := run("age", "-d", "-i", plugin, encrypted); out != "test\n" {
++		t.Fatal(out)
++	}
++}

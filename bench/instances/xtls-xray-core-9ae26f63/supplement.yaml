@@ -1,0 +1,25 @@
+languages: []
+bucket: assisted
+crypto_change:
+  before: [X25519, Ed25519]
+  after: [ML-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: https://github.com/XTLS/Xray-core
+split_provenance:
+  upstream_base_commit: eed05549fc99d62ae13d7bfd671aa7d93daef6f6
+  upstream_gold_commit: 446315cf1f2f54a8a58e0153eecd45a5500ef553
+  included: [ML-DSA]
+  excluded: []
+  notes: >-
+    Base is a synthetic prelude commit on top of upstream's parent: CI files removed,
+    plus the upstream commit's changes that aren't ML-DSA-65 verification (the uTLS
+    1.8 and REALITY library bumps in go.mod/go.sum, the uTLS key-share fallback to
+    X25519MLKEM768's ECDHE share, REALITY's debug output switched to fmt.Printf, and
+    tls ping cosmetics). The REALITY library bump already signs the certificate's
+    extra extension with ML-DSA-65 on the server side; gold adds the config plumbing
+    and the client's verification. Gold's tree equals the upstream commit's minus CI
+    files.
+problem_statement: Add optional ML-DSA-65 verification of the REALITY server's certificate (server mldsa65Seed, client mldsa65Verify).

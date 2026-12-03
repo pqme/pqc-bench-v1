@@ -1,0 +1,495 @@
+{
+  "metadata": {
+    "started_at": "2026-09-24T18:13:00.980429+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "z-ai/glm-5.3-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.026959604999999994,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "rustls-rustls-092f3b56": {
+                  "id": "rustls-rustls-092f3b56",
+                  "repo_url": "https://github.com/pqme/rustls___rustls",
+                  "languages": [
+                    "rust"
+                  ],
+                  "base_commit": "d4ec42ec1c294ce35b3366de77a293fee4f10cc2",
+                  "gold_commit": "092f3b569a36bb5754a53cfac0009e7efcf0850d",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": "enrichment.patch",
+                  "dependency_paths": [],
+                  "problem_statement": "Implement X25519Kyber768Draft00 key exchange",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "kx#combined_ciphertext_has_expected_length",
+                    "kx#combined_public_key_has_expected_length",
+                    "kx#complete_rejects_wrong_length_server_share",
+                    "kx#distinct_start_calls_produce_different_public_keys",
+                    "kx#provider_includes_hybrid_group",
+                    "kx#round_trip_shared_secret_matches",
+                    "kx#start_and_complete_rejects_wrong_length_client_share"
+                  ],
+                  "none_to_pass": [
+                    "kx#combined_ciphertext_has_expected_length",
+                    "kx#combined_public_key_has_expected_length",
+                    "kx#complete_rejects_wrong_length_server_share",
+                    "kx#distinct_start_calls_produce_different_public_keys",
+                    "kx#provider_includes_hybrid_group",
+                    "kx#round_trip_shared_secret_matches",
+                    "kx#start_and_complete_rejects_wrong_length_client_share"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "X25519"
+                    ],
+                    "after": [
+                      "Kyber",
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/rustls___rustls/compare/d4ec42ec1c294ce35b3366de77a293fee4f10cc2...092f3b569a36bb5754a53cfac0009e7efcf0850d",
+                  "discovery_fingerprint": "103d68ac375611fbb98cec5a8872ab44a7933efae583945c9d94167581193e8c",
+                  "last_pushed_discovery_fingerprint": "103d68ac375611fbb98cec5a8872ab44a7933efae583945c9d94167581193e8c"
+                }
+              },
+              "environments_by_instance_id": {
+                "rustls-rustls-092f3b56": {
+                  "id": "rustls-cargo",
+                  "description": "Rust (stable, via rustup) for rustls's `rustls-post-quantum` crate (depends on `aws-lc-rs`, whose build shells out to CMake/Go \u2014 hence build-essential/cmake/golang-go; libclang-dev as a bindgen fallback). Tests via `cargo2junit`, `--format json` unlocked on stable via `RUSTC_BOOTSTRAP=1`, scoped to `-p rustls-post-quantum`. Pinned to `rust:1.90-slim` for `cargo2junit`'s `edition2024`/rustc 1.88+ requirement. `cargo`/ `cargo2junit` symlinked into `/usr/local/bin` for the agent's login-shell PATH reset.",
+                  "base_image": "rust:1.90-slim",
+                  "setup_commands": [
+                    "apt-get update && apt-get install -y --no-install-recommends build-essential cmake golang-go libclang-dev pkg-config git ca-certificates && rm -rf /var/lib/apt/lists/*",
+                    "cargo install cargo2junit",
+                    "ln -sf /usr/local/cargo/bin/* /usr/local/bin/"
+                  ],
+                  "build_command": "cargo fetch",
+                  "test_command": "RUSTC_BOOTSTRAP=1 cargo test -p rustls-post-quantum -- -Z unstable-options --format json --report-time > pqcbench-cargo-test.json ; cargo2junit < pqcbench-cargo-test.json > pqcbench-junit-report.xml",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "rust",
+                    "cargo",
+                    "aws-lc-rs"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260924T181300Z-0dc7c5",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "rustls-rustls-092f3b56",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "7/7",
+          "none_to_pass": "7/7",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 1012714,
+          "input_tokens": 84065,
+          "output_tokens": 28617,
+          "total_cost_usd": 0.026959604999999994,
+          "total_time_s": 524.831,
+          "working_time_s": 524.039,
+          "turn_count": 40,
+          "turns": [
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1636,
+              "output_tokens": 93,
+              "total_tokens": 1729,
+              "cost_usd": 0.00014595
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 661,
+              "output_tokens": 87,
+              "total_tokens": 2284,
+              "cost_usd": 9.4365e-05
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1249,
+              "output_tokens": 157,
+              "total_tokens": 3518,
+              "cost_usd": 0.000164605
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 277,
+              "output_tokens": 71,
+              "total_tokens": 3612,
+              "cost_usd": 8.7485e-05
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 748,
+              "output_tokens": 78,
+              "total_tokens": 4282,
+              "cost_usd": 0.00012743999999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 381,
+              "output_tokens": 69,
+              "total_tokens": 4546,
+              "cost_usd": 0.000107265
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1133,
+              "output_tokens": 161,
+              "total_tokens": 5646,
+              "cost_usd": 0.000190505
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 752,
+              "output_tokens": 1462,
+              "total_tokens": 7590,
+              "cost_usd": 0.00050254
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1744,
+              "output_tokens": 155,
+              "total_tokens": 7915,
+              "cost_usd": 0.00025979
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 753,
+              "output_tokens": 67,
+              "total_tokens": 8500,
+              "cost_usd": 0.00018842499999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1264,
+              "output_tokens": 265,
+              "total_tokens": 9849,
+              "cost_usd": 0.00028585
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1466,
+              "output_tokens": 1375,
+              "total_tokens": 12313,
+              "cost_usd": 0.00059578
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2024,
+              "output_tokens": 565,
+              "total_tokens": 13405,
+              "cost_usd": 0.00045529
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1047,
+              "output_tokens": 4117,
+              "total_tokens": 17900,
+              "cost_usd": 0.001298815
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 18404,
+              "output_tokens": 190,
+              "total_tokens": 18594,
+              "cost_usd": 0.0014278
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 18973,
+              "output_tokens": 99,
+              "total_tokens": 19072,
+              "cost_usd": 0.001447725
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 19361,
+              "output_tokens": 413,
+              "total_tokens": 19774,
+              "cost_usd": 0.0015553250000000002
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1077,
+              "output_tokens": 5309,
+              "total_tokens": 26098,
+              "cost_usd": 0.001703705
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1261,
+              "output_tokens": 178,
+              "total_tokens": 27295,
+              "cost_usd": 0.000526915
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 274,
+              "output_tokens": 221,
+              "total_tokens": 27631,
+              "cost_usd": 0.00048283999999999995
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 636,
+              "output_tokens": 127,
+              "total_tokens": 28155,
+              "cost_usd": 0.00049033
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 209,
+              "output_tokens": 4262,
+              "total_tokens": 32439,
+              "cost_usd": 0.001500695
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 222,
+              "output_tokens": 44,
+              "total_tokens": 32522,
+              "cost_usd": 0.00051149
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 26,
+              "output_tokens": 96,
+              "total_tokens": 32634,
+              "cost_usd": 0.00051363
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 422,
+              "output_tokens": 31,
+              "total_tokens": 32965,
+              "cost_usd": 0.00052708
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 738,
+              "output_tokens": 310,
+              "total_tokens": 33560,
+              "cost_usd": 0.00062053
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 126,
+              "output_tokens": 2103,
+              "total_tokens": 35765,
+              "cost_usd": 0.00103824
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 187,
+              "output_tokens": 139,
+              "total_tokens": 35910,
+              "cost_usd": 0.000582535
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 483,
+              "output_tokens": 45,
+              "total_tokens": 36368,
+              "cost_usd": 0.000585075
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 644,
+              "output_tokens": 1239,
+              "total_tokens": 38235,
+              "cost_usd": 0.0009033299999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 529,
+              "output_tokens": 2061,
+              "total_tokens": 40734,
+              "cost_usd": 0.001127085
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 490,
+              "output_tokens": 524,
+              "total_tokens": 41718,
+              "cost_usd": 0.0007783099999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 419,
+              "output_tokens": 484,
+              "total_tokens": 42375,
+              "cost_usd": 0.0007745049999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 145,
+              "output_tokens": 38,
+              "total_tokens": 42423,
+              "cost_usd": 0.000653975
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 327,
+              "output_tokens": 317,
+              "total_tokens": 42884,
+              "cost_usd": 0.000737375
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 355,
+              "output_tokens": 54,
+              "total_tokens": 43161,
+              "cost_usd": 0.0006814049999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 480,
+              "output_tokens": 290,
+              "total_tokens": 43522,
+              "cost_usd": 0.0007497799999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 423,
+              "output_tokens": 360,
+              "total_tokens": 44047,
+              "cost_usd": 0.000770685
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1055,
+              "output_tokens": 120,
+              "total_tokens": 45207,
+              "cost_usd": 0.0007696049999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1664,
+              "output_tokens": 841,
+              "total_tokens": 46537,
+              "cost_usd": 0.00099553
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

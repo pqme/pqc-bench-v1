@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The SLH-DSA key generation from the three secret and public seeds (FIPS 205 Algorithm 18):
+      `slhKeyGenInternal` in `sign/slhdsa/internal.go`, which `GenerateKey` and `DeriveKey` call
+      for each of the twelve parameter sets. The public key (seed and root) and private key it
+      returns for given seeds must be SLH-DSA's.
+    hole_patch_path: holes/keygen.patch
+  - id: sign
+    role: sign
+    description: >-
+      The SLH-DSA signing of a message (FIPS 205 Algorithm 19): `slhSignInternal` in
+      `sign/slhdsa/internal.go`, which `PrivateKey.Sign`, `SignDeterministic` and `SignRandomized`
+      call. The signature for a private key, message and additional randomness must be SLH-DSA's.
+    hole_patch_path: holes/sign.patch
+  - id: verify
+    role: verify
+    description: >-
+      The SLH-DSA verification of a signature (FIPS 205 Algorithm 20): `slhVerifyInternal` in
+      `sign/slhdsa/internal.go`, which `Verify` calls. A signature that is not valid for the
+      public key and message is rejected.
+    hole_patch_path: holes/verify.patch
+  - id: wots-plus
+    description: >-
+      The WOTS+ one-time signature of SLH-DSA (FIPS 205 Section 5, Algorithms 5 to 8) in
+      `sign/slhdsa/wotsp.go`: the hash `chain`, `wotsPkGen`, `wotsSign` and `wotsPkFromSig`, which
+      the XMSS layer calls. The public key, signature and recomputed public key for a given
+      address, seeds and message digest must be SLH-DSA's.
+    hole_patch_path: holes/wots-plus.patch
+  - id: fors
+    description: >-
+      The FORS few-time signature of SLH-DSA (FIPS 205 Section 8, Algorithms 14 to 17) in
+      `sign/slhdsa/fors.go`: `forsSkGen`, `forsNodeIter`, `forsSign` and `forsPkFromSig`, which
+      signing and verification call on the message digest. The FORS secret value, signature and
+      recomputed public key for a given address and digest must be SLH-DSA's.
+    hole_patch_path: holes/fors.patch
+  - id: hypertree
+    description: >-
+      The XMSS trees and the hypertree of SLH-DSA (FIPS 205 Sections 6 and 7, Algorithms 9 to 13)
+      in `sign/slhdsa/xmss.go` and `sign/slhdsa/hypertree.go`: `xmssNodeIter`, `xmssSign`,
+      `xmssPkFromSig`, `htSign` and `htVerify`, which key generation, signing and verification
+      call. The tree node, the layered signature and the root check for a given tree and leaf
+      index must be SLH-DSA's.
+    hole_patch_path: holes/hypertree.patch

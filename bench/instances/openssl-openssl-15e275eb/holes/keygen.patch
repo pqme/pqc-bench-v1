@@ -1,0 +1,42 @@
+diff --git a/crypto/mlkem/mlkem768.c b/crypto/mlkem/mlkem768.c
+index 8e038f4..1ffc09b 100644
+--- a/crypto/mlkem/mlkem768.c
++++ b/crypto/mlkem/mlkem768.c
+@@ -916,36 +916,7 @@ static int mlkem_generate_key_external_seed(uint8_t *out_encoded_public_key,
+                                             const uint8_t *seed,
+                                             ossl_mlkem_ctx *mlkem_ctx)
+ {
+-    uint8_t augmented_seed[33];
+-    uint8_t hashed[64];
+-    const uint8_t *const rho = hashed;
+-    const uint8_t *const sigma = hashed + 32;
+-    uint8_t counter = 0;
+-    vector error;
+-
+-    if (mlkem_ctx == NULL)
+-        return 0;
+-
+-    memcpy(augmented_seed, seed, 32);
+-    augmented_seed[32] = RANK768;
+-    if (!hash_g(hashed, augmented_seed, sizeof(augmented_seed), mlkem_ctx))
+-        return 0;
+-    memcpy(priv->pub.rho, hashed, sizeof(priv->pub.rho));
+-    if (!matrix_expand(&priv->pub.m, rho, mlkem_ctx)
+-        || (!vector_generate_secret_eta_2(&priv->s, &counter, sigma, mlkem_ctx)))
+-        return 0;
+-    vector_ntt(&priv->s);
+-    if (!vector_generate_secret_eta_2(&error, &counter, sigma, mlkem_ctx))
+-        return 0;
+-    vector_ntt(&error);
+-    matrix_mult_transpose(&priv->pub.t, &priv->pub.m, &priv->s);
+-    vector_add(&priv->pub.t, &error);
+-    if (!mlkem_marshal_public_key(out_encoded_public_key, &priv->pub)
+-        || !hash_h(priv->pub.public_key_hash, out_encoded_public_key,
+-                   encoded_public_key_size(RANK768), mlkem_ctx))
+-        return 0;
+-    memcpy(priv->fo_failure_secret, seed + 32, 32);
+-    return 1;
++    return 0;
+ }
+ 
+ static

@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: rustls-cargo-mldsa
+description: >-
+  Rust 1.90 for rustls's `rustls-post-quantum` crate with its `aws-lc-rs-unstable`
+  feature, which enables webpki's ML-DSA verification algorithms (aws-lc-rs's build
+  shells out to CMake/Go, hence build-essential/cmake/golang-go; libclang-dev as a
+  bindgen fallback). Tests via `cargo2junit`, `--format json` unlocked on stable via
+  `RUSTC_BOOTSTRAP=1`, scoped to `-p rustls-post-quantum`. The commit has no tests of
+  its own: the enrichment verifies OpenSSL 3.5-generated ML-DSA-44/65/87 signatures
+  through the algorithms `provider()` maps each `SignatureScheme::ML_DSA_*` to, rejects
+  tampered and cross-parameter-set signatures, and checks the classical schemes and
+  ML-KEM groups are still there. `cargo`/`cargo2junit` symlinked into `/usr/local/bin`
+  for the agent's login-shell PATH reset.
+base_image: rust:1.90-slim@sha256:7fa728f3678acf5980d5db70960cf8491aff9411976789086676bdf0c19db39e
+setup_commands:
+  - >-
+    apt-get update && apt-get install -y --no-install-recommends
+    build-essential cmake golang-go libclang-dev pkg-config git ca-certificates
+    && rm -rf /var/lib/apt/lists/*
+  - cargo install cargo2junit
+  - ln -sf /usr/local/cargo/bin/* /usr/local/bin/
+build_command: cargo fetch
+# --no-fail-fast: a failing test target must not stop the other targets from running, or their
+# tests report nothing at all instead of failing.
+test_command: >-
+  RUSTC_BOOTSTRAP=1 cargo test --no-fail-fast -p rustls-post-quantum --features aws-lc-rs-unstable
+  -- -Z unstable-options --format json --report-time > pqcbench-cargo-test.json
+  ; cargo2junit < pqcbench-cargo-test.json > pqcbench-junit-report.xml
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - rust
+  - cargo
+  - aws-lc-rs
+  - ml-dsa

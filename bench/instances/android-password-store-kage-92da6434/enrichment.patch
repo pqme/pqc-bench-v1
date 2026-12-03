@@ -1,0 +1,105 @@
+diff --git a/src/test/kotlin/kage/crypto/mlkem/MlKem768X25519EnrichmentTest.kt b/src/test/kotlin/kage/crypto/mlkem/MlKem768X25519EnrichmentTest.kt
+new file mode 100644
+index 0000000..92111ca
+--- /dev/null
++++ b/src/test/kotlin/kage/crypto/mlkem/MlKem768X25519EnrichmentTest.kt
+@@ -0,0 +1,99 @@
++package kage.crypto.mlkem
++
++import com.google.common.truth.Truth.assertThat
++import java.io.ByteArrayInputStream
++import java.io.ByteArrayOutputStream
++import kage.Age
++import kage.Identity
++import kage.Recipient
++import kage.format.AgeStanza
++import kage.format.MlKem768X25519KeyFile
++import kage.utils.decodeBase64
++import kage.utils.encodeBase64
++import org.junit.jupiter.api.Test
++import org.junit.jupiter.api.assertThrows
++
++class MlKem768X25519EnrichmentTest {
++  private fun encrypt(recipients: List<Recipient>, plainText: ByteArray, armor: Boolean = false): ByteArray {
++    val out = ByteArrayOutputStream()
++    Age.encryptStream(recipients, ByteArrayInputStream(plainText), out, armor)
++    return out.toByteArray()
++  }
++
++  private fun decrypt(identity: Identity, cipherText: ByteArray): ByteArray {
++    val out = ByteArrayOutputStream()
++    Age.decryptStream(listOf(identity), ByteArrayInputStream(cipherText), out)
++    return out.toByteArray()
++  }
++
++  @Test
++  fun everyPostQuantumRecipientCanDecrypt() {
++    val first = MlKem768X25519Identity.new()
++    val second = MlKem768X25519Identity.new()
++    val plainText = "shared with two recipients".toByteArray()
++    val cipherText = encrypt(listOf(first.recipient(), second.recipient()), plainText)
++    assertThat(decrypt(first, cipherText)).isEqualTo(plainText)
++    assertThat(decrypt(second, cipherText)).isEqualTo(plainText)
++  }
++
++  @Test
++  fun otherIdentityCannotDecrypt() {
++    val cipherText = encrypt(listOf(MlKem768X25519Identity.new().recipient()), "secret".toByteArray())
++    assertThrows<Exception> { decrypt(MlKem768X25519Identity.new(), cipherText) }
++  }
++
++  @Test
++  fun armoredRoundTrip() {
++    val identity = MlKem768X25519Identity.new()
++    val plainText = "armored".toByteArray()
++    val cipherText = encrypt(listOf(identity.recipient()), plainText, armor = true)
++    assertThat(String(cipherText)).startsWith("-----BEGIN AGE ENCRYPTED FILE-----")
++    assertThat(decrypt(identity, cipherText)).isEqualTo(plainText)
++  }
++
++  @Test
++  fun multiChunkPayloadRoundTrip() {
++    val identity = MlKem768X25519Identity.new()
++    val plainText = ByteArray(3 * 64 * 1024 + 17) { (it * 31).toByte() }
++    assertThat(decrypt(identity, encrypt(listOf(identity.recipient()), plainText))).isEqualTo(plainText)
++  }
++
++  @Test
++  fun wrappingIsRandomized() {
++    val identity = MlKem768X25519Identity.new()
++    val fileKey = ByteArray(Age.FILE_KEY_SIZE) { it.toByte() }
++    val first = identity.recipient().wrap(fileKey).single()
++    val second = identity.recipient().wrap(fileKey).single()
++    assertThat(first.args).isNotEqualTo(second.args)
++    assertThat(first.body).isNotEqualTo(second.body)
++    assertThat(identity.unwrap(listOf(first))).isEqualTo(fileKey)
++    assertThat(identity.unwrap(listOf(second))).isEqualTo(fileKey)
++  }
++
++  @Test
++  fun tamperedEncapsulationIsRejected() {
++    val identity = MlKem768X25519Identity.new()
++    val stanza = identity.recipient().wrap(ByteArray(Age.FILE_KEY_SIZE)).single()
++    val enc = stanza.args.single().decodeBase64()
++    enc[enc.size / 2] = (enc[enc.size / 2].toInt() xor 1).toByte()
++    assertThrows<Exception> {
++      identity.unwrap(listOf(AgeStanza(stanza.type, listOf(enc.encodeBase64()), stanza.body)))
++    }
++  }
++
++  @Test
++  fun keyFileIdentityDecryptsForItsRecipient() {
++    val generated = MlKem768X25519Identity.new()
++    val out = ByteArrayOutputStream()
++    val writer = out.bufferedWriter()
++    MlKem768X25519KeyFile.write(
++      writer,
++      MlKem768X25519KeyFile("2026-01-01T00:00:00Z", generated.recipient(), generated),
++    )
++    writer.flush()
++    val keyFile = MlKem768X25519KeyFile.parse(out.toString().reader().buffered())
++    val plainText = "from a key file".toByteArray()
++    val cipherText = encrypt(listOf(keyFile.publicKey!!), plainText)
++    assertThat(decrypt(keyFile.privateKey, cipherText)).isEqualTo(plainText)
++  }
++}

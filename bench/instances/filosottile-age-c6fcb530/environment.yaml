@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: age-go-hybrid
+description: >-
+  Go 1.26.4 with gotestsum 1.13.0. Scoped to the crypto-related packages: the root
+  package (X25519, scrypt and hybrid recipients), agessh, plugin, tag,
+  internal/stream (payload encryption) and cmd/... (CLI testscript, including the
+  age-keygen and age-plugin-pq round trips). armor, internal/bech32 and
+  internal/format are encoding/parsing only and are left out. The contract test's
+  own pqcbench_contract package is added only when it exists (check-contract runs).
+base_image: golang:1.26.4-bookworm@sha256:b305420a68d0f229d91eb3b3ed9e519fcf2cf5461da4bef997bf927e8c0bfd2b
+setup_commands:
+  - ln -sf /usr/local/go/bin/* /usr/local/bin/
+  - GOTOOLCHAIN=local go install gotest.tools/gotestsum@v1.13.0 && ln -sf /go/bin/gotestsum /usr/local/bin/gotestsum
+build_command: >-
+  mkdir -p .git/info
+  && printf '\n/pqcbench-junit-report.xml\n' >> .git/info/exclude
+  && GOTOOLCHAIN=local go mod download
+  && GOTOOLCHAIN=local GOPROXY=off go build ./...
+test_command: >-
+  GOTOOLCHAIN=local GOPROXY=off gotestsum --junitfile pqcbench-junit-report.xml
+  --format testname -- -count=1 -timeout=10m
+  . ./agessh/... ./plugin/... ./tag/... ./internal/stream/... ./cmd/...
+  $(test -d pqcbench_contract && echo ./pqcbench_contract/...)
+workdir: /workspace
+timeout_seconds: 1800
+tags: [go, age, ml-kem-768, x25519, hpke]

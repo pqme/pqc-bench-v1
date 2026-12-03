@@ -1,0 +1,146 @@
+diff --git a/packages/sdk/test/pq-vectors.test.mjs b/packages/sdk/test/pq-vectors.test.mjs
+new file mode 100644
+index 0000000..34528ea
+--- /dev/null
++++ b/packages/sdk/test/pq-vectors.test.mjs
+@@ -0,0 +1,43 @@
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { describe, test } from 'node:test';
++import { KeyPair, SigScheme, buildEnvelope } from '../dist/index.js';
++
++// Ground truth emitted by ngcore (ngtypes), the same vectors test-pq.mjs checks: every
++// scheme's key, address, signature and envelope must match the node byte for byte.
++const V = JSON.parse(readFileSync(new URL('./pq-vectors.json', import.meta.url), 'utf8'));
++const hex = (u) => Buffer.from(u).toString('hex');
++const fromHex = (h) => Uint8Array.from(Buffer.from(h, 'hex'));
++const seed = fromHex(V.seed);
++const digest = fromHex(V.digest);
++
++for (const v of Object.values(V.schemes)) {
++  describe(`ngcore vectors ${v.name}`, () => {
++    const kp = KeyPair.fromSeed(v.scheme, seed);
++
++    test('public key matches ngcore', () => {
++      assert.equal(hex(kp.publicKey), v.pub);
++    });
++
++    test('address matches ngcore', () => {
++      assert.equal(kp.address, v.addr);
++    });
++
++    test('deterministic signature matches ngcore', () => {
++      assert.equal(hex(kp.signHash(digest)), v.sig);
++    });
++
++    test('envelope matches ngcore', async () => {
++      const env = await buildEnvelope(kp, digest);
++      if (v.scheme === SigScheme.Secp256k1) {
++        assert.equal(hex(env), `03${hex([v.scheme])}${v.sig}`);
++      } else {
++        assert.equal(hex(env), v.fullEnvelope);
++      }
++    });
++
++    test('wallet round-trip keeps the ngcore address', () => {
++      assert.equal(KeyPair.deserialize(kp.serialize()).address, v.addr);
++    });
++  });
++}
+diff --git a/packages/sdk/test/pq.test.mjs b/packages/sdk/test/pq.test.mjs
+new file mode 100644
+index 0000000..e625a97
+--- /dev/null
++++ b/packages/sdk/test/pq.test.mjs
+@@ -0,0 +1,91 @@
++import assert from 'node:assert/strict';
++import { describe, test } from 'node:test';
++import { secp256k1 } from '@noble/curves/secp256k1';
++import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
++import { slh_dsa_shake_128s } from '@noble/post-quantum/slh-dsa.js';
++import {
++  KeyPair,
++  SigScheme,
++  TX_DOMAIN,
++  addressOfPublicKey,
++  buildEnvelope,
++} from '../dist/index.js';
++
++const seedA = new Uint8Array(32).fill(0x2a);
++const seedB = new Uint8Array(32).fill(0x2b);
++const digest = Uint8Array.from({ length: 32 }, (_, i) => i);
++const context = new TextEncoder().encode(TX_DOMAIN);
++
++const pqVerifiers = {
++  [SigScheme.MLDSA44]: [ml_dsa44],
++  [SigScheme.SLHDSA128]: [slh_dsa_shake_128s],
++};
++
++const schemes = [
++  ['secp256k1', SigScheme.Secp256k1],
++  ['ML-DSA-44', SigScheme.MLDSA44],
++  ['SLH-DSA-128s', SigScheme.SLHDSA128],
++];
++
++for (const [name, scheme] of schemes) {
++  describe(name, () => {
++    const kp = KeyPair.fromSeed(scheme, seedA);
++
++    test('fromSeed is deterministic', () => {
++      const again = KeyPair.fromSeed(scheme, seedA);
++      assert.deepEqual(again.publicKey, kp.publicKey);
++      assert.equal(again.address, kp.address);
++    });
++
++    test('different seeds derive different keys', () => {
++      assert.notDeepEqual(KeyPair.fromSeed(scheme, seedB).publicKey, kp.publicKey);
++    });
++
++    test('address is derived from the public key', () => {
++      assert.equal(kp.scheme, scheme);
++      assert.equal(kp.address, addressOfPublicKey(scheme, kp.publicKey));
++    });
++
++    test('wallet serialize round-trip preserves the key', () => {
++      const raw = kp.serialize();
++      assert.equal(raw.length, 33);
++      assert.equal(raw[0], scheme);
++      const restored = KeyPair.deserialize(raw);
++      assert.equal(restored.scheme, scheme);
++      assert.deepEqual(restored.publicKey, kp.publicKey);
++      assert.equal(restored.address, kp.address);
++    });
++
++    test('envelope carries a valid signature', async () => {
++      const env = await buildEnvelope(kp, digest);
++      assert.equal(env[1], scheme);
++      if (scheme === SigScheme.Secp256k1) {
++        assert.equal(env[0], 0x03);
++        const sig = env.slice(2);
++        assert.equal(sig.length, 65);
++        const recovered = secp256k1.Signature.fromCompact(sig.slice(1))
++          .addRecoveryBit(sig[0] - 27 - 4)
++          .recoverPublicKey(digest)
++          .toRawBytes(true);
++        assert.deepEqual(recovered, kp.publicKey);
++      } else {
++        assert.equal(env[0], 0x01);
++        const pubLen = kp.publicKey.length;
++        assert.deepEqual(env.slice(2, 2 + pubLen), kp.publicKey);
++        const sig = env.slice(2 + pubLen);
++        const valid = pqVerifiers[scheme].some((v) => {
++          try {
++            return v.verify(sig, digest, kp.publicKey, { context });
++          } catch {
++            return false;
++          }
++        });
++        assert.ok(valid);
++      }
++    });
++  });
++}
++
++test('FN-DSA-512 is rejected with a clear message', () => {
++  assert.throws(() => KeyPair.fromSeed(SigScheme.FNDSA512, seedA), /Falcon|FN-DSA|go-fn-dsa/i);
++});

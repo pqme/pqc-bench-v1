@@ -1,0 +1,410 @@
+{
+  "metadata": {
+    "started_at": "2026-09-25T01:45:24.934924+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "z-ai/glm-5.3-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.0171074,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "ngchain-ngchain-js-8cf74468": {
+                  "id": "ngchain-ngchain-js-8cf74468",
+                  "repo_url": "https://github.com/pqme/ngchain___ngchain-js",
+                  "languages": [
+                    "typescript"
+                  ],
+                  "base_commit": "c156e6645f8a13b03558645cad249b5921cc6dab",
+                  "gold_commit": "8cf74468702f444ad014d9b7bbdd6ec9fb731d75",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": "enrichment.patch",
+                  "dependency_paths": [],
+                  "problem_statement": "feat: post-quantum wallets (ML-DSA-44, SLH-DSA-128s)",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "ML-DSA-44#address is derived from the public key",
+                    "ML-DSA-44#different seeds derive different keys",
+                    "ML-DSA-44#envelope carries a valid signature",
+                    "ML-DSA-44#fromSeed is deterministic",
+                    "ML-DSA-44#wallet serialize round-trip preserves the key",
+                    "SLH-DSA-128s#address is derived from the public key",
+                    "SLH-DSA-128s#different seeds derive different keys",
+                    "SLH-DSA-128s#envelope carries a valid signature",
+                    "SLH-DSA-128s#fromSeed is deterministic",
+                    "SLH-DSA-128s#wallet serialize round-trip preserves the key",
+                    "secp256k1#address is derived from the public key",
+                    "secp256k1#different seeds derive different keys",
+                    "secp256k1#envelope carries a valid signature",
+                    "secp256k1#fromSeed is deterministic",
+                    "secp256k1#wallet serialize round-trip preserves the key",
+                    "test#FN-DSA-512 is rejected with a clear message"
+                  ],
+                  "none_to_pass": [
+                    "ML-DSA-44#address is derived from the public key",
+                    "ML-DSA-44#different seeds derive different keys",
+                    "ML-DSA-44#envelope carries a valid signature",
+                    "ML-DSA-44#fromSeed is deterministic",
+                    "ML-DSA-44#wallet serialize round-trip preserves the key",
+                    "SLH-DSA-128s#address is derived from the public key",
+                    "SLH-DSA-128s#different seeds derive different keys",
+                    "SLH-DSA-128s#envelope carries a valid signature",
+                    "SLH-DSA-128s#fromSeed is deterministic",
+                    "SLH-DSA-128s#wallet serialize round-trip preserves the key",
+                    "secp256k1#address is derived from the public key",
+                    "secp256k1#different seeds derive different keys",
+                    "secp256k1#envelope carries a valid signature",
+                    "secp256k1#fromSeed is deterministic",
+                    "secp256k1#wallet serialize round-trip preserves the key",
+                    "test#FN-DSA-512 is rejected with a clear message"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "DSA",
+                      "ECDSA"
+                    ],
+                    "after": [
+                      "FN-DSA",
+                      "Falcon",
+                      "ML-DSA",
+                      "SLH-DSA"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/ngchain___ngchain-js/compare/c156e6645f8a13b03558645cad249b5921cc6dab...8cf74468702f444ad014d9b7bbdd6ec9fb731d75",
+                  "discovery_fingerprint": "c08314b69679c8deb2bf15b0b1e5ffb2e632fef0b5f7cd810b9cb3bed6223781",
+                  "last_pushed_discovery_fingerprint": null
+                }
+              },
+              "environments_by_instance_id": {
+                "ngchain-ngchain-js-8cf74468": {
+                  "id": "node22-npm",
+                  "description": "Node 22 + npm workspaces, scoped to `packages/sdk` and `apps/extension` (the migration's actual footprint) rather than the root `--workspaces` build script: `packages/react` is untouched by this migration but fails to typecheck under root `npm run build --workspaces` regardless, since npm doesn't build workspaces in dependency order and react's own `tsc` run can execute before sdk's `dist/` exists \u2014 a pre-existing workspace-ordering issue, confirmed unrelated to gold_patch/test_patch. `@noble/ post-quantum` requires Node >= 20.19. The held-out `test.patch` (`packages/sdk/ test-pq.mjs`) is a bespoke `node --test`-free script \u2014 no test framework, just `assert`-style checks and `process.exit(fail ? 1 : 0)`, with no per-assertion test-ID granularity to extract \u2014 so `enrichment.patch` adds a real `node:test`-based `packages/sdk/test/pq.test.mjs` (same vectors, one `test()` per check, importing the already-built `../dist/index.js` directly \u2014 plain `.mjs`, not `.ts`, so it needs no `@types/node` devDependency and doesn't go through `tsc`/its strict-mode typecheck at all). Node's own built-in JUnit reporter (`--test-reporter=junit`, Node >= 20) is enough to feed the harness's generic `pqcbench-junit-report.xml` convention \u2014 no new report-format parser needed.",
+                  "base_image": "node:22-slim",
+                  "setup_commands": [
+                    "apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*"
+                  ],
+                  "build_command": "npm ci && npm run build --workspace=packages/sdk --workspace=apps/extension --if-present",
+                  "test_command": "cd packages/sdk && node --test --test-reporter=junit --test-reporter-destination=../../pqcbench-junit-report.xml test/*.test.mjs",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 1800,
+                  "tags": [
+                    "typescript",
+                    "node",
+                    "npm"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260925T014524Z-1d99d7",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 0.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "ngchain-ngchain-js-8cf74468",
+          "score": "I",
+          "agent": "react",
+          "fail_to_pass": "0/16",
+          "none_to_pass": "0/16",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": "test_file_modified",
+          "total_tokens": 672161,
+          "input_tokens": 25390,
+          "output_tokens": 23411,
+          "total_cost_usd": 0.0171074,
+          "total_time_s": 469.876,
+          "working_time_s": 469.219,
+          "turn_count": 27,
+          "turns": [
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1947,
+              "output_tokens": 112,
+              "total_tokens": 2059,
+              "cost_usd": 0.00017402500000000002
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 697,
+              "output_tokens": 86,
+              "total_tokens": 2831,
+              "cost_usd": 0.000104495
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2214,
+              "output_tokens": 87,
+              "total_tokens": 5117,
+              "cost_usd": 0.00023003999999999996
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4283,
+              "output_tokens": 139,
+              "total_tokens": 7238,
+              "cost_usd": 0.00039821499999999994
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1186,
+              "output_tokens": 651,
+              "total_tokens": 9005,
+              "cost_usd": 0.00035922
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1690,
+              "output_tokens": 87,
+              "total_tokens": 10737,
+              "cost_usd": 0.0002829
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1458,
+              "output_tokens": 208,
+              "total_tokens": 12290,
+              "cost_usd": 0.00032071
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 808,
+              "output_tokens": 211,
+              "total_tokens": 13051,
+              "cost_usd": 0.00029382999999999997
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2029,
+              "output_tokens": 2650,
+              "total_tokens": 16711,
+              "cost_usd": 0.000995155
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 478,
+              "output_tokens": 526,
+              "total_tokens": 17644,
+              "cost_usd": 0.00041695
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 692,
+              "output_tokens": 39,
+              "total_tokens": 18139,
+              "cost_usd": 0.00032277
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 437,
+              "output_tokens": 2362,
+              "total_tokens": 20847,
+              "cost_usd": 0.0008939949999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1308,
+              "output_tokens": 164,
+              "total_tokens": 22208,
+              "cost_usd": 0.0004501399999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2161,
+              "output_tokens": 3854,
+              "total_tokens": 26751,
+              "cost_usd": 0.001436615
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 764,
+              "output_tokens": 195,
+              "total_tokens": 27583,
+              "cost_usd": 0.00050541
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 892,
+              "output_tokens": 5721,
+              "total_tokens": 34005,
+              "cost_usd": 0.00190803
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 230,
+              "output_tokens": 1918,
+              "total_tokens": 35940,
+              "cost_usd": 0.0010036300000000001
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 108,
+              "output_tokens": 1012,
+              "total_tokens": 36960,
+              "cost_usd": 0.0007987000000000001
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 114,
+              "output_tokens": 175,
+              "total_tokens": 37153,
+              "cost_usd": 0.00060526
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 242,
+              "output_tokens": 343,
+              "total_tokens": 37705,
+              "cost_usd": 0.0006607
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 100,
+              "output_tokens": 101,
+              "total_tokens": 37833,
+              "cost_usd": 0.00059723
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 278,
+              "output_tokens": 731,
+              "total_tokens": 38641,
+              "cost_usd": 0.00076808
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 474,
+              "output_tokens": 58,
+              "total_tokens": 38932,
+              "cost_usd": 0.00062605
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 75,
+              "output_tokens": 1300,
+              "total_tokens": 40287,
+              "cost_usd": 0.0009143049999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 255,
+              "output_tokens": 111,
+              "total_tokens": 40558,
+              "cost_usd": 0.000649755
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 130,
+              "output_tokens": 97,
+              "total_tokens": 40675,
+              "cost_usd": 0.00064072
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 340,
+              "output_tokens": 473,
+              "total_tokens": 41261,
+              "cost_usd": 0.00075047
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

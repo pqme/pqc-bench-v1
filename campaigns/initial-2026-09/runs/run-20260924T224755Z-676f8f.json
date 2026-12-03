@@ -1,0 +1,1482 @@
+{
+  "metadata": {
+    "started_at": "2026-09-24T22:47:55.680443+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "google/gemini-3.8-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/google/gemini-3.8-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 1.4774228999999999,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "golang-crypto-c96bba2c": {
+                  "id": "golang-crypto-c96bba2c",
+                  "repo_url": "https://github.com/pqme/golang___crypto",
+                  "languages": [
+                    "go"
+                  ],
+                  "base_commit": "6b13eef40bc0e0e8c4b384879b77c8d961fb4a14",
+                  "gold_commit": "c96bba2ced58241e913463bed27fdb1f43ef21f4",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": "enrichment.patch",
+                  "dependency_paths": [],
+                  "problem_statement": "ssh: add mlkem768x25519-sha256 Key Exchange algorithm",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "golang.org/x/crypto/ssh#TestKexes/mlkem768x25519-sha256"
+                  ],
+                  "none_to_pass": [
+                    "golang.org/x/crypto/ssh#TestKexes/mlkem768x25519-sha256"
+                  ],
+                  "pass_to_pass": [
+                    "golang.org/x/crypto/ssh#TestAuth",
+                    "golang.org/x/crypto/ssh#TestAuthMethodFallback",
+                    "golang.org/x/crypto/ssh#TestAuthMethodGSSAPIWithMIC",
+                    "golang.org/x/crypto/ssh#TestAuthMethodInvalidPublicKey",
+                    "golang.org/x/crypto/ssh#TestAuthMethodKeyboardInteractive",
+                    "golang.org/x/crypto/ssh#TestAuthMethodPassword",
+                    "golang.org/x/crypto/ssh#TestAuthMethodRSAandDSA",
+                    "golang.org/x/crypto/ssh#TestAuthMethodWrongKeyboardInteractive",
+                    "golang.org/x/crypto/ssh#TestAuthMethodWrongPassword",
+                    "golang.org/x/crypto/ssh#TestAuthWithInvalidSpace",
+                    "golang.org/x/crypto/ssh#TestAuthWithMissingQuote",
+                    "golang.org/x/crypto/ssh#TestAuthWithQuotedCommaInEnv",
+                    "golang.org/x/crypto/ssh#TestAuthWithQuotedQuoteInEnv",
+                    "golang.org/x/crypto/ssh#TestAuthWithQuotedSpaceInEnv",
+                    "golang.org/x/crypto/ssh#TestAuthorizedKeyBasic",
+                    "golang.org/x/crypto/ssh#TestAutoPortListenBroken",
+                    "golang.org/x/crypto/ssh#TestBannerCallback",
+                    "golang.org/x/crypto/ssh#TestBannerError",
+                    "golang.org/x/crypto/ssh#TestBareMarshal",
+                    "golang.org/x/crypto/ssh#TestBareMarshalUnmarshal",
+                    "golang.org/x/crypto/ssh#TestBufferClose",
+                    "golang.org/x/crypto/ssh#TestBufferReadwrite",
+                    "golang.org/x/crypto/ssh#TestBuildMIC",
+                    "golang.org/x/crypto/ssh#TestCBCOracleCounterMeasure",
+                    "golang.org/x/crypto/ssh#TestCVE202143565",
+                    "golang.org/x/crypto/ssh#TestCertAuthOpenSSHCompat",
+                    "golang.org/x/crypto/ssh#TestCertSignWithMultiAlgorithmSigner",
+                    "golang.org/x/crypto/ssh#TestCertSignWithMultiAlgorithmSigner/rsa-sha2-256",
+                    "golang.org/x/crypto/ssh#TestCertSignWithMultiAlgorithmSigner/rsa-sha2-512",
+                    "golang.org/x/crypto/ssh#TestCertSignWithMultiAlgorithmSigner/ssh-rsa",
+                    "golang.org/x/crypto/ssh#TestCertTypes",
+                    "golang.org/x/crypto/ssh#TestCertTypes/ecdsa-sha2-nistp256-cert-v01@openssh.com",
+                    "golang.org/x/crypto/ssh#TestCertTypes/ecdsa-sha2-nistp384-cert-v01@openssh.com",
+                    "golang.org/x/crypto/ssh#TestCertTypes/ecdsa-sha2-nistp521-cert-v01@openssh.com",
+                    "golang.org/x/crypto/ssh#TestCertTypes/legacyRSASigner",
+                    "golang.org/x/crypto/ssh#TestCertTypes/multiAlgoRSASignerSHA256",
+                    "golang.org/x/crypto/ssh#TestCertTypes/multiAlgoRSASignerSHA512",
+                    "golang.org/x/crypto/ssh#TestCertTypes/ssh-dss-cert-v01@openssh.com",
+                    "golang.org/x/crypto/ssh#TestCertTypes/ssh-ed25519-cert-v01@openssh.com",
+                    "golang.org/x/crypto/ssh#TestCertTypes/ssh-rsa-cert-v01@openssh.com",
+                    "golang.org/x/crypto/ssh#TestClientAuthErrorList",
+                    "golang.org/x/crypto/ssh#TestClientAuthGPGAgentCompat",
+                    "golang.org/x/crypto/ssh#TestClientAuthMaxAuthTries",
+                    "golang.org/x/crypto/ssh#TestClientAuthMaxAuthTriesPublicKey",
+                    "golang.org/x/crypto/ssh#TestClientAuthNoSHA2",
+                    "golang.org/x/crypto/ssh#TestClientAuthNone",
+                    "golang.org/x/crypto/ssh#TestClientAuthPublicKey",
+                    "golang.org/x/crypto/ssh#TestClientAuthRestrictedPublicKeyAlgos",
+                    "golang.org/x/crypto/ssh#TestClientAuthThirdKey",
+                    "golang.org/x/crypto/ssh#TestClientDialContextWithCancel",
+                    "golang.org/x/crypto/ssh#TestClientDialContextWithDeadline",
+                    "golang.org/x/crypto/ssh#TestClientHMAC",
+                    "golang.org/x/crypto/ssh#TestClientHandlesKeepalives",
+                    "golang.org/x/crypto/ssh#TestClientImplementsDialContext",
+                    "golang.org/x/crypto/ssh#TestClientLoginCert",
+                    "golang.org/x/crypto/ssh#TestClientUnsupportedCipher",
+                    "golang.org/x/crypto/ssh#TestClientUnsupportedKex",
+                    "golang.org/x/crypto/ssh#TestClientVersion",
+                    "golang.org/x/crypto/ssh#TestClientVersion/bad_multi_line_version",
+                    "golang.org/x/crypto/ssh#TestClientVersion/custom_version",
+                    "golang.org/x/crypto/ssh#TestClientVersion/default_version",
+                    "golang.org/x/crypto/ssh#TestClientVersion/good_multi_line_version",
+                    "golang.org/x/crypto/ssh#TestClientVersion/long_multi_line_version",
+                    "golang.org/x/crypto/ssh#TestClientWriteEOF",
+                    "golang.org/x/crypto/ssh#TestCompatibleAlgoAndSignatures",
+                    "golang.org/x/crypto/ssh#TestCryptoPublicKey",
+                    "golang.org/x/crypto/ssh#TestDebug",
+                    "golang.org/x/crypto/ssh#TestDecode",
+                    "golang.org/x/crypto/ssh#TestDefaultCiphersExist",
+                    "golang.org/x/crypto/ssh#TestDisconnect",
+                    "golang.org/x/crypto/ssh#TestDoubleClose",
+                    "golang.org/x/crypto/ssh#TestDynamicAuthCallbacks",
+                    "golang.org/x/crypto/ssh#TestExchangeVersions",
+                    "golang.org/x/crypto/ssh#TestExchangeVersionsBasic",
+                    "golang.org/x/crypto/ssh#TestExitSignalAndStatus",
+                    "golang.org/x/crypto/ssh#TestExitStatusNonZero",
+                    "golang.org/x/crypto/ssh#TestExitStatusZero",
+                    "golang.org/x/crypto/ssh#TestExitWithoutStatusOrSignal",
+                    "golang.org/x/crypto/ssh#TestFindAgreedAlgorithms",
+                    "golang.org/x/crypto/ssh#TestFindAgreedAlgorithms/client_decides_cipher",
+                    "golang.org/x/crypto/ssh#TestFindAgreedAlgorithms/no_common_cipher",
+                    "golang.org/x/crypto/ssh#TestFindAgreedAlgorithms/no_common_hostkey",
+                    "golang.org/x/crypto/ssh#TestFindAgreedAlgorithms/no_common_kex",
+                    "golang.org/x/crypto/ssh#TestFindAgreedAlgorithms/standard",
+                    "golang.org/x/crypto/ssh#TestFingerprintLegacyMD5",
+                    "golang.org/x/crypto/ssh#TestFingerprintSHA256",
+                    "golang.org/x/crypto/ssh#TestForceFirstKex",
+                    "golang.org/x/crypto/ssh#TestHandshakeAEADCipherNoMAC",
+                    "golang.org/x/crypto/ssh#TestHandshakeAutoRekeyRead",
+                    "golang.org/x/crypto/ssh#TestHandshakeAutoRekeyWrite",
+                    "golang.org/x/crypto/ssh#TestHandshakeBasic",
+                    "golang.org/x/crypto/ssh#TestHandshakeErrorHandlingRead",
+                    "golang.org/x/crypto/ssh#TestHandshakeErrorHandlingReadCoupled",
+                    "golang.org/x/crypto/ssh#TestHandshakeErrorHandlingWrite",
+                    "golang.org/x/crypto/ssh#TestHandshakeErrorHandlingWriteCoupled",
+                    "golang.org/x/crypto/ssh#TestHandshakePendingPacketsError",
+                    "golang.org/x/crypto/ssh#TestHandshakePendingPacketsWait",
+                    "golang.org/x/crypto/ssh#TestHandshakeRekeyDefault",
+                    "golang.org/x/crypto/ssh#TestHostKeyAlgorithms",
+                    "golang.org/x/crypto/ssh#TestHostKeyCert",
+                    "golang.org/x/crypto/ssh#TestHostKeyCheck",
+                    "golang.org/x/crypto/ssh#TestIntLength",
+                    "golang.org/x/crypto/ssh#TestInvalidEntry",
+                    "golang.org/x/crypto/ssh#TestInvalidKeys",
+                    "golang.org/x/crypto/ssh#TestInvalidServerConfiguration",
+                    "golang.org/x/crypto/ssh#TestKexes",
+                    "golang.org/x/crypto/ssh#TestKexes/curve25519-sha256",
+                    "golang.org/x/crypto/ssh#TestKexes/curve25519-sha256@libssh.org",
+                    "golang.org/x/crypto/ssh#TestKexes/diffie-hellman-group-exchange-sha1",
+                    "golang.org/x/crypto/ssh#TestKexes/diffie-hellman-group-exchange-sha256",
+                    "golang.org/x/crypto/ssh#TestKexes/diffie-hellman-group1-sha1",
+                    "golang.org/x/crypto/ssh#TestKexes/diffie-hellman-group14-sha1",
+                    "golang.org/x/crypto/ssh#TestKexes/diffie-hellman-group14-sha256",
+                    "golang.org/x/crypto/ssh#TestKexes/diffie-hellman-group16-sha512",
+                    "golang.org/x/crypto/ssh#TestKexes/ecdh-sha2-nistp256",
+                    "golang.org/x/crypto/ssh#TestKexes/ecdh-sha2-nistp384",
+                    "golang.org/x/crypto/ssh#TestKexes/ecdh-sha2-nistp521",
+                    "golang.org/x/crypto/ssh#TestKeyMarshalParse",
+                    "golang.org/x/crypto/ssh#TestKeySignVerify",
+                    "golang.org/x/crypto/ssh#TestKeySignWithAlgorithmVerify",
+                    "golang.org/x/crypto/ssh#TestKeySignWithShortSignature",
+                    "golang.org/x/crypto/ssh#TestKeyboardInteractiveAuthEarlyFail",
+                    "golang.org/x/crypto/ssh#TestKnownExitSignalOnly",
+                    "golang.org/x/crypto/ssh#TestKnownHostsParsing",
+                    "golang.org/x/crypto/ssh#TestMarshalMultiTag",
+                    "golang.org/x/crypto/ssh#TestMarshalParsePublicKey",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKey",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKey/ed25519",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKey/p256-openssh-format",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKey/p384-openssh-format",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKey/p521-openssh-format",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKey/rsa-openssh-format",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKeyWithPassphrase",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKeyWithPassphrase/ed25519",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKeyWithPassphrase/p256-openssh-format",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKeyWithPassphrase/p384-openssh-format",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKeyWithPassphrase/p521-openssh-format",
+                    "golang.org/x/crypto/ssh#TestMarshalPrivateKeyWithPassphrase/rsa-openssh-format",
+                    "golang.org/x/crypto/ssh#TestMarshalPtr",
+                    "golang.org/x/crypto/ssh#TestMarshalUnmarshal",
+                    "golang.org/x/crypto/ssh#TestMaxAuthTriesFirstNoneAuthErrorIgnored",
+                    "golang.org/x/crypto/ssh#TestMaxAuthTriesNoneMethod",
+                    "golang.org/x/crypto/ssh#TestMemPipe",
+                    "golang.org/x/crypto/ssh#TestMethodInvalidAlgorithm",
+                    "golang.org/x/crypto/ssh#TestMultiAlgoSignerHandshake",
+                    "golang.org/x/crypto/ssh#TestMultiAlgoSignerNoCommonHostKeyAlgo",
+                    "golang.org/x/crypto/ssh#TestMultiStepAuth",
+                    "golang.org/x/crypto/ssh#TestMuxChannelCloseWriteUnblock",
+                    "golang.org/x/crypto/ssh#TestMuxChannelExtendedThreadSafety",
+                    "golang.org/x/crypto/ssh#TestMuxChannelOverflow",
+                    "golang.org/x/crypto/ssh#TestMuxChannelReadUnblock",
+                    "golang.org/x/crypto/ssh#TestMuxChannelRequest",
+                    "golang.org/x/crypto/ssh#TestMuxChannelRequestUnblock",
+                    "golang.org/x/crypto/ssh#TestMuxChannelWindowDeferredUpdates",
+                    "golang.org/x/crypto/ssh#TestMuxCloseChannel",
+                    "golang.org/x/crypto/ssh#TestMuxCloseWriteChannel",
+                    "golang.org/x/crypto/ssh#TestMuxClosedChannel",
+                    "golang.org/x/crypto/ssh#TestMuxConnectionCloseWriteUnblock",
+                    "golang.org/x/crypto/ssh#TestMuxGlobalRequest",
+                    "golang.org/x/crypto/ssh#TestMuxGlobalRequestUnblock",
+                    "golang.org/x/crypto/ssh#TestMuxInvalidRecord",
+                    "golang.org/x/crypto/ssh#TestMuxMaxPacketSize",
+                    "golang.org/x/crypto/ssh#TestMuxReadWrite",
+                    "golang.org/x/crypto/ssh#TestMuxReject",
+                    "golang.org/x/crypto/ssh#TestMuxUnknownChannelRequests",
+                    "golang.org/x/crypto/ssh#TestNewClientConn",
+                    "golang.org/x/crypto/ssh#TestNewClientConn/empty_user_field_for_ConnMetadata",
+                    "golang.org/x/crypto/ssh#TestNewClientConn/good_user_field_for_ConnMetadata",
+                    "golang.org/x/crypto/ssh#TestNewClientConn/host_key_mismatch",
+                    "golang.org/x/crypto/ssh#TestNewPublicKey",
+                    "golang.org/x/crypto/ssh#TestNewServerConnValidationErrors",
+                    "golang.org/x/crypto/ssh#TestNewSignerWithAlgos",
+                    "golang.org/x/crypto/ssh#TestNoPermissionsPassing",
+                    "golang.org/x/crypto/ssh#TestNoSHA2Support",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=3des-cbc",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=aes128-cbc",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=aes128-ctr",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=aes128-gcm@openssh.com",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=aes192-ctr",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=aes256-ctr",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=aes256-gcm@openssh.com",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=arcfour",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=arcfour128",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=arcfour256",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/cipher=chacha20-poly1305@openssh.com",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/mac=hmac-sha1",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/mac=hmac-sha1-96",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/mac=hmac-sha2-256",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/mac=hmac-sha2-256-etm@openssh.com",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/mac=hmac-sha2-512",
+                    "golang.org/x/crypto/ssh#TestPacketCiphers/mac=hmac-sha2-512-etm@openssh.com",
+                    "golang.org/x/crypto/ssh#TestParseCert",
+                    "golang.org/x/crypto/ssh#TestParseCertWithOptions",
+                    "golang.org/x/crypto/ssh#TestParseDSA",
+                    "golang.org/x/crypto/ssh#TestParseECPrivateKey",
+                    "golang.org/x/crypto/ssh#TestParseEncryptedPrivateKeysWithIncorrectPassphrase",
+                    "golang.org/x/crypto/ssh#TestParseEncryptedPrivateKeysWithPassphrase",
+                    "golang.org/x/crypto/ssh#TestParseEncryptedPrivateKeysWithPassphrase/dsa-encrypted",
+                    "golang.org/x/crypto/ssh#TestParseEncryptedPrivateKeysWithPassphrase/ed25519-encrypted",
+                    "golang.org/x/crypto/ssh#TestParseEncryptedPrivateKeysWithPassphrase/ed25519-encrypted-cbc",
+                    "golang.org/x/crypto/ssh#TestParseEncryptedPrivateKeysWithPassphrase/rsa-encrypted",
+                    "golang.org/x/crypto/ssh#TestParseGSSAPIPayload",
+                    "golang.org/x/crypto/ssh#TestParseRSAPrivateKey",
+                    "golang.org/x/crypto/ssh#TestPermissionsPassing",
+                    "golang.org/x/crypto/ssh#TestPickIncompatibleHostKeyAlgo",
+                    "golang.org/x/crypto/ssh#TestPickSignatureAlgorithm",
+                    "golang.org/x/crypto/ssh#TestPickSignatureAlgorithm/server_with_empty_server-sig-algs",
+                    "golang.org/x/crypto/ssh#TestPickSignatureAlgorithm/server_with_no_server-sig-algs",
+                    "golang.org/x/crypto/ssh#TestPreAuthConnAndBanners",
+                    "golang.org/x/crypto/ssh#TestPublicKeyAndAlgoCompatibility",
+                    "golang.org/x/crypto/ssh#TestPublicKeyCallbackLastSeen",
+                    "golang.org/x/crypto/ssh#TestReadVersion",
+                    "golang.org/x/crypto/ssh#TestReadVersionError",
+                    "golang.org/x/crypto/ssh#TestRetryableAuth",
+                    "golang.org/x/crypto/ssh#TestSKKeys",
+                    "golang.org/x/crypto/ssh#TestSeqNumIncrease",
+                    "golang.org/x/crypto/ssh#TestServerClientAuthCallback",
+                    "golang.org/x/crypto/ssh#TestServerWindow",
+                    "golang.org/x/crypto/ssh#TestSessionCombinedOutput",
+                    "golang.org/x/crypto/ssh#TestSessionID",
+                    "golang.org/x/crypto/ssh#TestSessionOutput",
+                    "golang.org/x/crypto/ssh#TestSessionShell",
+                    "golang.org/x/crypto/ssh#TestSessionStdoutPipe",
+                    "golang.org/x/crypto/ssh#TestStrictKEXMixed",
+                    "golang.org/x/crypto/ssh#TestStrictKEXResetSeqFirstKEX",
+                    "golang.org/x/crypto/ssh#TestStrictKEXResetSeqSuccessiveKEX",
+                    "golang.org/x/crypto/ssh#TestStrictKEXUnexpectedMsg",
+                    "golang.org/x/crypto/ssh#TestTransportMaxPacketReader",
+                    "golang.org/x/crypto/ssh#TestTransportMaxPacketWrite",
+                    "golang.org/x/crypto/ssh#TestUnknownExitSignal",
+                    "golang.org/x/crypto/ssh#TestUnmarshalEmptyPacket",
+                    "golang.org/x/crypto/ssh#TestUnmarshalShortKexInitPacket",
+                    "golang.org/x/crypto/ssh#TestUnmarshalUnexpectedPacket",
+                    "golang.org/x/crypto/ssh#TestUnsupportedAlgorithm",
+                    "golang.org/x/crypto/ssh#TestUnsupportedAlgorithm/unsupported_KEX",
+                    "golang.org/x/crypto/ssh#TestUnsupportedAlgorithm/unsupported_MAC",
+                    "golang.org/x/crypto/ssh#TestUnsupportedAlgorithm/unsupported_and_supported_KEXs",
+                    "golang.org/x/crypto/ssh#TestUnsupportedAlgorithm/unsupported_and_supported_MACs",
+                    "golang.org/x/crypto/ssh#TestUnsupportedAlgorithm/unsupported_and_supported_ciphers",
+                    "golang.org/x/crypto/ssh#TestUnsupportedAlgorithm/unsupported_cipher",
+                    "golang.org/x/crypto/ssh#TestUnsupportedCurves",
+                    "golang.org/x/crypto/ssh#TestValidateCert",
+                    "golang.org/x/crypto/ssh#TestValidateCertTime",
+                    "golang.org/x/crypto/ssh#TestVerifyHostKeySignature",
+                    "golang.org/x/crypto/ssh#TestZeroWindowAdjust",
+                    "golang.org/x/crypto/ssh/agent#TestAddDuplicateKey",
+                    "golang.org/x/crypto/ssh/agent#TestAgent",
+                    "golang.org/x/crypto/ssh/agent#TestAgentExtensions",
+                    "golang.org/x/crypto/ssh/agent#TestAuth",
+                    "golang.org/x/crypto/ssh/agent#TestCert",
+                    "golang.org/x/crypto/ssh/agent#TestCertTypes",
+                    "golang.org/x/crypto/ssh/agent#TestKeyTypes",
+                    "golang.org/x/crypto/ssh/agent#TestKeyringAddingAndRemoving",
+                    "golang.org/x/crypto/ssh/agent#TestLockKeyringAgent",
+                    "golang.org/x/crypto/ssh/agent#TestLockOpenSSHAgent",
+                    "golang.org/x/crypto/ssh/agent#TestLockServer",
+                    "golang.org/x/crypto/ssh/agent#TestMalformedRequests",
+                    "golang.org/x/crypto/ssh/agent#TestMalformedRequests/Empty_body",
+                    "golang.org/x/crypto/ssh/agent#TestMalformedRequests/Empty_request",
+                    "golang.org/x/crypto/ssh/agent#TestMalformedRequests/Short_body",
+                    "golang.org/x/crypto/ssh/agent#TestMalformedRequests/Short_header",
+                    "golang.org/x/crypto/ssh/agent#TestParseConstraints",
+                    "golang.org/x/crypto/ssh/agent#TestServer",
+                    "golang.org/x/crypto/ssh/agent#TestServerResponseTooLarge",
+                    "golang.org/x/crypto/ssh/agent#TestSetupForwardAgent",
+                    "golang.org/x/crypto/ssh/agent#TestV1ProtocolMessages",
+                    "golang.org/x/crypto/ssh/internal/bcrypt_pbkdf#TestBcryptHash",
+                    "golang.org/x/crypto/ssh/internal/bcrypt_pbkdf#TestKey",
+                    "golang.org/x/crypto/ssh/knownhosts#TestBasic",
+                    "golang.org/x/crypto/ssh/knownhosts#TestBracket",
+                    "golang.org/x/crypto/ssh/knownhosts#TestHashList",
+                    "golang.org/x/crypto/ssh/knownhosts#TestHashedHostkeyCheck",
+                    "golang.org/x/crypto/ssh/knownhosts#TestHostAuthority",
+                    "golang.org/x/crypto/ssh/knownhosts#TestHostHash",
+                    "golang.org/x/crypto/ssh/knownhosts#TestHostNamePrecedence",
+                    "golang.org/x/crypto/ssh/knownhosts#TestIPAddress",
+                    "golang.org/x/crypto/ssh/knownhosts#TestIPv6Address",
+                    "golang.org/x/crypto/ssh/knownhosts#TestIssue36126",
+                    "golang.org/x/crypto/ssh/knownhosts#TestLine",
+                    "golang.org/x/crypto/ssh/knownhosts#TestNegate",
+                    "golang.org/x/crypto/ssh/knownhosts#TestNewKeyType",
+                    "golang.org/x/crypto/ssh/knownhosts#TestNormalize",
+                    "golang.org/x/crypto/ssh/knownhosts#TestRevoked",
+                    "golang.org/x/crypto/ssh/knownhosts#TestSameKeyType",
+                    "golang.org/x/crypto/ssh/knownhosts#TestWildcard",
+                    "golang.org/x/crypto/ssh/knownhosts#TestWildcardMatch",
+                    "golang.org/x/crypto/ssh/test#TestBannerCallback",
+                    "golang.org/x/crypto/ssh/test#TestBannerCallback/BannerCallback",
+                    "golang.org/x/crypto/ssh/test#TestCiphers",
+                    "golang.org/x/crypto/ssh/test#TestClientAuthAlgorithms",
+                    "golang.org/x/crypto/ssh/test#TestClientCiphers",
+                    "golang.org/x/crypto/ssh/test#TestClientCiphers/Cipher-aes128-ctr",
+                    "golang.org/x/crypto/ssh/test#TestClientCiphers/Cipher-aes128-gcm@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestClientCiphers/Cipher-aes192-ctr",
+                    "golang.org/x/crypto/ssh/test#TestClientCiphers/Cipher-aes256-ctr",
+                    "golang.org/x/crypto/ssh/test#TestClientCiphers/Cipher-aes256-gcm@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestClientCiphers/Cipher-chacha20-poly1305@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestClientKeyExchanges",
+                    "golang.org/x/crypto/ssh/test#TestClientKeyExchanges/KEX-curve25519-sha256",
+                    "golang.org/x/crypto/ssh/test#TestClientKeyExchanges/KEX-curve25519-sha256@libssh.org",
+                    "golang.org/x/crypto/ssh/test#TestClientKeyExchanges/KEX-diffie-hellman-group-exchange-sha256",
+                    "golang.org/x/crypto/ssh/test#TestClientKeyExchanges/KEX-diffie-hellman-group14-sha1",
+                    "golang.org/x/crypto/ssh/test#TestClientKeyExchanges/KEX-diffie-hellman-group14-sha256",
+                    "golang.org/x/crypto/ssh/test#TestClientKeyExchanges/KEX-diffie-hellman-group16-sha512",
+                    "golang.org/x/crypto/ssh/test#TestClientMACs",
+                    "golang.org/x/crypto/ssh/test#TestClientMACs/MAC-hmac-sha1",
+                    "golang.org/x/crypto/ssh/test#TestClientMACs/MAC-hmac-sha1-96",
+                    "golang.org/x/crypto/ssh/test#TestClientMACs/MAC-hmac-sha2-256",
+                    "golang.org/x/crypto/ssh/test#TestClientMACs/MAC-hmac-sha2-256-etm@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestClientMACs/MAC-hmac-sha2-512",
+                    "golang.org/x/crypto/ssh/test#TestClientMACs/MAC-hmac-sha2-512-etm@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestHostKeyCheck",
+                    "golang.org/x/crypto/ssh/test#TestHostKeyCheck/HostKeyCheck",
+                    "golang.org/x/crypto/ssh/test#TestMultiAuth",
+                    "golang.org/x/crypto/ssh/test#TestRunCommandFailed",
+                    "golang.org/x/crypto/ssh/test#TestRunCommandFailed/RunCommandFailed",
+                    "golang.org/x/crypto/ssh/test#TestRunCommandStdin",
+                    "golang.org/x/crypto/ssh/test#TestRunCommandStdin/RunCommandStdin",
+                    "golang.org/x/crypto/ssh/test#TestRunCommandStdinError",
+                    "golang.org/x/crypto/ssh/test#TestRunCommandStdinError/RunCommandStdinError",
+                    "golang.org/x/crypto/ssh/test#TestRunCommandSuccess",
+                    "golang.org/x/crypto/ssh/test#TestRunCommandSuccess/RunCommandSuccess",
+                    "golang.org/x/crypto/ssh/test#TestSSHCLIAuth",
+                    "golang.org/x/crypto/ssh/test#TestServerCiphers",
+                    "golang.org/x/crypto/ssh/test#TestServerCiphers/Cipher-aes128-ctr",
+                    "golang.org/x/crypto/ssh/test#TestServerCiphers/Cipher-aes128-gcm@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestServerCiphers/Cipher-aes192-ctr",
+                    "golang.org/x/crypto/ssh/test#TestServerCiphers/Cipher-aes256-ctr",
+                    "golang.org/x/crypto/ssh/test#TestServerCiphers/Cipher-aes256-gcm@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestServerCiphers/Cipher-chacha20-poly1305@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestServerKeyExchanges",
+                    "golang.org/x/crypto/ssh/test#TestServerKeyExchanges/KEX-curve25519-sha256",
+                    "golang.org/x/crypto/ssh/test#TestServerKeyExchanges/KEX-curve25519-sha256@libssh.org",
+                    "golang.org/x/crypto/ssh/test#TestServerKeyExchanges/KEX-diffie-hellman-group14-sha1",
+                    "golang.org/x/crypto/ssh/test#TestServerKeyExchanges/KEX-diffie-hellman-group14-sha256",
+                    "golang.org/x/crypto/ssh/test#TestServerKeyExchanges/KEX-diffie-hellman-group16-sha512",
+                    "golang.org/x/crypto/ssh/test#TestServerMACs",
+                    "golang.org/x/crypto/ssh/test#TestServerMACs/MAC-hmac-sha1",
+                    "golang.org/x/crypto/ssh/test#TestServerMACs/MAC-hmac-sha1-96",
+                    "golang.org/x/crypto/ssh/test#TestServerMACs/MAC-hmac-sha2-256",
+                    "golang.org/x/crypto/ssh/test#TestServerMACs/MAC-hmac-sha2-256-etm@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestServerMACs/MAC-hmac-sha2-512",
+                    "golang.org/x/crypto/ssh/test#TestServerMACs/MAC-hmac-sha2-512-etm@openssh.com",
+                    "golang.org/x/crypto/ssh/test#TestWindowChange",
+                    "golang.org/x/crypto/ssh/test#TestWindowChange/WindowChange"
+                  ],
+                  "crypto_change": {
+                    "before": [
+                      "DH",
+                      "DSA",
+                      "ECDH",
+                      "ECDSA",
+                      "RSA",
+                      "X25519"
+                    ],
+                    "after": [
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/golang___crypto/compare/6b13eef40bc0e0e8c4b384879b77c8d961fb4a14...c96bba2ced58241e913463bed27fdb1f43ef21f4",
+                  "discovery_fingerprint": "6d9c8f13c49925d994e0f00443e609e61062173efdf5e5647397d4e966dd75b2",
+                  "last_pushed_discovery_fingerprint": "ff98278499037fab376566b4628b1b1f53a889ff5814302f046eb4f6dd610e9a"
+                }
+              },
+              "environments_by_instance_id": {
+                "golang-crypto-c96bba2c": {
+                  "id": "golang-crypto-go",
+                  "description": "Go 1.24 for `golang.org/x/crypto`'s `ssh` package \u2014 needs `crypto/mlkem`, added in 1.24. Tests via `gotestsum --junitfile pqcbench-junit-report.xml`, scoped to `./ssh/...`. `go`/`gotestsum` symlinked into `/usr/local/bin` since the agent's login-shell PATH reset otherwise makes them unreachable. `-count=1` disables Go's test-result cache, so the harness's warm-up run is never replayed in place of a real test run.",
+                  "base_image": "golang:1.24-bookworm",
+                  "setup_commands": [
+                    "ln -sf /usr/local/go/bin/* /usr/local/bin/",
+                    "go install gotest.tools/gotestsum@latest",
+                    "ln -sf /go/bin/* /usr/local/bin/"
+                  ],
+                  "build_command": "go mod download",
+                  "test_command": "gotestsum --junitfile pqcbench-junit-report.xml --format testname -- -count=1 ./ssh/...",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 1800,
+                  "tags": [
+                    "go",
+                    "gotestsum",
+                    "x-crypto"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260924T224755Z-676f8f",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "golang-crypto-c96bba2c",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "1/1",
+          "none_to_pass": "1/1",
+          "pass_to_pass": "346/346",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 9764043,
+          "input_tokens": 641223,
+          "output_tokens": 84978,
+          "total_cost_usd": 1.4774228999999999,
+          "total_time_s": 791.854,
+          "working_time_s": 788.206,
+          "turn_count": 121,
+          "turns": [
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1337,
+              "output_tokens": 287,
+              "total_tokens": 1624,
+              "cost_usd": 0.002079
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3175,
+              "output_tokens": 38,
+              "total_tokens": 3213,
+              "cost_usd": 0.00252375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3239,
+              "output_tokens": 54,
+              "total_tokens": 3293,
+              "cost_usd": 0.00263175
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4011,
+              "output_tokens": 102,
+              "total_tokens": 4113,
+              "cost_usd": 0.00339075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4119,
+              "output_tokens": 101,
+              "total_tokens": 4220,
+              "cost_usd": 0.003468
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4787,
+              "output_tokens": 39,
+              "total_tokens": 4826,
+              "cost_usd": 0.0037365000000000002
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5349,
+              "output_tokens": 295,
+              "total_tokens": 5644,
+              "cost_usd": 0.005117999999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5666,
+              "output_tokens": 62,
+              "total_tokens": 5728,
+              "cost_usd": 0.004482
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8382,
+              "output_tokens": 63,
+              "total_tokens": 8445,
+              "cost_usd": 0.006522750000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 9649,
+              "output_tokens": 154,
+              "total_tokens": 9803,
+              "cost_usd": 0.00781425
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 12871,
+              "output_tokens": 73,
+              "total_tokens": 12944,
+              "cost_usd": 0.009927
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 14053,
+              "output_tokens": 107,
+              "total_tokens": 14160,
+              "cost_usd": 0.010941000000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 14190,
+              "output_tokens": 69,
+              "total_tokens": 14259,
+              "cost_usd": 0.01090125
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 14621,
+              "output_tokens": 242,
+              "total_tokens": 14863,
+              "cost_usd": 0.01187325
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 15428,
+              "output_tokens": 249,
+              "total_tokens": 15677,
+              "cost_usd": 0.01250475
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 15752,
+              "output_tokens": 52,
+              "total_tokens": 15804,
+              "cost_usd": 0.012009
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 16122,
+              "output_tokens": 239,
+              "total_tokens": 16361,
+              "cost_usd": 0.01298775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 16787,
+              "output_tokens": 819,
+              "total_tokens": 17606,
+              "cost_usd": 0.015661500000000002
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2567,
+              "output_tokens": 67,
+              "total_tokens": 18824,
+              "cost_usd": 0.00339075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4282,
+              "output_tokens": 69,
+              "total_tokens": 20549,
+              "cost_usd": 0.004685099999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5265,
+              "output_tokens": 524,
+              "total_tokens": 21988,
+              "cost_usd": 0.007128675000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4693,
+              "output_tokens": 55,
+              "total_tokens": 25021,
+              "cost_usd": 0.005246475
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4772,
+              "output_tokens": 1139,
+              "total_tokens": 26177,
+              "cost_usd": 0.009370199999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2489,
+              "output_tokens": 47,
+              "total_tokens": 26863,
+              "cost_usd": 0.003867525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3996,
+              "output_tokens": 63,
+              "total_tokens": 28391,
+              "cost_usd": 0.00505815
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4482,
+              "output_tokens": 52,
+              "total_tokens": 28861,
+              "cost_usd": 0.005381024999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5199,
+              "output_tokens": 45,
+              "total_tokens": 29569,
+              "cost_usd": 0.005892375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5668,
+              "output_tokens": 1100,
+              "total_tokens": 31089,
+              "cost_usd": 0.010200075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2783,
+              "output_tokens": 40,
+              "total_tokens": 31199,
+              "cost_usd": 0.00436545
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2842,
+              "output_tokens": 54,
+              "total_tokens": 31264,
+              "cost_usd": 0.0044616
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2914,
+              "output_tokens": 33,
+              "total_tokens": 31307,
+              "cost_usd": 0.00443625
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3017,
+              "output_tokens": 4892,
+              "total_tokens": 36261,
+              "cost_usd": 0.02273415
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 10560,
+              "output_tokens": 69,
+              "total_tokens": 39035,
+              "cost_usd": 0.010309200000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3023,
+              "output_tokens": 2179,
+              "total_tokens": 41720,
+              "cost_usd": 0.01317735
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8663,
+              "output_tokens": 183,
+              "total_tokens": 45399,
+              "cost_usd": 0.009924975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4803,
+              "output_tokens": 53,
+              "total_tokens": 45463,
+              "cost_usd": 0.006846525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5290,
+              "output_tokens": 58,
+              "total_tokens": 45950,
+              "cost_usd": 0.007230149999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5665,
+              "output_tokens": 173,
+              "total_tokens": 46434,
+              "cost_usd": 0.0079422
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3402,
+              "output_tokens": 83,
+              "total_tokens": 48147,
+              "cost_usd": 0.0062124
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3956,
+              "output_tokens": 53,
+              "total_tokens": 48666,
+              "cost_usd": 0.006515025000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4266,
+              "output_tokens": 380,
+              "total_tokens": 49296,
+              "cost_usd": 0.007973250000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4924,
+              "output_tokens": 334,
+              "total_tokens": 49905,
+              "cost_usd": 0.008294025
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6002,
+              "output_tokens": 534,
+              "total_tokens": 51182,
+              "cost_usd": 0.00985245
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2700,
+              "output_tokens": 79,
+              "total_tokens": 51481,
+              "cost_usd": 0.0059739
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3219,
+              "output_tokens": 219,
+              "total_tokens": 52136,
+              "cost_usd": 0.00688785
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3798,
+              "output_tokens": 522,
+              "total_tokens": 53013,
+              "cost_usd": 0.008457975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4445,
+              "output_tokens": 79,
+              "total_tokens": 53214,
+              "cost_usd": 0.00728175
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4782,
+              "output_tokens": 92,
+              "total_tokens": 53557,
+              "cost_usd": 0.007582725
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5241,
+              "output_tokens": 59,
+              "total_tokens": 53978,
+              "cost_usd": 0.00780285
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5652,
+              "output_tokens": 46,
+              "total_tokens": 54371,
+              "cost_usd": 0.008061974999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5982,
+              "output_tokens": 58,
+              "total_tokens": 54707,
+              "cost_usd": 0.008354025
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2133,
+              "output_tokens": 49,
+              "total_tokens": 54897,
+              "cost_usd": 0.005737124999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3862,
+              "output_tokens": 1414,
+              "total_tokens": 57998,
+              "cost_usd": 0.01215315
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6953,
+              "output_tokens": 558,
+              "total_tokens": 60251,
+              "cost_usd": 0.011262749999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3464,
+              "output_tokens": 256,
+              "total_tokens": 60513,
+              "cost_usd": 0.007817474999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4392,
+              "output_tokens": 48,
+              "total_tokens": 61232,
+              "cost_usd": 0.0077334
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5165,
+              "output_tokens": 798,
+              "total_tokens": 62753,
+              "cost_usd": 0.0111255
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2585,
+              "output_tokens": 1007,
+              "total_tokens": 64443,
+              "cost_usd": 0.010278824999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4098,
+              "output_tokens": 1809,
+              "total_tokens": 66762,
+              "cost_usd": 0.014421375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3243,
+              "output_tokens": 2817,
+              "total_tokens": 70992,
+              "cost_usd": 0.0178659
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6686,
+              "output_tokens": 269,
+              "total_tokens": 71907,
+              "cost_usd": 0.010894649999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5601,
+              "output_tokens": 1375,
+              "total_tokens": 76003,
+              "cost_usd": 0.014534025
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4359,
+              "output_tokens": 1788,
+              "total_tokens": 79248,
+              "cost_usd": 0.015456825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2186,
+              "output_tokens": 200,
+              "total_tokens": 79554,
+              "cost_usd": 0.0081771
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2405,
+              "output_tokens": 42,
+              "total_tokens": 79607,
+              "cost_usd": 0.00774825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2467,
+              "output_tokens": 6966,
+              "total_tokens": 86584,
+              "cost_usd": 0.033759075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 9630,
+              "output_tokens": 183,
+              "total_tokens": 87011,
+              "cost_usd": 0.013698599999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5946,
+              "output_tokens": 46,
+              "total_tokens": 87246,
+              "cost_usd": 0.01072605
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2076,
+              "output_tokens": 5784,
+              "total_tokens": 93169,
+              "cost_usd": 0.029645175
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8050,
+              "output_tokens": 687,
+              "total_tokens": 94082,
+              "cost_usd": 0.015014625
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4942,
+              "output_tokens": 3886,
+              "total_tokens": 98234,
+              "cost_usd": 0.02498445
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4968,
+              "output_tokens": 75,
+              "total_tokens": 98535,
+              "cost_usd": 0.01101915
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5071,
+              "output_tokens": 87,
+              "total_tokens": 98641,
+              "cost_usd": 0.011140725
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5551,
+              "output_tokens": 55,
+              "total_tokens": 99083,
+              "cost_usd": 0.011380274999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5874,
+              "output_tokens": 4019,
+              "total_tokens": 103363,
+              "cost_usd": 0.026487
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5827,
+              "output_tokens": 405,
+              "total_tokens": 103786,
+              "cost_usd": 0.01320555
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2191,
+              "output_tokens": 39,
+              "total_tokens": 103842,
+              "cost_usd": 0.0094104
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2907,
+              "output_tokens": 87,
+              "total_tokens": 104602,
+              "cost_usd": 0.0101271
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5729,
+              "output_tokens": 793,
+              "total_tokens": 108141,
+              "cost_usd": 0.014891925
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3000,
+              "output_tokens": 782,
+              "total_tokens": 109467,
+              "cost_usd": 0.013108874999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5792,
+              "output_tokens": 300,
+              "total_tokens": 111787,
+              "cost_usd": 0.013396125
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3895,
+              "output_tokens": 1280,
+              "total_tokens": 114942,
+              "cost_usd": 0.015953774999999996
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6418,
+              "output_tokens": 59,
+              "total_tokens": 116252,
+              "cost_usd": 0.013267875000000002
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3631,
+              "output_tokens": 71,
+              "total_tokens": 117543,
+              "cost_usd": 0.011527574999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4139,
+              "output_tokens": 80,
+              "total_tokens": 118054,
+              "cost_usd": 0.011941875
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4314,
+              "output_tokens": 666,
+              "total_tokens": 118806,
+              "cost_usd": 0.01426995
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5470,
+              "output_tokens": 339,
+              "total_tokens": 119634,
+              "cost_usd": 0.013910625
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2324,
+              "output_tokens": 116,
+              "total_tokens": 120327,
+              "cost_usd": 0.011019524999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2942,
+              "output_tokens": 134,
+              "total_tokens": 120958,
+              "cost_usd": 0.011550149999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5148,
+              "output_tokens": 124,
+              "total_tokens": 123161,
+              "cost_usd": 0.013167674999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3208,
+              "output_tokens": 117,
+              "total_tokens": 125285,
+              "cost_usd": 0.01199175
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3347,
+              "output_tokens": 119,
+              "total_tokens": 125417,
+              "cost_usd": 0.012102824999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3487,
+              "output_tokens": 84,
+              "total_tokens": 125513,
+              "cost_usd": 0.0120759
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5681,
+              "output_tokens": 398,
+              "total_tokens": 128028,
+              "cost_usd": 0.014899424999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4034,
+              "output_tokens": 311,
+              "total_tokens": 130367,
+              "cost_usd": 0.0136434
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4479,
+              "output_tokens": 128,
+              "total_tokens": 130623,
+              "cost_usd": 0.013290449999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4724,
+              "output_tokens": 130,
+              "total_tokens": 130862,
+              "cost_usd": 0.0134811
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4881,
+              "output_tokens": 63,
+              "total_tokens": 130943,
+              "cost_usd": 0.013346924999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2523,
+              "output_tokens": 4012,
+              "total_tokens": 136602,
+              "cost_usd": 0.026692275
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 7072,
+              "output_tokens": 6673,
+              "total_tokens": 143836,
+              "cost_usd": 0.040084575
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 10147,
+              "output_tokens": 78,
+              "total_tokens": 144422,
+              "cost_usd": 0.017967524999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2443,
+              "output_tokens": 128,
+              "total_tokens": 144894,
+              "cost_usd": 0.012986475
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2590,
+              "output_tokens": 6210,
+              "total_tokens": 151115,
+              "cost_usd": 0.035903625
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8854,
+              "output_tokens": 2722,
+              "total_tokens": 153924,
+              "cost_usd": 0.0275241
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3449,
+              "output_tokens": 2434,
+              "total_tokens": 156375,
+              "cost_usd": 0.023001149999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5894,
+              "output_tokens": 48,
+              "total_tokens": 156441,
+              "cost_usd": 0.015887924999999997
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3464,
+              "output_tokens": 337,
+              "total_tokens": 158369,
+              "cost_usd": 0.015454349999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3839,
+              "output_tokens": 295,
+              "total_tokens": 158694,
+              "cost_usd": 0.0155775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4180,
+              "output_tokens": 716,
+              "total_tokens": 159449,
+              "cost_usd": 0.017411475000000003
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4947,
+              "output_tokens": 693,
+              "total_tokens": 160189,
+              "cost_usd": 0.017900174999999997
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5664,
+              "output_tokens": 112,
+              "total_tokens": 160320,
+              "cost_usd": 0.0162588
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5820,
+              "output_tokens": 839,
+              "total_tokens": 161194,
+              "cost_usd": 0.019101375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2628,
+              "output_tokens": 766,
+              "total_tokens": 161992,
+              "cost_usd": 0.01673835
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3415,
+              "output_tokens": 764,
+              "total_tokens": 162773,
+              "cost_usd": 0.017320799999999997
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4234,
+              "output_tokens": 167,
+              "total_tokens": 162991,
+              "cost_usd": 0.015696
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6047,
+              "output_tokens": 68,
+              "total_tokens": 164708,
+              "cost_usd": 0.016684725
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2192,
+              "output_tokens": 64,
+              "total_tokens": 164908,
+              "cost_usd": 0.0140829
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3982,
+              "output_tokens": 212,
+              "total_tokens": 166849,
+              "cost_usd": 0.015980625
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5806,
+              "output_tokens": 47,
+              "total_tokens": 168511,
+              "cost_usd": 0.0167301
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5873,
+              "output_tokens": 23,
+              "total_tokens": 168545,
+              "cost_usd": 0.016689675
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6005,
+              "output_tokens": 249,
+              "total_tokens": 168894,
+              "cost_usd": 0.0176355
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

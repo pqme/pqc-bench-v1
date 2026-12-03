@@ -1,0 +1,72 @@
+diff --git a/tests/mldsa_contract.rs b/tests/mldsa_contract.rs
+new file mode 100644
+index 0000000..02439dd
+--- /dev/null
++++ b/tests/mldsa_contract.rs
+@@ -0,0 +1,66 @@
++macro_rules! mldsa_contract {
++    ($name:ident, $ml:ident, $vk:literal, $sk:literal, $sig:literal) => {
++        #[test]
++        fn $name() {
++            use orion::KP;
++            use orion::hazardous::dsa::$ml::{
++                ExplicitRandom, KeyPair, PreHash, SEED_SIZE, SIGNATURE_SIZE, SIGNING_KEY_SIZE,
++                Seed, Signature, SigningKey, VERIFYING_KEY_SIZE, VerifyingKey,
++            };
++
++            assert_eq!(SEED_SIZE, 32);
++            assert_eq!(VERIFYING_KEY_SIZE, $vk);
++            assert_eq!(SIGNING_KEY_SIZE, $sk);
++            assert_eq!(SIGNATURE_SIZE, $sig);
++
++            let seed = [7u8; SEED_SIZE];
++            let kp = KeyPair::new(Seed::from(seed)).unwrap();
++            let kp2 = KeyPair::new(Seed::try_from(&seed).unwrap()).unwrap();
++            assert_eq!(kp.public(), kp2.public());
++            let vk_bytes: [u8; VERIFYING_KEY_SIZE] = kp.public().as_ref().try_into().unwrap();
++            assert_eq!(kp.public(), &vk_bytes[..]);
++            assert_ne!(kp.private(), &[0u8; SIGNING_KEY_SIZE][..]);
++
++            let _: Result<SigningKey, _> = SigningKey::try_from(&[0u8; SIGNING_KEY_SIZE]);
++            let sk: &SigningKey = kp.private();
++            let vk = VerifyingKey::try_from(&vk_bytes).unwrap();
++            assert_eq!(VerifyingKey::try_from(sk).unwrap(), vk);
++
++            let rnd = ExplicitRandom::try_from(&vec![1u8; 32]).unwrap();
++            assert!(rnd != ExplicitRandom::deterministic());
++
++            let sig = sk.sign_with_rnd(b"m", b"ctx", &rnd).unwrap();
++            let sig_bytes: [u8; SIGNATURE_SIZE] = sig.as_ref().try_into().unwrap();
++            assert_eq!(Signature::try_from(&sig_bytes).unwrap(), &sig_bytes[..]);
++            assert!(vk.verify(b"m", b"ctx", &sig).is_ok());
++            assert!(vk.verify(b"x", b"ctx", &sig).is_err());
++
++            let mu = [3u8; 64];
++            let sig = sk.sign_external_mu_with_rnd(&mu, &rnd).unwrap();
++            assert!(vk.verify_external_mu(&mu, &sig).is_ok());
++
++            for ph in [
++                PreHash::SHA256,
++                PreHash::SHA384,
++                PreHash::SHA512,
++                PreHash::SHA3_224,
++                PreHash::SHA3_256,
++                PreHash::SHA3_384,
++                PreHash::SHA3_512,
++                PreHash::SHAKE128,
++                PreHash::SHAKE256,
++            ] {
++                let sig = sk.sign_prehash_with_rnd(b"m", b"ctx", &ph, &rnd).unwrap();
++                assert!(vk.verify_prehash(b"m", b"ctx", &sig, &ph).is_ok());
++                let sig = sk.sign_prehash_deterministic(b"m", b"ctx", &ph).unwrap();
++                assert!(vk.verify_prehash(b"m", b"ctx", &sig, &ph).is_ok());
++            }
++        }
++    };
++}
++
++mod mldsa_contract {
++    mldsa_contract!(mldsa44, mldsa44, 1312, 2560, 2420);
++    mldsa_contract!(mldsa65, mldsa65, 1952, 4032, 3309);
++    mldsa_contract!(mldsa87, mldsa87, 2592, 4896, 4627);
++}

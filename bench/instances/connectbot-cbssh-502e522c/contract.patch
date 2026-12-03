@@ -1,0 +1,96 @@
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaContractTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaContractTest.kt
+new file mode 100644
+index 0000000..4e0e4fe
+--- /dev/null
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaContractTest.kt
+@@ -0,0 +1,90 @@
++package org.connectbot.sshlib.crypto
++
++import io.kaitai.struct.ByteBufferKaitaiStream
++import org.connectbot.sshlib.SshException
++import org.connectbot.sshlib.protocol.OpensshMldsaEd25519PrivateKey
++import org.connectbot.sshlib.protocol.SshMldsaSignatureBlob
++import org.connectbot.sshlib.protocol.SshSignature
++import org.conscrypt.Conscrypt
++import org.junit.jupiter.api.Test
++import org.junit.jupiter.api.parallel.ResourceLock
++import java.security.KeyPairGenerator
++import java.security.Provider
++import java.security.Security
++import java.security.Signature
++import kotlin.test.assertEquals
++import kotlin.test.assertFailsWith
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++
++@ResourceLock("JCA_PROVIDERS")
++internal class MldsaContractTest {
++    @Test
++    fun algorithms() {
++        assertEquals(
++            listOf(
++                listOf("MLDSA44", "ssh-mldsa-44", "ML-DSA-44", 1312, 2420),
++                listOf("MLDSA65", "ssh-mldsa-65", "ML-DSA-65", 1952, 3309),
++                listOf("MLDSA87", "ssh-mldsa-87", "ML-DSA-87", 2592, 4627),
++                listOf("MLDSA44_ED25519", "ssh-mldsa44-ed25519", "MLDSA44-Ed25519-SHA512", 1344, 2484),
++            ),
++            MldsaAlgorithm.entries.map { listOf(it.name, it.sshName, it.jcaName, it.publicKeySize, it.signatureSize) },
++        )
++        assertEquals("ssh-mldsa44-ed25519", SignatureEntry.SSH_MLDSA44_ED25519.sshName)
++    }
++
++    @Test
++    fun providers() {
++        val provider = Conscrypt.newProviderBuilder().setName("CbsshMldsaContract").build()
++        Security.addProvider(provider)
++        try {
++            val providers: List<Provider> = listOf(provider)
++            for (parameter in MldsaAlgorithm.entries) {
++                val available: Boolean = parameter.isAvailable(providers)
++                assertTrue(available)
++                assertFalse(parameter.isAvailable(emptyList()))
++                val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++                val decoded: Pair<MldsaAlgorithm, ByteArray> = MldsaAlgorithm.decodePublicKey(pair.public)
++                assertEquals(parameter, decoded.first)
++                val spki: ByteArray = parameter.subjectPublicKeyInfo(decoded.second)
++                assertTrue(spki.isNotEmpty())
++                val signer: Signature = parameter.signer(pair.private, providers)
++                val verifier: Signature = parameter.verifier(decoded.second, providers)
++                assertEquals(provider.name, verifier.provider.name)
++                assertEquals(provider.name, parameter.verifier(decoded.second).provider.name)
++                assertEquals(provider.name, signer.provider.name)
++            }
++            assertEquals(SignatureEntry.SSH_MLDSA44_ED25519, SignatureEntry.defaults.first())
++            assertFalse("ssh-mldsa-44" in SignatureEntry.defaultString)
++        } finally {
++            Security.removeProvider(provider.name)
++        }
++    }
++
++    @Test
++    fun hostAlgorithms() {
++        SignatureEntry.validateHostAlgorithms("ssh-ed25519", emptyList())
++        val failure = assertFailsWith<SshException> {
++            SignatureEntry.validateHostAlgorithms("ssh-mldsa-44", emptyList())
++        }
++        assertTrue(failure.message.orEmpty().contains("unavailable"))
++    }
++
++    @Test
++    fun privateKeys() {
++        assertFailsWith<SshException> { MldsaPrivateKeys.readPem(ByteArray(1), null) }
++    }
++
++    @Test
++    fun schemas() {
++        for (parameter in MldsaAlgorithm.entries) {
++            val blob = encodeSshString(parameter.sshName.toByteArray()) + encodeSshString(ByteArray(parameter.signatureSize))
++            val parsed = SshSignature(ByteBufferKaitaiStream(blob)).apply { _read() }
++            val signature: ByteArray = (parsed.signatureBlob() as SshMldsaSignatureBlob).signature()
++            assertEquals(parameter.signatureSize, signature.size)
++        }
++        OpensshMldsaEd25519PrivateKey(
++            ByteBufferKaitaiStream(encodeSshString(ByteArray(1344)) + encodeSshString(ByteArray(64))),
++        ).apply { _read() }
++    }
++}

@@ -1,0 +1,70 @@
+diff --git a/crypto/default/src/test/java/org/keycloak/crypto/def/test/PqcbenchAKPDecodeTest.java b/crypto/default/src/test/java/org/keycloak/crypto/def/test/PqcbenchAKPDecodeTest.java
+new file mode 100644
+index 0000000..3d7adbf
+--- /dev/null
++++ b/crypto/default/src/test/java/org/keycloak/crypto/def/test/PqcbenchAKPDecodeTest.java
+@@ -0,0 +1,64 @@
++package org.keycloak.crypto.def.test;
++
++import java.security.KeyPairGenerator;
++import java.security.PublicKey;
++import java.util.Arrays;
++import java.util.Base64;
++
++import org.keycloak.common.util.Environment;
++import org.keycloak.crypto.Algorithm;
++import org.keycloak.jose.jwk.JWK;
++import org.keycloak.jose.jwk.JWKParser;
++import org.keycloak.rule.CryptoInitRule;
++import org.keycloak.util.JsonSerialization;
++
++import org.junit.Assert;
++import org.junit.Assume;
++import org.junit.Before;
++import org.junit.ClassRule;
++import org.junit.Test;
++
++/**
++ * Parsing an AKP JWK into a public key. The JWK is written by hand from the raw key bytes at the
++ * end of the X.509 encoding, so the JWK builder is not involved.
++ */
++public class PqcbenchAKPDecodeTest {
++
++    @ClassRule
++    public static CryptoInitRule cryptoInitRule = new CryptoInitRule();
++
++    @Before
++    public void before() {
++        Assume.assumeFalse("Java is in FIPS mode. Skipping the test.", Environment.isJavaInFipsMode());
++    }
++
++    @Test
++    public void decodeMLDSA44() throws Exception {
++        check(Algorithm.ML_DSA_44, 1312);
++    }
++
++    @Test
++    public void decodeMLDSA65() throws Exception {
++        check(Algorithm.ML_DSA_65, 1952);
++    }
++
++    @Test
++    public void decodeMLDSA87() throws Exception {
++        check(Algorithm.ML_DSA_87, 2592);
++    }
++
++    private void check(String algorithm, int rawLength) throws Exception {
++        PublicKey key = KeyPairGenerator.getInstance(algorithm).generateKeyPair().getPublic();
++        byte[] encoded = key.getEncoded();
++        byte[] raw = Arrays.copyOfRange(encoded, encoded.length - rawLength, encoded.length);
++        String json = "{\"kty\":\"AKP\",\"alg\":\"" + algorithm + "\",\"kid\":\"pqcbench-kid\",\"use\":\"sig\",\"pub\":\""
++                + Base64.getUrlEncoder().withoutPadding().encodeToString(raw) + "\"}";
++
++        JWKParser parser = JWKParser.create(JsonSerialization.readValue(json, JWK.class));
++        PublicKey parsed = parser.toPublicKey();
++
++        Assert.assertEquals(key.getAlgorithm(), parsed.getAlgorithm());
++        Assert.assertArrayEquals(encoded, parsed.getEncoded());
++        Assert.assertTrue(parser.isKeyTypeSupported("AKP"));
++    }
++}

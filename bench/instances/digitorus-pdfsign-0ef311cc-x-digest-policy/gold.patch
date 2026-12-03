@@ -1,0 +1,69 @@
+diff --git a/document.go b/document.go
+index ab81f98..00f141a 100644
+--- a/document.go
++++ b/document.go
+@@ -21,6 +21,7 @@ package pdfsign
+ import (
+ 	"compress/zlib"
+ 	"crypto"
++	"crypto/mldsa"
+ 	"crypto/x509"
+ 	"fmt"
+ 	"io"
+@@ -145,7 +146,11 @@ func (d *Document) Sign(signer crypto.Signer, cert *x509.Certificate, intermedia
+ // permits SHA-512 for every ML-DSA parameter set, and digitorus/pkcs7 uses it
+ // as its interoperable CMS digest for ML-DSA.
+ func defaultDigestForSigner(signer crypto.Signer) crypto.Hash {
++	if signer != nil {
++		if _, ok := signer.Public().(*mldsa.PublicKey); ok {
++			return crypto.SHA512
++		}
++	}
+-	_ = signer
+ 	return crypto.SHA256
+ }
+ 
+diff --git a/sign/sign.go b/sign/sign.go
+index 9e29e27..5f7052e 100644
+--- a/sign/sign.go
++++ b/sign/sign.go
+@@ -233,13 +233,38 @@ func (context *SignContext) validateSignData() error {
+ }
+ 
+ func defaultDigestForSigner(signer crypto.Signer) crypto.Hash {
++	if signer != nil {
++		if _, ok := signer.Public().(*mldsa.PublicKey); ok {
++			return crypto.SHA512
++		}
++	}
+-	_ = signer
+ 	return crypto.SHA256
+ }
+ 
+ // validateMLDSA rejects configurations that would make the PDF signature
+ // dictionary disagree with the RFC 9882 CMS emitted by digitorus/pkcs7.
+ func (context *SignContext) validateMLDSA() error {
++	if context.SignData.Signature.CertType == TimeStampSignature {
++		return nil
++	}
++	if context.SignData.Signer == nil || context.SignData.Certificate == nil {
++		return nil
++	}
++
++	signerPublic, signerIsMLDSA := context.SignData.Signer.Public().(*mldsa.PublicKey)
++	certificatePublic, certificateIsMLDSA := context.SignData.Certificate.PublicKey.(*mldsa.PublicKey)
++	if signerIsMLDSA != certificateIsMLDSA {
++		return fmt.Errorf("signer and certificate must both use ML-DSA or both use a non-ML-DSA algorithm")
++	}
++	if !signerIsMLDSA {
++		return nil
++	}
++	if signerPublic.Parameters() != certificatePublic.Parameters() {
++		return fmt.Errorf("ML-DSA signer parameter set %s does not match certificate parameter set %s", signerPublic.Parameters(), certificatePublic.Parameters())
++	}
++	if context.SignData.DigestAlgorithm != crypto.SHA512 {
++		return fmt.Errorf("ML-DSA PDF signatures require SHA-512 so /DigestMethod matches the RFC 9882 CMS digest, got %s", context.SignData.DigestAlgorithm)
++	}
+ 	return nil
+ }
+ 

@@ -1,0 +1,59 @@
+diff --git a/src/crypto/ml_dsa65_ed25519.rs b/src/crypto/ml_dsa65_ed25519.rs
+index a0d3c92..0a0852d 100644
+--- a/src/crypto/ml_dsa65_ed25519.rs
++++ b/src/crypto/ml_dsa65_ed25519.rs
+@@ -68,23 +68,8 @@ impl SecretKey {
+ 
+ impl Signer for SecretKey {
+     fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+-        ensure!(
+-            ![
+-                HashAlgorithm::Md5,
+-                HashAlgorithm::Ripemd160,
+-                HashAlgorithm::Sha1
+-            ]
+-            .contains(&hash),
+-            "invalid hash algorithm"
+-        );
+-
+-        let ed25519_sig = self.ed25519.sign(digest);
+-        let mut bytes = ed25519_sig.to_bytes().to_vec();
+-
+-        let ml_dsa_sig = self.ml_dsa_sign.sign(digest);
+-        bytes.extend_from_slice(&ml_dsa_sig.encode());
+-
+-        Ok(SignatureBytes::Native(bytes.into()))
++        let _ = (hash, digest);
++        unimplemented!()
+     }
+ }
+ 
+diff --git a/src/crypto/ml_dsa87_ed448.rs b/src/crypto/ml_dsa87_ed448.rs
+index c246f03..eea6a64 100644
+--- a/src/crypto/ml_dsa87_ed448.rs
++++ b/src/crypto/ml_dsa87_ed448.rs
+@@ -69,22 +69,8 @@ impl SecretKey {
+ 
+ impl Signer for SecretKey {
+     fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+-        ensure!(
+-            ![
+-                HashAlgorithm::Md5,
+-                HashAlgorithm::Ripemd160,
+-                HashAlgorithm::Sha1
+-            ]
+-            .contains(&hash),
+-            "invalid hash algorithm"
+-        );
+-
+-        let ed448_sig = self.ed448.sign(digest);
+-        let mut bytes = ed448_sig.to_bytes().to_vec();
+-        let ml_dsa_sig = self.ml_dsa_sign.sign(digest);
+-        bytes.extend_from_slice(&ml_dsa_sig.encode());
+-
+-        Ok(SignatureBytes::Native(bytes.into()))
++        let _ = (hash, digest);
++        unimplemented!()
+     }
+ }
+ 

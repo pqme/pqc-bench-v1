@@ -1,0 +1,76 @@
+{
+  "id": "boazsegev-iodine-4056fcd8-x-decaps",
+  "repo_url": "https://github.com/pqme/boazsegev___iodine",
+  "languages": [
+    "c",
+    "ruby"
+  ],
+  "base_commit": "5c918595aa0925eab1f9dc47fcaac4770219ca5a",
+  "gold_commit": "4056fcd8aa580d67d57e7600f7de2a342eed6eec",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../boazsegev-iodine-4056fcd8/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add the X25519MLKEM768 hybrid KEM to Iodine::Base::Crypto.\n\nMost of this change is already in the repository. What is missing is the `decaps` part. The Ruby binding of the hybrid decapsulation: `Iodine::Base::Crypto::X25519MLKEM768.decapsulate` (`iodine_crypto_x25519mlkem768_decapsulate`). Given the `ciphertext:` (1120 bytes) and `secret_key:` (2432 bytes) arguments, both required and each of the right length else an `ArgumentError`, it returns the 64-byte shared secret, and raises when decapsulation fails (for example for a low-order X25519 point). Its functions are in place as stubs that do nothing useful yet (typically they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "mechanical",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "spec.pqcbench_x25519mlkem768_decaps_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate argument checks needs both arguments",
+    "spec.pqcbench_x25519mlkem768_decaps_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate argument checks rejects a ciphertext of another size by name",
+    "spec.pqcbench_x25519mlkem768_decaps_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate argument checks rejects a secret key of another size by name",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate agrees with encapsulate across many key pairs",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate derives a different secret with another secret key",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate implicitly rejects a modified ML-KEM ciphertext",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate raises when the X25519 share is a low-order point",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate recovers the shared secret from encapsulate",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate rejects a ciphertext of the wrong size",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate rejects a secret key of the wrong size",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.decapsulate requires both the ciphertext and the secret key"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "spec.crypto_spec#Iodine::Base::Crypto Iodine::Base::Crypto::Ed25519 signs and verifies",
+    "spec.crypto_spec#Iodine::Base::Crypto Iodine::Base::Crypto::HKDF derives keys of the requested length",
+    "spec.crypto_spec#Iodine::Base::Crypto Iodine::Base::Crypto::X25519 agrees on a shared secret",
+    "spec.crypto_spec#Iodine::Base::Crypto Iodine::Base::Crypto::X25519 encrypts to a public key",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.encapsulate ends the shared secret with the X25519 shared secret of the ephemeral key",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.encapsulate produces a different ciphertext and shared secret every time",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.encapsulate rejects a public key of the wrong size",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.encapsulate requires the public key",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.encapsulate returns a 1120-byte ciphertext and a 64-byte shared secret",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.keypair generates a fresh key pair on every call",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.keypair places the X25519 key pair after the ML-KEM-768 keys",
+    "spec.x25519mlkem768_spec#Iodine::Base::Crypto::X25519MLKEM768.keypair returns a 2432-byte secret key and a 1216-byte public key"
+  ],
+  "crypto_change": {
+    "before": [
+      "X25519"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/boazsegev___iodine/compare/5c918595aa0925eab1f9dc47fcaac4770219ca5a...4056fcd8aa580d67d57e7600f7de2a342eed6eec",
+  "upstream_url": "https://github.com/boazsegev/iodine",
+  "split_provenance": {
+    "upstream_base_commit": "483ca26511df39b20944e3944e712932f6fbfb45",
+    "upstream_gold_commit": "22f55145ebf638d03c09c43fc1e9e945f89040e2",
+    "included": [
+      "ML-KEM"
+    ],
+    "excluded": [],
+    "notes": "Base is a synthetic prelude commit on top of upstream's parent: CI files removed, plus everything in the upstream commit except the X25519MLKEM768 binding: the vendored fio-stl.h/fio-stl.md update, the new SHA3/SHAKE/SHA1/risky hash utilities, secure_random, Ed25519-to-X25519 key conversion, examples, CLI and connection changes, and their docs. fio-stl.h already implemented X25519MLKEM768 before the upstream commit, so the instance is the Ruby binding only. Gold's tree equals the upstream commit's minus CI files. Upstream added no tests; enrichment.patch adds the X25519MLKEM768 specs and a small classical regression spec (X25519, Ed25519, HKDF)."
+  },
+  "parent_id": "boazsegev-iodine-4056fcd8",
+  "component": "decaps",
+  "component_role": "decaps",
+  "hole_patch_path": "../boazsegev-iodine-4056fcd8/holes/decaps.patch",
+  "discovery_fingerprint": "baf2d06dc6cf355e17ecf4c77746ddbd6591bcfdb3f2f3a229e9cf2b08ba0f9f",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

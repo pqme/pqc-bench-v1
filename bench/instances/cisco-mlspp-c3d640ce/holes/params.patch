@@ -1,0 +1,41 @@
+diff --git a/lib/hpke/src/mlkem.cpp b/lib/hpke/src/mlkem.cpp
+index 4ebe889..8814add 100644
+--- a/lib/hpke/src/mlkem.cpp
++++ b/lib/hpke/src/mlkem.cpp
+@@ -28,30 +28,18 @@ MLKEM::PrivateKey::public_key() const
+ }
+ 
+ size_t get_enc_size(KEM::ID kem_id) {
+-  switch (kem_id) {
+-    case KEM::ID::MLKEM512: return OQS_KEM_ml_kem_512_length_ciphertext;
+-    case KEM::ID::MLKEM768: return OQS_KEM_ml_kem_768_length_ciphertext;
+-    case KEM::ID::MLKEM1024: return OQS_KEM_ml_kem_1024_length_ciphertext;
+-    default: throw std::runtime_error("unreachable");
+-  }
++  (void)kem_id;
++  return 0;
+ }
+ 
+ size_t get_expanded_sk_size(KEM::ID kem_id) {
+-  switch (kem_id) {
+-    case KEM::ID::MLKEM512: return OQS_KEM_ml_kem_512_length_secret_key;
+-    case KEM::ID::MLKEM768: return OQS_KEM_ml_kem_768_length_secret_key;
+-    case KEM::ID::MLKEM1024: return OQS_KEM_ml_kem_1024_length_secret_key;
+-    default: throw std::runtime_error("unreachable");
+-  }
++  (void)kem_id;
++  return 0;
+ }
+ 
+ size_t get_pk_size(KEM::ID kem_id) {
+-  switch (kem_id) {
+-    case KEM::ID::MLKEM512: return OQS_KEM_ml_kem_512_length_public_key;
+-    case KEM::ID::MLKEM768: return OQS_KEM_ml_kem_768_length_public_key;
+-    case KEM::ID::MLKEM1024: return OQS_KEM_ml_kem_1024_length_public_key;
+-    default: throw std::runtime_error("unreachable");
+-  }
++  (void)kem_id;
++  return 0;
+ }
+ 
+ OQS_KEM* get_oqs_kem(KEM::ID kem_id) {

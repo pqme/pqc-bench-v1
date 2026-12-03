@@ -1,0 +1,32 @@
+diff --git a/packages/sdk/test/own_sign.test.mjs b/packages/sdk/test/own_sign.test.mjs
+new file mode 100644
+index 0000000..d460b53
+--- /dev/null
++++ b/packages/sdk/test/own_sign.test.mjs
+@@ -0,0 +1,26 @@
++import assert from 'node:assert/strict';
++import { describe, test } from 'node:test';
++import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
++import { slh_dsa_shake_128s } from '@noble/post-quantum/slh-dsa.js';
++import { KeyPair, SigScheme, TX_DOMAIN } from '../dist/index.js';
++
++// signHash is checked against the library's own verifier, so these tests do not depend on
++// the envelope or the wallet format.
++const seed = Uint8Array.from({ length: 32 }, (_, i) => 0x10 + i);
++const digest = Uint8Array.from({ length: 32 }, (_, i) => 255 - i);
++const context = new TextEncoder().encode(TX_DOMAIN);
++
++describe('own_sign', () => {
++  test('ML-DSA-44 signature verifies under the ngcore context and is deterministic', () => {
++    const kp = KeyPair.fromSeed(SigScheme.MLDSA44, seed);
++    const sig = kp.signHash(digest);
++    assert.ok(ml_dsa44.verify(sig, digest, kp.publicKey, { context }));
++    assert.deepEqual(kp.signHash(digest), sig);
++  });
++
++  test('SLH-DSA-128s signature verifies under the ngcore context', () => {
++    const kp = KeyPair.fromSeed(SigScheme.SLHDSA128, seed);
++    const sig = kp.signHash(digest);
++    assert.ok(slh_dsa_shake_128s.verify(sig, digest, kp.publicKey, { context }));
++  });
++});

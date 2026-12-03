@@ -1,0 +1,73 @@
+diff --git a/tests/test_pqcbench_sntrup_decaps.py b/tests/test_pqcbench_sntrup_decaps.py
+new file mode 100644
+index 0000000..754c873
+--- /dev/null
++++ b/tests/test_pqcbench_sntrup_decaps.py
+@@ -0,0 +1,67 @@
++"""SNTRUP761 decapsulation, checked against liboqs called directly"""
++
++import ctypes
++import ctypes.util
++import unittest
++
++from asyncssh.crypto import sntrup761_available
++from asyncssh.crypto import sntrup761_keypair, sntrup761_encaps, sntrup761_decaps
++
++PUB, PRIV, CT, SS = 1158, 1763, 1039, 32
++
++_oqs = ctypes.cdll.LoadLibrary(ctypes.util.find_library('oqs')) \
++    if sntrup761_available else None
++
++
++def ref_keypair():
++    """Make a key pair with liboqs called directly"""
++
++    pub, priv = ctypes.create_string_buffer(PUB), ctypes.create_string_buffer(PRIV)
++    _oqs.OQS_KEM_ntruprime_sntrup761_keypair(pub, priv)
++    return pub.raw, priv.raw
++
++
++def ref_encaps(pub):
++    """Encapsulate with liboqs called directly"""
++
++    ct, ss = ctypes.create_string_buffer(CT), ctypes.create_string_buffer(SS)
++    _oqs.OQS_KEM_ntruprime_sntrup761_encaps(ct, ss, pub)
++    return ss.raw, ct.raw
++
++
++def ref_decaps(ct, priv):
++    """Decapsulate with liboqs called directly"""
++
++    ss = ctypes.create_string_buffer(SS)
++    _oqs.OQS_KEM_ntruprime_sntrup761_decaps(ss, ct, priv)
++    return ss.raw
++
++
++@unittest.skipUnless(sntrup761_available, 'SNTRUP761 not available')
++class TestPqcbenchSntrupDecaps(unittest.TestCase):
++    """Unit tests for SNTRUP761 decapsulation"""
++
++    def test_decaps_recovers_secret(self):
++        """A ciphertext made by liboqs decapsulates to its secret"""
++
++        pub, priv = ref_keypair()
++        secret, ciphertext = ref_encaps(pub)
++        self.assertEqual(sntrup761_decaps(ciphertext, priv), secret)
++
++    def test_decaps_of_tampered_ciphertext(self):
++        """A modified ciphertext gives another secret, as liboqs does"""
++
++        pub, priv = ref_keypair()
++        secret, ciphertext = ref_encaps(pub)
++        tampered = bytes([ciphertext[0] ^ 1]) + ciphertext[1:]
++        self.assertEqual(sntrup761_decaps(tampered, priv),
++                         ref_decaps(tampered, priv))
++        self.assertNotEqual(sntrup761_decaps(tampered, priv), secret)
++
++    def test_decaps_rejects_bad_length(self):
++        """A ciphertext of the wrong length is refused"""
++
++        _, priv = ref_keypair()
++        for ciphertext in (b'', CT * b'\0' + b'\0', (CT - 1) * b'\0'):
++            with self.assertRaises(ValueError):
++                sntrup761_decaps(ciphertext, priv)

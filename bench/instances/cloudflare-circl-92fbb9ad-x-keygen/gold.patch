@@ -1,0 +1,32 @@
+diff --git a/sign/slhdsa/internal.go b/sign/slhdsa/internal.go
+index f4bcc66..dec0b6a 100644
+--- a/sign/slhdsa/internal.go
++++ b/sign/slhdsa/internal.go
+@@ -9,9 +9,26 @@ import "encoding/binary"
+ func slhKeyGenInternal(
+ 	p *params, skSeed, skPrf, pkSeed []byte,
+ ) (pub PublicKey, priv PrivateKey) {
++	s := p.NewStatePriv(skSeed, pkSeed)
++	defer s.Clear()
++
++	stack := p.NewStack(p.hPrime)
++	defer stack.Clear()
++
++	addr := p.NewAddress()
++	addr.SetLayerAddress(p.d - 1)
++	pkRoot := make([]byte, p.n)
++	s.xmssNodeIter(stack, pkRoot, 0, p.hPrime, addr)
++
+-	_, _, _ = skSeed, skPrf, pkSeed
+ 	pub.ParamID = p.id
++	pub.seed = pkSeed
++	pub.root = pkRoot
++
+ 	priv.ParamID = p.id
++	priv.prfKey = skPrf
++	priv.seed = skSeed
++	priv.publicKey = pub
++
+ 	return
+ }
+ 

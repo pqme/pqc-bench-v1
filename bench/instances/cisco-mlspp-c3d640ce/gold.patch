@@ -1,0 +1,454 @@
+diff --git a/.gitmodules b/.gitmodules
+index a0a57f3..122d2fb 100644
+--- a/.gitmodules
++++ b/.gitmodules
+@@ -1,3 +1,6 @@
+ [submodule "vcpkg"]
+ 	path = vcpkg
+ 	url = https://github.com/microsoft/vcpkg.git
++[submodule "third_party/liboqs"]
++	path = third_party/liboqs
++	url = https://github.com/open-quantum-safe/liboqs.git
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5e22114..dd97239 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -87,6 +87,45 @@ if (DISABLE_GREASE)
+   add_compile_options(-DDISABLE_GREASE)
+ endif ()
+ 
++###
++### Figure out what crypto library to use
++###
++find_package(OpenSSL REQUIRED)
++if ( OPENSSL_FOUND )
++    find_path(BORINGSSL_INCLUDE_DIR openssl/is_boringssl.h HINTS ${OPENSSL_INCLUDE_DIR} NO_DEFAULT_PATH)
++
++    if (BORINGSSL_INCLUDE_DIR)
++      message(STATUS "Found OpenSSL includes are for BoringSSL")
++      target_compile_definitions(${CURRENT_LIB_NAME} PUBLIC WITH_BORINGSSL)
++
++      if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
++        add_compile_options(-Wno-gnu-anonymous-struct -Wno-nested-anon-types)
++      endif ()
++
++      file(STRINGS "${OPENSSL_INCLUDE_DIR}/openssl/crypto.h" boringssl_version_str
++           REGEX "^#[\t ]*define[\t ]+OPENSSL_VERSION_TEXT[\t ]+\"OpenSSL ([0-9])+\\.([0-9])+\\.([0-9])+ .+")
++
++      string(REGEX REPLACE "^.*OPENSSL_VERSION_TEXT[\t ]+\"OpenSSL ([0-9]+\\.[0-9]+\\.[0-9])+ .+$"
++             "\\1" OPENSSL_VERSION "${boringssl_version_str}")
++
++    elseif (REQUIRE_BORINGSSL)
++      message(FATAL_ERROR "BoringSSL required but not found")
++    endif ()
++
++    if (${OPENSSL_VERSION} VERSION_GREATER_EQUAL 3)
++      target_compile_definitions(${CURRENT_LIB_NAME} PUBLIC WITH_OPENSSL3)
++    elseif(${OPENSSL_VERSION} VERSION_GREATER_EQUAL 1.1.1)
++      set(MLSPP_USING_LIBOQS ON)
++    else()
++      message(FATAL_ERROR "OpenSSL 1.1.1 or greater is required")
++    endif()
++    message(STATUS "OpenSSL Found: ${OPENSSL_VERSION}")
++    message(STATUS "OpenSSL Include: ${OPENSSL_INCLUDE_DIR}")
++    message(STATUS "OpenSSL Libraries: ${OPENSSL_LIBRARIES}")
++else()
++  message(FATAL_ERROR "No OpenSSL library found")
++endif()
++
+ ###
+ ### Enable testing
+ ###
+diff --git a/lib/hpke/CMakeLists.txt b/lib/hpke/CMakeLists.txt
+index 6e723a5..ae6be74 100644
+--- a/lib/hpke/CMakeLists.txt
++++ b/lib/hpke/CMakeLists.txt
+@@ -21,41 +21,7 @@ find_package(nlohmann_json REQUIRED)
+ get_target_property(JSON_INCLUDE_INTERFACE nlohmann_json::nlohmann_json INTERFACE_INCLUDE_DIRECTORIES)
+ target_include_directories(${CURRENT_LIB_NAME} PRIVATE "${JSON_INCLUDE_INTERFACE}")
+ 
+-# OpenSSL.
+-find_package(OpenSSL REQUIRED)
+-if ( OPENSSL_FOUND )
+-    find_path(BORINGSSL_INCLUDE_DIR openssl/is_boringssl.h HINTS ${OPENSSL_INCLUDE_DIR} NO_DEFAULT_PATH)
+-
+-    if (BORINGSSL_INCLUDE_DIR)
+-      message(STATUS "Found OpenSSL includes are for BoringSSL")
+-      target_compile_definitions(${CURRENT_LIB_NAME} PUBLIC WITH_BORINGSSL)
+-
+-      if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+-        add_compile_options(-Wno-gnu-anonymous-struct -Wno-nested-anon-types)
+-      endif ()
+-
+-      file(STRINGS "${OPENSSL_INCLUDE_DIR}/openssl/crypto.h" boringssl_version_str
+-           REGEX "^#[\t ]*define[\t ]+OPENSSL_VERSION_TEXT[\t ]+\"OpenSSL ([0-9])+\\.([0-9])+\\.([0-9])+ .+")
+-
+-      string(REGEX REPLACE "^.*OPENSSL_VERSION_TEXT[\t ]+\"OpenSSL ([0-9]+\\.[0-9]+\\.[0-9])+ .+$"
+-             "\\1" OPENSSL_VERSION "${boringssl_version_str}")
+-
+-    elseif (REQUIRE_BORINGSSL)
+-      message(FATAL_ERROR "BoringSSL required but not found")
+-    endif ()
+-
+-    if (${OPENSSL_VERSION} VERSION_GREATER_EQUAL 3)
+-      target_compile_definitions(${CURRENT_LIB_NAME} PUBLIC WITH_OPENSSL3)
+-    elseif(${OPENSSL_VERSION} VERSION_LESS 1.1.1)
+-      message(FATAL_ERROR "OpenSSL 1.1.1 or greater is required")
+-    endif()
+-    message(STATUS "OpenSSL Found: ${OPENSSL_VERSION}")
+-    message(STATUS "OpenSSL Include: ${OPENSSL_INCLUDE_DIR}")
+-    message(STATUS "OpenSSL Libraries: ${OPENSSL_LIBRARIES}")
+-else()
+-  message(FATAL_ERROR "No OpenSSL library found")
+-endif()
+-
++# OpenSSL. Configured in the root CMakeLists.txt
+ target_link_libraries(${CURRENT_LIB_NAME} 
+   PUBLIC
+     bytes tls_syntax
+@@ -63,6 +29,12 @@ target_link_libraries(${CURRENT_LIB_NAME}
+     OpenSSL::Crypto
+ )
+ 
++# LibOQS. As needed.
++if(MLSPP_USING_LIBOQS)
++  target_link_libraries(${CURRENT_LIB_NAME} PRIVATE oqs)
++  target_include_directories(${CURRENT_LIB_NAME} PRIVATE "${PROJECT_BINARY_DIR}/third_party/liboqs/include")
++endif()
++
+ target_include_directories(${CURRENT_LIB_NAME}
+   PUBLIC
+     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+diff --git a/lib/hpke/include/hpke/hpke.h b/lib/hpke/include/hpke/hpke.h
+index 0c64fb9..c2f03a9 100644
+--- a/lib/hpke/include/hpke/hpke.h
++++ b/lib/hpke/include/hpke/hpke.h
+@@ -20,6 +20,9 @@ struct KEM
+ #if !defined(WITH_BORINGSSL)
+     DHKEM_X448_SHA512 = 0x0021,
+ #endif
++    MLKEM512 = 0x0040,
++    MLKEM768 = 0x0041,
++    MLKEM1024 = 0x0042,
+   };
+ 
+   template<KEM::ID>
+diff --git a/lib/hpke/src/mlkem.cpp b/lib/hpke/src/mlkem.cpp
+new file mode 100644
+index 0000000..4ebe889
+--- /dev/null
++++ b/lib/hpke/src/mlkem.cpp
+@@ -0,0 +1,215 @@
++#include "mlkem.h"
++
++#include <hpke/random.h>
++#include "common.h"
++#include "openssl_common.h"
++#include <namespace.h>
++#include <cassert>
++
++#include <oqs/oqs.h>
++#include "openssl/evp.h"
++
++namespace MLS_NAMESPACE::hpke {
++
++MLKEM::PublicKey::PublicKey(bytes pk_in)
++  : pk(std::move(pk_in))
++{}
++
++MLKEM::PrivateKey::PrivateKey(bytes sk_in, bytes expanded_sk_in, bytes pk_in)
++  : sk(std::move(sk_in))
++  , expanded_sk(std::move(expanded_sk_in))
++  , pk(std::move(pk_in))
++{}
++
++std::unique_ptr<KEM::PublicKey>
++MLKEM::PrivateKey::public_key() const
++{
++  return std::make_unique<MLKEM::PublicKey>(pk);
++}
++
++size_t get_enc_size(KEM::ID kem_id) {
++  switch (kem_id) {
++    case KEM::ID::MLKEM512: return OQS_KEM_ml_kem_512_length_ciphertext;
++    case KEM::ID::MLKEM768: return OQS_KEM_ml_kem_768_length_ciphertext;
++    case KEM::ID::MLKEM1024: return OQS_KEM_ml_kem_1024_length_ciphertext;
++    default: throw std::runtime_error("unreachable");
++  }
++}
++
++size_t get_expanded_sk_size(KEM::ID kem_id) {
++  switch (kem_id) {
++    case KEM::ID::MLKEM512: return OQS_KEM_ml_kem_512_length_secret_key;
++    case KEM::ID::MLKEM768: return OQS_KEM_ml_kem_768_length_secret_key;
++    case KEM::ID::MLKEM1024: return OQS_KEM_ml_kem_1024_length_secret_key;
++    default: throw std::runtime_error("unreachable");
++  }
++}
++
++size_t get_pk_size(KEM::ID kem_id) {
++  switch (kem_id) {
++    case KEM::ID::MLKEM512: return OQS_KEM_ml_kem_512_length_public_key;
++    case KEM::ID::MLKEM768: return OQS_KEM_ml_kem_768_length_public_key;
++    case KEM::ID::MLKEM1024: return OQS_KEM_ml_kem_1024_length_public_key;
++    default: throw std::runtime_error("unreachable");
++  }
++}
++
++OQS_KEM* get_oqs_kem(KEM::ID kem_id) {
++  switch (kem_id) {
++    case KEM::ID::MLKEM512: return OQS_KEM_new(OQS_KEM_alg_ml_kem_512);
++    case KEM::ID::MLKEM768: return OQS_KEM_new(OQS_KEM_alg_ml_kem_768);
++    case KEM::ID::MLKEM1024: return OQS_KEM_new(OQS_KEM_alg_ml_kem_1024);
++    default: throw std::runtime_error("unreachable");
++  }
++}
++
++MLKEM
++make_mlkem(KEM::ID kem_id_in)
++{
++  return { kem_id_in };
++}
++
++template<>
++const MLKEM&
++MLKEM::get<KEM::ID::MLKEM512>()
++{
++  static const auto instance = make_mlkem(KEM::ID::MLKEM512);
++  return instance;
++}
++
++template<>
++const MLKEM&
++MLKEM::get<KEM::ID::MLKEM768>()
++{
++  static const auto instance = make_mlkem(KEM::ID::MLKEM768);
++  return instance;
++}
++
++template<>
++const MLKEM&
++MLKEM::get<KEM::ID::MLKEM1024>()
++{
++  static const auto instance = make_mlkem(KEM::ID::MLKEM1024);
++  return instance;
++}
++
++MLKEM::MLKEM(KEM::ID kem_id_in)
++  : KEM(kem_id_in,
++        MLKEM::secret_size,
++        get_enc_size(kem_id_in),
++        get_pk_size(kem_id_in),
++        MLKEM::sk_size)
++  , kem_id(kem_id_in)
++  , kem(get_oqs_kem(kem_id_in))
++{
++  static const auto label_kem = from_ascii("KEM");
++  suite_id = label_kem + i2osp(uint16_t(kem_id_in), 2);
++}
++
++static std::tuple<bytes, bytes>
++expand_secret_key(const OQS_KEM* kem, const bytes& sk)
++{
++  assert(sk.size() == kem->length_keypair_seed);
++  auto expanded_sk = bytes(kem->length_secret_key);
++  auto pk = bytes(kem->length_public_key);
++  const auto rv = kem->keypair_derand(pk.data(), expanded_sk.data(), sk.data());
++  if (rv != OQS_SUCCESS) {
++    throw std::runtime_error(std::to_string(rv)); // XXX
++  }
++
++  return { expanded_sk, pk };
++}
++
++std::unique_ptr<KEM::PrivateKey>
++MLKEM::generate_key_pair() const
++{
++  auto sk = random_bytes(kem->length_keypair_seed);
++  auto [expanded_sk, pk] = expand_secret_key(kem.get(), sk);
++  return std::make_unique<MLKEM::PrivateKey>(sk, expanded_sk, pk);
++}
++
++std::unique_ptr<KEM::PrivateKey>
++MLKEM::derive_key_pair(const bytes& ikm) const
++{
++  // Derive seed with SHAKE
++  // TODO(RLB) Actually use LabeledDerive
++  auto ctx = make_typed_unique(EVP_MD_CTX_new());
++  if (ctx == nullptr) {
++    throw openssl_error();
++  }
++
++  if (EVP_DigestInit_ex(ctx.get(), EVP_shake256(), NULL) != 1) {
++    throw openssl_error();
++  }
++
++  if (EVP_DigestUpdate(ctx.get(), ikm.data(), ikm.size()) != 1) {
++    throw openssl_error();
++  }
++
++  auto sk = bytes(kem->length_keypair_seed);
++  if (EVP_DigestFinalXOF(ctx.get(), sk.data(), sk.size()) != 1) {
++    throw openssl_error();
++  }
++
++  // Expand seed into full key pair
++  auto [expanded_sk, pk] = expand_secret_key(kem.get(), sk);
++  return std::make_unique<MLKEM::PrivateKey>(sk, expanded_sk, pk);
++}
++
++bytes
++MLKEM::serialize(const KEM::PublicKey& pk) const
++{
++  const auto& rpk = dynamic_cast<const PublicKey&>(pk);
++  return rpk.pk;
++}
++
++std::unique_ptr<KEM::PublicKey>
++MLKEM::deserialize(const bytes& enc) const
++{
++  return std::make_unique<MLKEM::PublicKey>(enc);
++}
++
++bytes
++MLKEM::serialize_private(const KEM::PrivateKey& sk) const
++{
++  const auto& rsk = dynamic_cast<const PrivateKey&>(sk);
++  return rsk.sk;
++}
++
++std::unique_ptr<KEM::PrivateKey>
++MLKEM::deserialize_private(const bytes& skm) const
++{
++  auto [expanded_sk, pk] = expand_secret_key(kem.get(), skm);
++  return std::make_unique<MLKEM::PrivateKey>(skm, expanded_sk, pk);
++}
++
++std::pair<bytes, bytes>
++MLKEM::encap(const KEM::PublicKey& pkR) const
++{
++  const auto pk = dynamic_cast<const PublicKey&>(pkR);
++
++  auto ct = bytes(kem->length_ciphertext);
++  auto ss = bytes(kem->length_shared_secret);
++  const auto rv = kem->encaps(ct.data(), ss.data(), pk.pk.data());
++  if (rv != OQS_SUCCESS) {
++    throw std::runtime_error(std::to_string(rv)); // XXX
++  }
++
++  return { ss, ct };
++}
++
++bytes
++MLKEM::decap(const bytes& enc, const KEM::PrivateKey& skR) const
++{
++  const auto sk = dynamic_cast<const PrivateKey&>(skR);
++
++  auto ss = bytes(kem->length_shared_secret);
++  const auto rv = kem->decaps(ss.data(), enc.data(), sk.expanded_sk.data());
++  if (rv != OQS_SUCCESS) {
++    throw std::runtime_error(std::to_string(rv)); // XXX
++  }
++
++  return ss;
++}
++
++} // namespace MLS_NAMESPACE::hpke
+diff --git a/lib/hpke/src/mlkem.h b/lib/hpke/src/mlkem.h
+new file mode 100644
+index 0000000..5a4db24
+--- /dev/null
++++ b/lib/hpke/src/mlkem.h
+@@ -0,0 +1,61 @@
++#pragma once
++
++#include <hpke/hpke.h>
++#include <namespace.h>
++
++struct OQS_KEM;
++
++namespace MLS_NAMESPACE::hpke {
++
++struct MLKEM : public KEM
++{
++  struct PublicKey : public KEM::PublicKey
++  {
++    PublicKey(bytes pk_in);
++    bytes pk;
++  };
++
++  struct PrivateKey : public KEM::PrivateKey
++  {
++    PrivateKey(bytes sk_in, bytes expanded_sk_in, bytes pk_in);
++    std::unique_ptr<KEM::PublicKey> public_key() const override;
++
++    bytes sk;
++    bytes expanded_sk;
++    bytes pk;
++  };
++
++  template<KEM::ID>
++  static const MLKEM& get();
++
++  ~MLKEM() override = default;
++
++  std::unique_ptr<KEM::PrivateKey> generate_key_pair() const override;
++  std::unique_ptr<KEM::PrivateKey> derive_key_pair(
++    const bytes& ikm) const override;
++
++  bytes serialize(const KEM::PublicKey& pk) const override;
++  std::unique_ptr<KEM::PublicKey> deserialize(const bytes& enc) const override;
++
++  bytes serialize_private(const KEM::PrivateKey& sk) const override;
++  std::unique_ptr<KEM::PrivateKey> deserialize_private(
++    const bytes& skm) const override;
++
++  std::pair<bytes, bytes> encap(const KEM::PublicKey& pk) const override;
++  bytes decap(const bytes& enc, const KEM::PrivateKey& sk) const override;
++
++  // auth_encap and auth_decap not implemented
++
++private:
++  const KEM::ID kem_id;
++  const std::unique_ptr<OQS_KEM> kem;
++  bytes suite_id;
++
++  MLKEM(KEM::ID kem_id_in);
++  friend MLKEM make_mlkem(KEM::ID kem_id_in);
++
++  static constexpr auto secret_size = size_t(32);
++  static constexpr auto sk_size = size_t(64);
++};
++
++} // namespace MLS_NAMESPACE::hpke
+diff --git a/third_party/CMakeLists.txt b/third_party/CMakeLists.txt
+index c1612f5..7ebba3b 100644
+--- a/third_party/CMakeLists.txt
++++ b/third_party/CMakeLists.txt
+@@ -1,3 +1,6 @@
++###
++### Build third-party library
++###
+ set(CURRENT_LIB_NAME third_party)
+ 
+ add_library(${CURRENT_LIB_NAME} INTERFACE)
+@@ -15,3 +18,12 @@ install(TARGETS ${CURRENT_LIB_NAME} EXPORT mlspp-targets)
+ install(FILES variant.hpp 
+         DESTINATION
+             ${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME})
++
++###
++### Build liboqs if required
++###
++
++if(MLSPP_USING_LIBOQS)
++  # TODO(RLB) Configure options so that we don't build everything
++  add_subdirectory(liboqs)
++endif()
+diff --git a/third_party/liboqs b/third_party/liboqs
+new file mode 160000
+index 0000000..563e3ec
+--- /dev/null
++++ b/third_party/liboqs
+@@ -0,0 +1 @@
++Subproject commit 563e3ec07af77c8426bade6b8de0555dd97899c5

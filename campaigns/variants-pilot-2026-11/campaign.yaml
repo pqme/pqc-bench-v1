@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../schemas/campaign.schema.json
+description: 'Pilot of component variants: rustls X25519Kyber768 split into keygen/encaps/decaps, with its whole-migration parent in the same campaign so the compositional gap can be read. Same 2.0 USD per-instance budget for every instance.'
+instances:
+- rustls-rustls-092f3b56
+- rustls-rustls-092f3b56-x-keygen
+- rustls-rustls-092f3b56-x-encaps
+- rustls-rustls-092f3b56-x-decaps
+agents:
+- react
+models:
+- google/gemma-4-31b-it:free
+trials: 1
+settings:
+  temperature: 0.0
+  max_output_tokens_per_turn: 16384
+  max_tool_output_bytes: 4096
+  bash_timeout_seconds: 300
+  enable_compaction: false
+  max_agent_messages: null
+  max_per_instance_tokens: null
+  max_agent_cost_usd: 2.0

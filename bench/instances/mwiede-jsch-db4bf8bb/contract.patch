@@ -1,0 +1,23 @@
+diff --git a/src/test/java/com/jcraft/jsch/SNTRUP761X25519ContractTest.java b/src/test/java/com/jcraft/jsch/SNTRUP761X25519ContractTest.java
+new file mode 100644
+index 0000000..d1cd3ea
+--- /dev/null
++++ b/src/test/java/com/jcraft/jsch/SNTRUP761X25519ContractTest.java
+@@ -0,0 +1,17 @@
++package com.jcraft.jsch;
++
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import org.junit.jupiter.api.Test;
++
++public class SNTRUP761X25519ContractTest {
++
++  @Test
++  public void testKexAlgorithmRegistered() throws Exception {
++    String className = JSch.getConfig("sntrup761x25519-sha512@openssh.com");
++    assertNotNull(className);
++    Class<?> clazz = Class.forName(className);
++    assertTrue(KeyExchange.class.isAssignableFrom(clazz));
++  }
++}

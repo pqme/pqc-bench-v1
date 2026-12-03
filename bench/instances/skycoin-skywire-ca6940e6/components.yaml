@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The initiator's ephemeral ML-KEM-768 key generation, `newPQInitiator` in
+      `pkg/dmsg/noise/pqhybrid.go`: it generates a fresh key pair on every call, keeps the
+      decapsulation key and exposes the serialized encapsulation key (1184 bytes) as `PublicKey`.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The responder's encapsulation, `pqEncapsulate` in `pkg/dmsg/noise/pqhybrid.go`: given the
+      initiator's ML-KEM-768 encapsulation key it returns the ciphertext (1088 bytes) and the
+      32-byte shared secret; a key of the wrong size or one that does not parse is an error.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The initiator's decapsulation, `pqInitiator.decapsulate` in `pkg/dmsg/noise/pqhybrid.go`:
+      it recovers the 32-byte shared secret from the responder's ciphertext with the held
+      decapsulation key; a ciphertext of the wrong size is an error.
+    hole_patch_path: holes/decaps.patch
+  - id: kdf
+    role: kdf
+    description: >-
+      The hybrid key combiner, `combineHybridKey` in `pkg/dmsg/noise/pqhybrid.go`: it mixes the
+      classical Noise session key with the ML-KEM shared secret, bound to the handshake
+      transcript hash and domain-separated by `pqHybridInfo`, and returns `keyLen` bytes; the
+      output changes when any of the three inputs changes, and a shared secret of the wrong size
+      or an empty classical key is an error.
+    hole_patch_path: holes/kdf.patch
+  - id: integration
+    role: integration
+    description: >-
+      The use of the hybrid inside the Noise handshake, `pqOfferPayload`, `pqHandlePeerPayload`
+      and `applyHybrid` in `pkg/dmsg/noise/noise.go`: the initiator offers its ML-KEM public key
+      in its first handshake payload, the responder encapsulates and returns the ciphertext, the
+      initiator decapsulates, and both mix the secret into their transport keys once the
+      handshake finishes. PQ is always offered; an empty, malformed or unexpected payload from
+      the peer leaves the session classical and never fails the handshake.
+    hole_patch_path: holes/integration.patch

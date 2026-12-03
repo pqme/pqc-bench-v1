@@ -1,0 +1,126 @@
+diff --git a/tests/pqcbench_mlkem_decaps.rs b/tests/pqcbench_mlkem_decaps.rs
+new file mode 100644
+index 0000000..71dcd36
+--- /dev/null
++++ b/tests/pqcbench_mlkem_decaps.rs
+@@ -0,0 +1,120 @@
++//! Decapsulation of the ML-KEM hybrid algorithms: ciphertexts are made with the `ml-kem`,
++//! `x25519-dalek` and `cx448` crates called directly.
++#![cfg(feature = "draft-pqc")]
++
++use ml_kem::{
++    kem::Encapsulate,
++};
++use pgp::{
++    crypto::{
++        aes_kw, ml_kem1024_x448, ml_kem768_x25519, public_key::PublicKeyAlgorithm, Decryptor,
++    },
++    types::{MlKem1024X448PublicParams, MlKem768X25519PublicParams},
++};
++use rand::{RngCore, SeedableRng};
++use rand_chacha::ChaCha8Rng;
++use sha3::{Digest, Sha3_256};
++
++const DOM_SEP: &[u8] = b"OpenPGPCompositeKDFv1";
++
++/// The key combiner of draft-ietf-openpgp-pqc-08, written out here.
++fn combine(
++    ml_kem_share: &[u8],
++    ecdh_share: &[u8],
++    ecdh_ciphertext: &[u8],
++    ecdh_public: &[u8],
++    alg: PublicKeyAlgorithm,
++) -> [u8; 32] {
++    let mut h = Sha3_256::new();
++    h.update(ml_kem_share);
++    h.update(ecdh_share);
++    h.update(ecdh_ciphertext);
++    h.update(ecdh_public);
++    h.update([u8::from(alg)]);
++    h.update(DOM_SEP);
++    h.update([DOM_SEP.len() as u8]);
++    h.finalize().into()
++}
++
++fn bytes32(rng: &mut ChaCha8Rng) -> [u8; 32] {
++    let mut b = [0u8; 32];
++    rng.fill_bytes(&mut b);
++    b
++}
++
++#[test]
++fn ml_kem_768_x25519_decrypts_independent_ciphertext() {
++    let mut rng = ChaCha8Rng::seed_from_u64(6);
++    let key = ml_kem768_x25519::SecretKey::generate(&mut rng);
++    let public = MlKem768X25519PublicParams::from(&key);
++    let plain = [0x5au8; 32];
++
++    let v = x25519_dalek::StaticSecret::from(bytes32(&mut rng));
++    let ecdh_ct = x25519_dalek::PublicKey::from(&v).to_bytes();
++    let ecdh_share = v.diffie_hellman(&public.x25519_key);
++    let (ml_kem_ct, ml_kem_share) = public.ml_kem_key.encapsulate(&mut rng).unwrap();
++    let ml_kem_ct: [u8; 1088] = ml_kem_ct.into();
++
++    let kek = combine(
++        &ml_kem_share,
++        ecdh_share.as_bytes(),
++        &ecdh_ct,
++        public.x25519_key.as_bytes(),
++        PublicKeyAlgorithm::MlKem768X25519,
++    );
++    let wrapped = aes_kw::wrap(&kek, &plain).unwrap();
++
++    let fields = |ml_kem_ciphertext: &'static [u8; 1088]| ml_kem768_x25519::EncryptionFields {
++        ecdh_ciphertext: ecdh_ct,
++        ml_kem_ciphertext,
++        ecdh_pub_key: &public.x25519_key,
++        ml_kem_pub_key: &public.ml_kem_key,
++        encrypted_session_key: &wrapped,
++    };
++    let good: &'static [u8; 1088] = Box::leak(Box::new(ml_kem_ct));
++    assert_eq!(key.decrypt(fields(good)).unwrap(), plain);
++
++    // a modified ML-KEM ciphertext gives another secret, so the key unwrap fails
++    let mut tampered = ml_kem_ct;
++    tampered[0] ^= 1;
++    let bad: &'static [u8; 1088] = Box::leak(Box::new(tampered));
++    assert!(key.decrypt(fields(bad)).is_err());
++}
++
++#[test]
++fn ml_kem_1024_x448_decrypts_independent_ciphertext() {
++    let mut rng = ChaCha8Rng::seed_from_u64(7);
++    let key = ml_kem1024_x448::SecretKey::generate(&mut rng);
++    let public = MlKem1024X448PublicParams::from(&key);
++    let plain = [0xa5u8; 32];
++
++    let v = cx448::x448::Secret::new(&mut rng);
++    let ecdh_ct = cx448::x448::PublicKey::from(&v);
++    let ecdh_share = v.as_diffie_hellman(&public.x448_key).unwrap();
++    let (ml_kem_ct, ml_kem_share) = public.ml_kem_key.encapsulate(&mut rng).unwrap();
++    let ml_kem_ct: [u8; 1568] = ml_kem_ct.into();
++
++    let kek = combine(
++        &ml_kem_share,
++        ecdh_share.as_bytes(),
++        ecdh_ct.as_bytes(),
++        public.x448_key.as_bytes(),
++        PublicKeyAlgorithm::MlKem1024X448,
++    );
++    let wrapped = aes_kw::wrap(&kek, &plain).unwrap();
++
++    let fields = |ml_kem_ciphertext: &'static [u8; 1568]| ml_kem1024_x448::EncryptionFields {
++        ecdh_ciphertext: &ecdh_ct,
++        ml_kem_ciphertext,
++        ecdh_pub_key: &public.x448_key,
++        ml_kem_pub_key: &public.ml_kem_key,
++        encrypted_session_key: &wrapped,
++    };
++    let good: &'static [u8; 1568] = Box::leak(Box::new(ml_kem_ct));
++    assert_eq!(key.decrypt(fields(good)).unwrap(), plain);
++
++    let mut tampered = ml_kem_ct;
++    tampered[0] ^= 1;
++    let bad: &'static [u8; 1568] = Box::leak(Box::new(tampered));
++    assert!(key.decrypt(fields(bad)).is_err());
++}

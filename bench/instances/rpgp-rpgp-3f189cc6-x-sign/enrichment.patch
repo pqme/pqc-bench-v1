@@ -1,0 +1,76 @@
+diff --git a/tests/pqcbench_mldsa_sign.rs b/tests/pqcbench_mldsa_sign.rs
+new file mode 100644
+index 0000000..5c519d5
+--- /dev/null
++++ b/tests/pqcbench_mldsa_sign.rs
+@@ -0,0 +1,70 @@
++//! Signing with the ML-DSA composite signature algorithms: the signature is split and each
++//! half is checked with the `ml-dsa`, `ed25519-dalek` and `cx448` crates called directly.
++#![cfg(feature = "draft-pqc")]
++
++use pgp::{
++    crypto::{hash::HashAlgorithm, ml_dsa65_ed25519, ml_dsa87_ed448, Signer},
++    types::{MlDsa65Ed25519PublicParams, MlDsa87Ed448PublicParams, SignatureBytes},
++};
++use rand::SeedableRng;
++use rand_chacha::ChaCha8Rng;
++use signature::Verifier;
++
++const DIGEST: [u8; 32] = [7u8; 32];
++
++fn native(sig: SignatureBytes) -> Vec<u8> {
++    match sig {
++        SignatureBytes::Native(bytes) => bytes.to_vec(),
++        other => panic!("not a native signature: {other:?}"),
++    }
++}
++
++#[test]
++fn ml_dsa_65_ed25519_signature_halves_verify() {
++    let key = ml_dsa65_ed25519::SecretKey::generate(ChaCha8Rng::seed_from_u64(3));
++    let public = MlDsa65Ed25519PublicParams::from(&key);
++
++    let sig = native(key.sign(HashAlgorithm::Sha256, &DIGEST).unwrap());
++    assert_eq!(sig.len(), 64 + 3309);
++
++    let ed_sig = ed25519_dalek::Signature::try_from(&sig[..64]).unwrap();
++    public.ed25519.verify(&DIGEST, &ed_sig).unwrap();
++    let ml_sig: ml_dsa::Signature<ml_dsa::MlDsa65> = sig[64..].try_into().unwrap();
++    public.ml_dsa.verify(&DIGEST, &ml_sig).unwrap();
++
++    // another digest does not verify
++    assert!(public.ed25519.verify(&[8u8; 32], &ed_sig).is_err());
++    assert!(public.ml_dsa.verify(&[8u8; 32], &ml_sig).is_err());
++}
++
++#[test]
++fn ml_dsa_87_ed448_signature_halves_verify() {
++    let key = ml_dsa87_ed448::SecretKey::generate(ChaCha8Rng::seed_from_u64(3));
++    let public = MlDsa87Ed448PublicParams::from(&key);
++
++    let sig = native(key.sign(HashAlgorithm::Sha512, &DIGEST).unwrap());
++    assert_eq!(sig.len(), 114 + 4627);
++
++    let ed_sig = cx448::Signature::try_from(&sig[..114]).unwrap();
++    public.ed448.verify(&DIGEST, &ed_sig).unwrap();
++    let ml_sig: ml_dsa::Signature<ml_dsa::MlDsa87> = sig[114..].try_into().unwrap();
++    public.ml_dsa.verify(&DIGEST, &ml_sig).unwrap();
++
++    assert!(public.ed448.verify(&[8u8; 32], &ed_sig).is_err());
++    assert!(public.ml_dsa.verify(&[8u8; 32], &ml_sig).is_err());
++}
++
++#[test]
++fn weak_hash_algorithms_are_refused() {
++    let key = ml_dsa65_ed25519::SecretKey::generate(ChaCha8Rng::seed_from_u64(4));
++    let key87 = ml_dsa87_ed448::SecretKey::generate(ChaCha8Rng::seed_from_u64(4));
++
++    for hash in [
++        HashAlgorithm::Md5,
++        HashAlgorithm::Ripemd160,
++        HashAlgorithm::Sha1,
++    ] {
++        assert!(key.sign(hash, &DIGEST).is_err());
++        assert!(key87.sign(hash, &DIGEST).is_err());
++    }
++}

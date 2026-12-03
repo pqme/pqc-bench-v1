@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "Component": {
+      "additionalProperties": false,
+      "description": "One part of a parent instance's migration that can be withheld on its own, as one\nentry of the parent's `components.yaml`.\n\n`hole_patch_path` is a diff applied on top of `base_commit` + `gold_patch` that replaces\nthe component's implementation with stubs (signatures kept, bodies unimplemented), so\neverything else in the gold patch still compiles and runs. Reversing it gives the\ncomponent's gold implementation, which is what the variant's agent must write. Which\ntests exercise the component is measured by running the suite with the hole applied\n(`pqcbench discover-tests`), never annotated here.",
+      "properties": {
+        "description": {
+          "description": "What the component covers, in a sentence or two.",
+          "title": "Description",
+          "type": "string"
+        },
+        "hole_patch_path": {
+          "description": "Path, relative to the parent instance directory, of the diff that stubs this component out of `base_commit` + `gold_patch`.",
+          "title": "Hole Patch Path",
+          "type": "string"
+        },
+        "id": {
+          "description": "Stable kebab-case id, e.g. 'keygen' or 'ntt'.",
+          "title": "Id",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ComponentRole"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What this component does in terms shared across algorithms; leave unset for a part specific to this instance."
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "hole_patch_path"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "ComponentRole": {
+      "description": "The part of a cryptographic scheme a component implements, in terms shared across\nalgorithms so component results can be compared between instances and models.\n\nA component's `role` is optional: an instance-specific part (e.g. an FO transform or a\nrejection sampler) has none, and is reported per instance only. Roles are general\ncryptography terms, not names of one instance's functions; when a part is common enough\namong instances to be worth comparing, add its role here. A component that has a role takes\nthe role as its `id` (so `keygen` is `keygen` in every instance). The roles are:\n\n- `KEYGEN`, `ENCAPS`, `DECAPS`: the three KEM operations.\n- `SIGN`, `VERIFY`: the signature operations (key generation is `KEYGEN` here too).\n- `PRIMITIVES`: what the scheme is built from (NTT, sampling, hashing/XOF).\n- `KDF`: deriving or combining key material (HKDF, a hybrid key combiner).\n- `KEY_ENCODING`: serialization, parsing and validation of keys (a wallet format, key\n  import, an encoded key in a config).\n- `SIGNATURE_ENCODING`: the wire or storage format of a signature (an envelope that carries\n  the signature, the public key and the scheme).\n- `PARAMS`: parameter sets and their validation.\n- `API`: registration or wiring into the host library (provider, trait, enum).\n- `INTEGRATION`: use inside a protocol or format (handshake, certificate, key file).",
+      "enum": [
+        "keygen",
+        "encaps",
+        "decaps",
+        "sign",
+        "verify",
+        "primitives",
+        "kdf",
+        "key-encoding",
+        "signature-encoding",
+        "params",
+        "api",
+        "integration"
+      ],
+      "title": "ComponentRole",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A parent instance's `components.yaml`: the parts of its migration that get their own\ncomponent variants.",
+  "properties": {
+    "components": {
+      "items": {
+        "$ref": "#/$defs/Component"
+      },
+      "minItems": 1,
+      "title": "Components",
+      "type": "array"
+    }
+  },
+  "required": [
+    "components"
+  ],
+  "title": "ComponentSpec",
+  "type": "object"
+}

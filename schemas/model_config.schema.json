@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "ModelCapabilities": {
+      "additionalProperties": false,
+      "description": "Everything this harness knows about one OpenRouter model \u2014 see the module\ndocstring for what each field means and where it comes from.",
+      "properties": {
+        "context_length": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Length"
+        },
+        "function_calling": {
+          "default": false,
+          "title": "Function Calling",
+          "type": "boolean"
+        },
+        "input_modalities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Input Modalities",
+          "type": "array"
+        },
+        "max_completion_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Completion Tokens"
+        },
+        "output_modalities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Output Modalities",
+          "type": "array"
+        },
+        "pricing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelCost"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reasoning": {
+          "default": false,
+          "title": "Reasoning",
+          "type": "boolean"
+        },
+        "supports_temperature": {
+          "default": true,
+          "title": "Supports Temperature",
+          "type": "boolean"
+        }
+      },
+      "title": "ModelCapabilities",
+      "type": "object"
+    },
+    "ModelCost": {
+      "description": "Model cost in $/million tokens.",
+      "properties": {
+        "input": {
+          "title": "Input",
+          "type": "number"
+        },
+        "input_cache_read": {
+          "title": "Input Cache Read",
+          "type": "number"
+        },
+        "input_cache_write": {
+          "title": "Input Cache Write",
+          "type": "number"
+        },
+        "output": {
+          "title": "Output",
+          "type": "number"
+        }
+      },
+      "required": [
+        "input",
+        "output",
+        "input_cache_write",
+        "input_cache_read"
+      ],
+      "title": "ModelCost",
+      "type": "object"
+    }
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/ModelCapabilities"
+  },
+  "type": "object"
+}

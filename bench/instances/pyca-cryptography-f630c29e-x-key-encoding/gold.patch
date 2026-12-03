@@ -1,0 +1,97 @@
+diff --git a/src/rust/cryptography-key-parsing/src/pkcs8.rs b/src/rust/cryptography-key-parsing/src/pkcs8.rs
+index ede8224..5c7354d 100644
+--- a/src/rust/cryptography-key-parsing/src/pkcs8.rs
++++ b/src/rust/cryptography-key-parsing/src/pkcs8.rs
+@@ -31,12 +31,17 @@ pub enum MlDsaPrivateKey {
+ }
+ 
+ /// Extract the 32-byte ML-DSA-65 seed from a private key.
++///
++/// AWS-LC's `raw_private_key()` returns the expanded key, not the seed.
++/// This function round-trips through the native PKCS#8 encoding to extract it.
++/// https://github.com/aws/aws-lc/issues/3072
+ #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
+ pub fn mldsa_seed_from_pkey(
+     pkey: &openssl::pkey::PKeyRef<openssl::pkey::Private>,
+ ) -> Result<MlDsaPrivateKey, openssl::error::ErrorStack> {
++    let pkcs8_der = pkey.private_key_to_pkcs8()?;
++    let pki = asn1::parse_single::<PrivateKeyInfo<'_>>(&pkcs8_der).unwrap();
++    Ok(asn1::parse_single::<MlDsaPrivateKey>(pki.private_key).unwrap())
+-    let _ = pkey;
+-    Err(openssl::error::ErrorStack::get())
+ }
+ 
+ pub fn parse_private_key(
+@@ -125,6 +130,12 @@ pub fn parse_private_key(
+             )?)
+         }
+ 
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        AlgorithmParameters::MlDsa65 => {
++            let MlDsaPrivateKey::Seed(seed) = asn1::parse_single::<MlDsaPrivateKey>(k.private_key)?;
++            Ok(cryptography_openssl::mldsa::new_raw_private_key(&seed)?)
++        }
++
+         _ => Err(KeyParsingError::UnsupportedKeyType(
+             k.algorithm.oid().clone(),
+         )),
+@@ -460,6 +471,11 @@ pub fn serialize_private_key(
+ 
+             (params, private_key_der)
+         }
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        cryptography_openssl::mldsa::PKEY_ID => {
++            let private_key_der = asn1::write_single(&mldsa_seed_from_pkey(pkey)?)?;
++            (AlgorithmParameters::MlDsa65, private_key_der)
++        }
+         _ => {
+             unimplemented!("Unknown key type");
+         }
+diff --git a/src/rust/cryptography-key-parsing/src/spki.rs b/src/rust/cryptography-key-parsing/src/spki.rs
+index 7ce292b..da18f6f 100644
+--- a/src/rust/cryptography-key-parsing/src/spki.rs
++++ b/src/rust/cryptography-key-parsing/src/spki.rs
+@@ -100,6 +100,12 @@ pub fn parse_public_key(
+ 
+             Ok(openssl::pkey::PKey::from_dh(dh)?)
+         }
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        AlgorithmParameters::MlDsa65 => Ok(cryptography_openssl::mldsa::new_raw_public_key(
++            k.subject_public_key.as_bytes(),
++        )
++        .map_err(|_| KeyParsingError::InvalidKey)?),
++
+         _ => Err(KeyParsingError::UnsupportedKeyType(
+             k.algorithm.oid().clone(),
+         )),
+@@ -214,6 +220,15 @@ pub fn serialize_public_key(
+ 
+             (params, pub_key_der)
+         }
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        cryptography_openssl::mldsa::PKEY_ID => {
++            let raw_bytes = pkey.raw_public_key()?;
++            assert_eq!(
++                raw_bytes.len(),
++                cryptography_openssl::mldsa::MLDSA65_PUBLIC_KEY_BYTES
++            );
++            (AlgorithmParameters::MlDsa65, raw_bytes)
++        }
+         _ => {
+             unimplemented!("Unknown key type");
+         }
+diff --git a/src/rust/src/backend/mldsa.rs b/src/rust/src/backend/mldsa.rs
+index 28c49b9..8796163 100644
+--- a/src/rust/src/backend/mldsa.rs
++++ b/src/rust/src/backend/mldsa.rs
+@@ -103,7 +103,9 @@ impl MlDsa65PrivateKey {
+         format: crate::serialization::PrivateFormat,
+         encryption_algorithm: &pyo3::Bound<'p, pyo3::PyAny>,
+     ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
++        // Intercept Raw/Raw/NoEncryption so we return the seed.
++        // The generic pkey_private_bytes raw path calls raw_private_key()
++        // which returns the expanded key on AWS-LC, not the seed.
+-        // Raw/Raw/NoEncryption is the raw private key.
+         if encoding == crate::serialization::Encoding::Raw
+             && format == crate::serialization::PrivateFormat::Raw
+             && encryption_algorithm.is_instance(&crate::types::NO_ENCRYPTION.get(py)?)?

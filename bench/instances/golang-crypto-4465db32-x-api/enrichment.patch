@@ -1,0 +1,69 @@
+diff --git a/ssh/mldsa_own_api_test.go b/ssh/mldsa_own_api_test.go
+new file mode 100644
+index 0000000..adbcdda
+--- /dev/null
++++ b/ssh/mldsa_own_api_test.go
+@@ -0,0 +1,63 @@
++// Copyright 2026 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++//go:build go1.27 && !fips140v1.0
++
++package ssh
++
++import (
++	"bytes"
++	"crypto/mldsa"
++	"slices"
++	"testing"
++)
++
++// How the algorithms are wired into the package: the algorithm lists, the hash and key-format
++// lookups, and wrapping a crypto/mldsa key. None of them needs the key to be parsed or used.
++func TestOwnAPIListsTheAlgorithms(t *testing.T) {
++	for name, list := range map[string][]string{
++		"supportedHostKeyAlgos":    supportedHostKeyAlgos,
++		"defaultHostKeyAlgos":      defaultHostKeyAlgos,
++		"supportedPubKeyAuthAlgos": supportedPubKeyAuthAlgos,
++		"defaultPubKeyAuthAlgos":   defaultPubKeyAuthAlgos,
++	} {
++		for _, algo := range []string{KeyAlgoMLDSA44, KeyAlgoMLDSA65, KeyAlgoMLDSA87} {
++			if !slices.Contains(list, algo) {
++				t.Errorf("%s does not list %s", name, algo)
++			}
++		}
++	}
++}
++
++func TestOwnAPIKnowsTheirHashAndFormat(t *testing.T) {
++	for _, algo := range []string{KeyAlgoMLDSA44, KeyAlgoMLDSA65, KeyAlgoMLDSA87} {
++		if h, err := hashFunc(algo); err != nil || h != 0 {
++			t.Errorf("hashFunc(%q) = %v, %v; want no hash and no error", algo, h, err)
++		}
++		if f := keyFormatForAlgorithm(algo); f != algo {
++			t.Errorf("keyFormatForAlgorithm(%q) = %q, want %q", algo, f, algo)
++		}
++	}
++}
++
++func TestOwnAPIWrapsAnMLDSAPublicKey(t *testing.T) {
++	priv, err := mldsa.GenerateKey(mldsa.MLDSA87())
++	if err != nil {
++		t.Fatal(err)
++	}
++	pub, err := NewPublicKey(priv.PublicKey())
++	if err != nil {
++		t.Fatalf("NewPublicKey: %v", err)
++	}
++	got, ok := pub.(CryptoPublicKey)
++	if !ok {
++		t.Fatal("the wrapped key does not expose its crypto.PublicKey")
++	}
++	if wrapped, ok := got.CryptoPublicKey().(*mldsa.PublicKey); !ok || !bytes.Equal(wrapped.Bytes(), priv.PublicKey().Bytes()) {
++		t.Error("the wrapped key is not the one that was given")
++	}
++	if _, err := NewPublicKey(nil); err == nil {
++		t.Error("NewPublicKey(nil) succeeded")
++	}
++}

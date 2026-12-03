@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./schemas/model_config.schema.json
+# Manual overrides for OpenRouter model data (pricing + capabilities together — see
+# model_config.py's module docstring). Always takes priority over
+# model_config.generated.yaml (the auto-fetched cache — don't edit that file directly;
+# it's overwritten whenever a requested model isn't in it yet).
+#
+# Use this for:
+#  - a model OpenRouter's public listing doesn't include at all
+#  - correcting a fetched value you know is wrong — e.g. OpenRouter reports whether a
+#    model's API *accepts* a `tools` parameter, not whether it reliably behaves well
+#    under it, so `function_calling: true` here isn't itself a guarantee of well-formed
+#    single-tool-call behavior
+#
+# An override entry may set only the fields it wants to correct — anything left out falls
+# back to the real fetched value for that model (from model_config.generated.yaml), not to
+# ModelCapabilities' own bare defaults. This merges recursively, so `pricing` itself can
+# also be partially overridden (e.g. just `pricing: {input: 5.0}` to correct one price
+# while keeping the other three fetched values) — omit `pricing` entirely only if you mean
+# "no usable price data at all" for this model. All fields:
+#
+# some/model-id:
+#   pricing:
+#     input: 5.0                    # $ per million tokens
+#     output: 15.0
+#     input_cache_write: 5.0
+#     input_cache_read: 0.5
+#   supports_temperature: true
+#   function_calling: false
+#   reasoning: false
+#   input_modalities: [text]
+#   output_modalities: [text]
+#   context_length: 128000
+#   max_completion_tokens: 8192
+
+deepseek/deepseek-v4-pro:
+  function_calling: true
+  

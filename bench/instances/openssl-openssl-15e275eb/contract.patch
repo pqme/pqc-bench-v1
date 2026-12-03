@@ -1,0 +1,66 @@
+diff --git a/test/mlkem_contract_test.cpp b/test/mlkem_contract_test.cpp
+new file mode 100644
+index 0000000..7807fd8
+--- /dev/null
++++ b/test/mlkem_contract_test.cpp
+@@ -0,0 +1,60 @@
++#include <cassert>
++#include <cstring>
++extern "C" {
++#include <crypto/mlkem.h>
++#include <openssl/evp.h>
++}
++
++int main()
++{
++    unsigned char pub[OSSL_MLKEM768_PUBLIC_KEY_BYTES];
++    unsigned char ct[OSSL_MLKEM768_CIPHERTEXT_BYTES];
++    unsigned char ss[OSSL_MLKEM768_SHARED_SECRET_BYTES];
++    unsigned char recovered[OSSL_MLKEM768_SHARED_SECRET_BYTES];
++    ossl_mlkem768_private_key private_key;
++    ossl_mlkem768_public_key public_key;
++    ossl_mlkem768_public_key imported;
++    assert(sizeof(pub) == 1184);
++    assert(sizeof(ct) == 1088);
++    assert(sizeof(ss) == 32);
++    ossl_mlkem_ctx *internal = ossl_mlkem_newctx(NULL, NULL);
++    assert(internal != NULL);
++    assert(ossl_mlkem768_generate_key(pub, NULL, &private_key, internal));
++    assert(ossl_mlkem768_public_from_private(&public_key, &private_key));
++    assert(ossl_mlkem768_recreate_public_key(pub, &imported, internal));
++    assert(ossl_mlkem768_encap(ct, ss, &imported, internal));
++    assert(ossl_mlkem768_decap(recovered, ct, sizeof(ct), &private_key, internal));
++    assert(std::memcmp(ss, recovered, sizeof(ss)) == 0);
++    ossl_mlkem_ctx_free(internal);
++
++    OSSL_LIB_CTX *libctx = OSSL_LIB_CTX_new();
++    assert(libctx != NULL);
++    EVP_PKEY *alice = EVP_PKEY_Q_keygen(libctx, NULL, "ML-KEM-768");
++    assert(alice != NULL);
++    unsigned char *encoded = NULL;
++    size_t len = EVP_PKEY_get1_encoded_public_key(alice, &encoded);
++    assert(len > 0);
++    EVP_PKEY *bob = EVP_PKEY_new();
++    assert(bob != NULL);
++    assert(EVP_PKEY_copy_parameters(bob, alice) > 0);
++    assert(EVP_PKEY_set1_encoded_public_key(bob, encoded, len) > 0);
++    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_from_pkey(libctx, bob, NULL);
++    assert(ctx != NULL);
++    assert(EVP_PKEY_encapsulate_init(ctx, NULL) > 0);
++    size_t ctlen = sizeof(ct), sslen = sizeof(ss);
++    assert(EVP_PKEY_encapsulate(ctx, ct, &ctlen, ss, &sslen) > 0);
++    EVP_PKEY_CTX_free(ctx);
++    ctx = EVP_PKEY_CTX_new_from_pkey(libctx, alice, NULL);
++    assert(ctx != NULL);
++    assert(EVP_PKEY_decapsulate_init(ctx, NULL) > 0);
++    size_t recovered_len = sizeof(recovered);
++    assert(EVP_PKEY_decapsulate(ctx, recovered, &recovered_len, ct, ctlen) > 0);
++    assert(recovered_len == sslen);
++    assert(std::memcmp(ss, recovered, sslen) == 0);
++    EVP_PKEY_CTX_free(ctx);
++    EVP_PKEY_free(alice);
++    EVP_PKEY_free(bob);
++    OPENSSL_free(encoded);
++    OSSL_LIB_CTX_free(libctx);
++    return 0;
++}

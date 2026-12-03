@@ -1,0 +1,12 @@
+languages: []
+bucket: mechanical
+crypto_change:
+  before: [ECDSA, Ed25519, RSA]
+  after: [ML-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: https://github.com/rustls/rustls
+split_provenance: null
+problem_statement: Add ML-DSA-44, ML-DSA-65 and ML-DSA-87 signature verification to provider() under the aws-lc-rs-unstable feature.

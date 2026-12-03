@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: circl-go-sign
+description: >-
+  Go 1.24 with gotestsum 1.13.0 for cloudflare/circl, scoped to the signature
+  packages (`./sign/...`): the new `sign/slhdsa` plus the existing schemes as
+  pass-to-pass. Seven of the commit's `sign/slhdsa` test files (`all`, `fors`,
+  `hypertree`, `internal`, `message`, `wotsp`, `xmss`) test gold's private tree
+  code (`statePriv`, `forsSkGen`, `xmssNodeIter`, `htSign`, ...) inside package
+  `slhdsa`. An agent's own implementation can't be expected to share those
+  internals, and one test file that doesn't compile fails every test in the
+  package, so they're dropped from the test patch at split time (the instance's
+  recorded `_ignore_patterns`), the Go counterpart of dropping Rust inline test
+  modules. What's graded is the black-box
+  `slhdsa_test.go` and `acvp_test.go`, which runs the NIST ACVP vectors through
+  the FIPS 205 internal functions the contract pins. `-count=1` disables Go's
+  test cache, so the network-enabled warm-up run is never replayed in place of
+  a real test run.
+base_image: golang:1.24-bookworm@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac
+setup_commands:
+  - ln -sf /usr/local/go/bin/* /usr/local/bin/
+  - go install gotest.tools/gotestsum@v1.13.0 && ln -sf /go/bin/gotestsum /usr/local/bin/gotestsum
+build_command: go mod download
+test_command: >-
+  gotestsum --junitfile pqcbench-junit-report.xml --format testname --
+  -count=1 ./sign/...
+workdir: /workspace
+timeout_seconds: 2400
+tags: [go, circl, slh-dsa]

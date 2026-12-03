@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      Key generation from a seed, `KeyPair.fromSeed(scheme, seed)` in `packages/sdk/src/crypto.ts`:
+      it expands the 32-byte seed into the scheme's key material the way ngcore's NewKeyFromSeed
+      does (a SHAKE256 stream keyed by a label, the scheme byte and the seed, of which each scheme
+      uses a fixed prefix), builds the secp256k1, ML-DSA-44 or SLH-DSA-128s key pair from it,
+      and rejects a seed of the wrong length and the FN-DSA-512 scheme.
+    hole_patch_path: holes/keygen.patch
+  - id: sign
+    role: sign
+    description: >-
+      Post-quantum signing, `KeyPair.signHash` for ML-DSA-44 and SLH-DSA-128s in
+      `packages/sdk/src/crypto.ts`: a deterministic FIPS 204 / FIPS 205 signature over the 32-byte
+      digest, with the transaction domain as the signature context.
+    hole_patch_path: holes/sign.patch
+  - id: signature-encoding
+    role: signature-encoding
+    description: >-
+      The signature envelope, `buildEnvelope` in `packages/sdk/src/signer.ts`: a scheme without
+      key recovery (every post-quantum one) carries its signature in the full envelope, the
+      envelope byte, the scheme byte, the signer's public key and then the signature; a signer
+      that has no public key is refused.
+    hole_patch_path: holes/signature-encoding.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The wallet format, `KeyPair.serialize` and `KeyPair.deserialize` in
+      `packages/sdk/src/crypto.ts`: a key is stored as the scheme byte followed by its 32-byte
+      seed, and read back by deriving the key from that seed; a key that has no seed cannot be
+      serialized, and input of the wrong length is rejected.
+    hole_patch_path: holes/key-encoding.patch

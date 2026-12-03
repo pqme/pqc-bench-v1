@@ -1,0 +1,34 @@
+diff --git a/rustls-post-quantum/src/lib.rs b/rustls-post-quantum/src/lib.rs
+index 9453c43..720a39a 100644
+--- a/rustls-post-quantum/src/lib.rs
++++ b/rustls-post-quantum/src/lib.rs
+@@ -96,28 +96,7 @@ impl SupportedKxGroup for X25519Kyber768Draft00 {
+     }
+ 
+     fn start_and_complete(&self, client_share: &[u8]) -> Result<CompletedKeyExchange, Error> {
+-        let share = match ReceivedShare::new(client_share) {
+-            Some(share) => share,
+-            None => return Err(INVALID_KEY_SHARE),
+-        };
+-
+-        let x25519 = kx_group::X25519.start_and_complete(share.x25519)?;
+-
+-        let (kyber_share, kyber_secret) = kem::EncapsulationKey::new(kyber768_r3(), share.kyber)
+-            .map_err(|_| INVALID_KEY_SHARE)
+-            .and_then(|pk| {
+-                pk.encapsulate()
+-                    .map_err(|_| INVALID_KEY_SHARE)
+-            })?;
+-
+-        let combined_secret = CombinedSecret::combine(x25519.secret, kyber_secret);
+-        let combined_share = CombinedShare::combine(&x25519.pub_key, kyber_share);
+-
+-        Ok(CompletedKeyExchange {
+-            group: self.name(),
+-            pub_key: combined_share.0,
+-            secret: SharedSecret::from(&combined_secret.0[..]),
+-        })
++        Err(Error::General("unimplemented".into()))
+     }
+ 
+     fn name(&self) -> NamedGroup {

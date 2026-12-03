@@ -1,0 +1,62 @@
+diff --git a/tests/pqcbench_slhdsa_keygen.rs b/tests/pqcbench_slhdsa_keygen.rs
+new file mode 100644
+index 0000000..94d6b65
+--- /dev/null
++++ b/tests/pqcbench_slhdsa_keygen.rs
+@@ -0,0 +1,56 @@
++//! Key generation of the SLH-DSA-SHAKE signature algorithms: the public key of a generated key
++//! pair verifies, with the `slh-dsa` crate called directly, a signature made with that key pair.
++#![cfg(feature = "draft-pqc")]
++
++use pgp::{
++    crypto::{hash::HashAlgorithm, slh_dsa_shake128f, slh_dsa_shake128s, slh_dsa_shake256s, Signer},
++    types::{
++        SignatureBytes, SlhDsaShake128fPublicParams, SlhDsaShake128sPublicParams,
++        SlhDsaShake256sPublicParams,
++    },
++};
++use rand::SeedableRng;
++use rand_chacha::ChaCha8Rng;
++use signature::Verifier;
++
++const DIGEST: [u8; 32] = [3u8; 32];
++
++fn native(sig: SignatureBytes) -> Vec<u8> {
++    match sig {
++        SignatureBytes::Native(bytes) => bytes.to_vec(),
++        other => panic!("not a native signature: {other:?}"),
++    }
++}
++
++macro_rules! keygen_tests {
++    ($name:ident, $module:ident, $shake:ident, $public:ident, $sig_len:expr) => {
++        mod $name {
++            use super::*;
++
++            #[test]
++            fn generated_key_pair_is_consistent() {
++                let key = $module::SecretKey::generate(ChaCha8Rng::seed_from_u64(1));
++                let public = $public::from(&key);
++
++                let sig = native(key.sign(HashAlgorithm::Sha256, &DIGEST).unwrap());
++                assert_eq!(sig.len(), $sig_len);
++
++                let sig = slh_dsa::Signature::<slh_dsa::$shake>::try_from(&sig[..]).unwrap();
++                public.key.verify(&DIGEST, &sig).unwrap();
++                assert!(public.key.verify(&[4u8; 32], &sig).is_err());
++            }
++
++            #[test]
++            fn generated_keys_differ() {
++                let mut rng = ChaCha8Rng::seed_from_u64(2);
++                let a = $public::from(&$module::SecretKey::generate(&mut rng));
++                let b = $public::from(&$module::SecretKey::generate(&mut rng));
++                assert_ne!(a.key.to_bytes(), b.key.to_bytes());
++            }
++        }
++    };
++}
++
++keygen_tests!(shake128f, slh_dsa_shake128f, Shake128f, SlhDsaShake128fPublicParams, 17088);
++keygen_tests!(shake128s, slh_dsa_shake128s, Shake128s, SlhDsaShake128sPublicParams, 7856);
++keygen_tests!(shake256s, slh_dsa_shake256s, Shake256s, SlhDsaShake256sPublicParams, 29792);

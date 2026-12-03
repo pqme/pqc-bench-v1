@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-KEM-768 key generation from a 64-byte seed (FIPS 203 Algorithms 13 and 16):
+      `mlkem_generate_key_external_seed` in `crypto/mlkem/mlkem768.c`, which `ossl_mlkem768_generate_key`
+      and `ossl_mlkem768_private_key_from_seed` call. From a seed it writes the encoded encapsulation key
+      and fills the private key (secret vector, public key, hash and the rejection value) that ML-KEM
+      defines.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The ML-KEM-768 encapsulation (FIPS 203 Algorithm 17): `mlkem_encap_external_entropy` in
+      `crypto/mlkem/mlkem768.c`, which `ossl_mlkem768_encap` calls with fresh randomness. For a public key
+      and 32 bytes of entropy it writes the ciphertext and the 32-byte shared secret that ML-KEM defines.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The ML-KEM-768 decapsulation (FIPS 203 Algorithm 18): `mlkem_decap` in `crypto/mlkem/mlkem768.c`,
+      which `ossl_mlkem768_decap` calls. It recovers the shared secret from a ciphertext, and for a
+      tampered one of the right length returns the implicit-rejection secret derived from the private key
+      and the ciphertext, selecting between the two in constant time.
+    hole_patch_path: holes/decaps.patch

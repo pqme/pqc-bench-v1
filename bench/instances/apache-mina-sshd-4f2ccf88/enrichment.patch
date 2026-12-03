@@ -1,0 +1,232 @@
+diff --git a/sshd-core/src/test/java/org/apache/sshd/common/kex/BuiltinKEMTest.java b/sshd-core/src/test/java/org/apache/sshd/common/kex/BuiltinKEMTest.java
+new file mode 100644
+index 0000000..550feee
+--- /dev/null
++++ b/sshd-core/src/test/java/org/apache/sshd/common/kex/BuiltinKEMTest.java
+@@ -0,0 +1,139 @@
++/*
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership. The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License. You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied. See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++
++package org.apache.sshd.common.kex;
++
++import java.util.Arrays;
++
++import org.apache.sshd.util.test.BaseTestSupport;
++import org.apache.sshd.util.test.NoIoTestCase;
++import org.junit.FixMethodOrder;
++import org.junit.Test;
++import org.junit.experimental.categories.Category;
++import org.junit.runners.MethodSorters;
++
++/**
++ * Direct unit tests for {@link BuiltinKEM#sntrup761}'s client/server key encapsulation, below the level of a full SSH
++ * handshake so a wiring bug (wrong length checks, secret mismatch, client/server confusion) fails with a precise
++ * assertion instead of an opaque handshake failure.
++ */
++@FixMethodOrder(MethodSorters.NAME_ASCENDING)
++@Category({ NoIoTestCase.class })
++public class BuiltinKEMTest extends BaseTestSupport {
++    public BuiltinKEMTest() {
++        super();
++    }
++
++    @Test
++    public void testSntrup761IsSupported() {
++        assertTrue(BuiltinKEM.sntrup761.isSupported());
++    }
++
++    @Test
++    public void testSntrup761GetName() {
++        assertEquals("sntrup761", BuiltinKEM.sntrup761.getName());
++    }
++
++    @Test
++    public void testSntrup761ClientServerRoundTrip() {
++        assertTrue(BuiltinKEM.sntrup761.isSupported());
++
++        KeyEncapsulationMethod.Client client = BuiltinKEM.sntrup761.getClient();
++        client.init();
++        byte[] clientPublicKey = client.getPublicKey();
++        assertNotNull("No client public key produced", clientPublicKey);
++        assertTrue("Empty client public key", clientPublicKey.length > 0);
++
++        KeyEncapsulationMethod.Server server = BuiltinKEM.sntrup761.getServer();
++        byte[] remainder = server.init(clientPublicKey);
++        assertNotNull("Server#init returned null remainder", remainder);
++        assertEquals("Unexpected leftover bytes after the public key", 0, remainder.length);
++
++        byte[] encapsulation = server.getEncapsulation();
++        byte[] serverSecret = server.getSecret();
++        assertNotNull("No encapsulation produced", encapsulation);
++        assertNotNull("No server secret produced", serverSecret);
++        assertEquals("Encapsulation length mismatch", client.getEncapsulationLength(), encapsulation.length);
++
++        byte[] clientSecret = client.extractSecret(encapsulation);
++        assertArrayEquals("Client/server secrets do not match", serverSecret, clientSecret);
++    }
++
++    @Test
++    public void testSntrup761RoundTripIsNotDeterministic() {
++        assertTrue(BuiltinKEM.sntrup761.isSupported());
++
++        KeyEncapsulationMethod.Client client = BuiltinKEM.sntrup761.getClient();
++        client.init();
++        byte[] firstPublicKey = client.getPublicKey();
++
++        client.init();
++        byte[] secondPublicKey = client.getPublicKey();
++
++        assertFalse(
++                "Re-initializing the same Client instance produced an identical key pair",
++                Arrays.equals(firstPublicKey, secondPublicKey));
++    }
++
++    @Test
++    public void testSntrup761ClientRejectsWrongLengthEncapsulation() {
++        assertTrue(BuiltinKEM.sntrup761.isSupported());
++
++        KeyEncapsulationMethod.Client client = BuiltinKEM.sntrup761.getClient();
++        client.init();
++
++        try {
++            client.extractSecret(new byte[] { 0, 1, 2, 3 });
++            fail("Unexpected success extracting a secret from a too-short encapsulation");
++        } catch (IllegalArgumentException e) {
++            // expected - ignored
++        }
++    }
++
++    @Test
++    public void testSntrup761ServerRejectsTooShortPublicKey() {
++        assertTrue(BuiltinKEM.sntrup761.isSupported());
++
++        KeyEncapsulationMethod.Server server = BuiltinKEM.sntrup761.getServer();
++        try {
++            server.init(new byte[] { 0, 1, 2, 3 });
++            fail("Unexpected success initializing the server with a too-short public key");
++        } catch (IllegalArgumentException e) {
++            // expected - ignored
++        }
++    }
++
++    @Test
++    public void testSntrup761ServerKeepsTrailingBytesAfterThePublicKey() {
++        assertTrue(BuiltinKEM.sntrup761.isSupported());
++
++        KeyEncapsulationMethod.Client client = BuiltinKEM.sntrup761.getClient();
++        client.init();
++        byte[] clientPublicKey = client.getPublicKey();
++
++        byte[] extra = { 1, 2, 3, 4, 5 };
++        byte[] combined = Arrays.copyOf(clientPublicKey, clientPublicKey.length + extra.length);
++        System.arraycopy(extra, 0, combined, clientPublicKey.length, extra.length);
++
++        KeyEncapsulationMethod.Server server = BuiltinKEM.sntrup761.getServer();
++        byte[] remainder = server.init(combined);
++
++        assertArrayEquals("Trailing bytes after the public key were not preserved", extra, remainder);
++    }
++}
+diff --git a/sshd-core/src/test/java/org/apache/sshd/common/kex/Sntrup761x25519FactoryTest.java b/sshd-core/src/test/java/org/apache/sshd/common/kex/Sntrup761x25519FactoryTest.java
+new file mode 100644
+index 0000000..52ded1a
+--- /dev/null
++++ b/sshd-core/src/test/java/org/apache/sshd/common/kex/Sntrup761x25519FactoryTest.java
+@@ -0,0 +1,81 @@
++/*
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership. The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License. You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied. See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++
++package org.apache.sshd.common.kex;
++
++import org.apache.sshd.common.BaseBuilder;
++import org.apache.sshd.util.test.BaseTestSupport;
++import org.apache.sshd.util.test.NoIoTestCase;
++import org.junit.FixMethodOrder;
++import org.junit.Test;
++import org.junit.experimental.categories.Category;
++import org.junit.runners.MethodSorters;
++
++/**
++ * Verifies how {@link BuiltinDHFactories#sntrup761x25519} is wired into the rest of the KEX machinery: it is the
++ * client/server's preferred (first) offered algorithm, it is the only {@link BuiltinDHFactories} entry that reports a
++ * non-null {@link KeyEncapsulationMethod}, and its name matches the IANA/OpenSSH identifier the migration is supposed
++ * to introduce.
++ */
++@FixMethodOrder(MethodSorters.NAME_ASCENDING)
++@Category({ NoIoTestCase.class })
++public class Sntrup761x25519FactoryTest extends BaseTestSupport {
++    public Sntrup761x25519FactoryTest() {
++        super();
++    }
++
++    @Test
++    public void testFactoryName() {
++        assertEquals("sntrup761x25519-sha512@openssh.com", BuiltinDHFactories.sntrup761x25519.getName());
++    }
++
++    @Test
++    public void testIsFirstInDefaultPreference() {
++        assertFalse("DEFAULT_KEX_PREFERENCE is empty", BaseBuilder.DEFAULT_KEX_PREFERENCE.isEmpty());
++        assertSame(
++                "sntrup761x25519 is not the first (most preferred) default KEX",
++                BuiltinDHFactories.sntrup761x25519, BaseBuilder.DEFAULT_KEX_PREFERENCE.get(0));
++    }
++
++    @Test
++    public void testOnlySntrupFactoryHasKeyEncapsulation() throws Exception {
++        assertTrue(BuiltinDHFactories.sntrup761x25519.isSupported());
++
++        for (BuiltinDHFactories factory : BuiltinDHFactories.VALUES) {
++            if (!factory.isSupported() || factory.isGroupExchange()) {
++                continue;
++            }
++            AbstractDH dh = factory.create();
++            KeyEncapsulationMethod kem = dh.getKeyEncapsulation();
++            if (factory == BuiltinDHFactories.sntrup761x25519) {
++                assertSame(factory + " did not report the sntrup761 KEM", BuiltinKEM.sntrup761, kem);
++            } else {
++                assertNull(factory + " unexpectedly reports a key encapsulation method", kem);
++            }
++        }
++    }
++
++    @Test
++    public void testUsesSha512Digest() throws Exception {
++        assertTrue(BuiltinDHFactories.sntrup761x25519.isSupported());
++
++        AbstractDH dh = BuiltinDHFactories.sntrup761x25519.create();
++        assertEquals("SHA-512", dh.getHash().getAlgorithm());
++    }
++}

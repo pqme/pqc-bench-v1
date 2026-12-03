@@ -1,0 +1,23 @@
+languages: []
+bucket: native
+crypto_change:
+  before: [ECDH, X25519]
+  after: [ML-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: https://github.com/orion-rs/orion
+split_provenance:
+  upstream_base_commit: 9098eb14ecc2b8340d97c8e3e216ee1c75383948
+  upstream_gold_commit: 3b580e9ededacbb1d771fc10abcd617dc434b668
+  included: [ML-DSA]
+  excluded: []
+  notes: >-
+    Base is a synthetic prelude commit on top of upstream's parent: CI files removed,
+    plus the upstream commit's changes that aren't part of ML-DSA (typo fixes in hpke,
+    chacha20, generics and the ML-KEM docs, a reformatted import in hltypes,
+    secure_rand_bytes returning getrandom's error instead of panicking, and a
+    behaviour-preserving chunked SHAKE squeeze). Gold's tree equals the upstream
+    commit's minus CI files.
+problem_statement: Add ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS 204).

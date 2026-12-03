@@ -1,0 +1,43 @@
+diff --git a/tests/test_pqcbench_sntrup_kex.py b/tests/test_pqcbench_sntrup_kex.py
+new file mode 100644
+index 0000000..6c65b4f
+--- /dev/null
++++ b/tests/test_pqcbench_sntrup_kex.py
+@@ -0,0 +1,37 @@
++"""The sntrup761x25519-sha512@openssh.com key exchange between a client and a server"""
++
++import unittest
++
++from asyncssh.crypto import sntrup761_available
++from asyncssh.kex import get_kex_algs
++
++from .test_kex import _KexClientStub
++from .util import AsyncTestCase, asynctest
++
++ALG = b'sntrup761x25519-sha512@openssh.com'
++
++
++@unittest.skipUnless(sntrup761_available, 'SNTRUP761 not available')
++class TestPqcbenchSntrupKex(AsyncTestCase):
++    """Unit tests for the SNTRUP761 key exchange"""
++
++    def test_algorithm_is_registered(self):
++        """The algorithm is offered"""
++
++        self.assertIn(ALG, get_kex_algs())
++
++    @asynctest
++    async def test_client_and_server_agree(self):
++        """A client and a server derive the same key"""
++
++        client_conn, server_conn = _KexClientStub.make_pair(ALG)
++
++        try:
++            client_conn.start()
++            server_conn.start()
++
++            self.assertEqual((await client_conn.get_key()),
++                             (await server_conn.get_key()))
++        finally:
++            client_conn.close()
++            server_conn.close()

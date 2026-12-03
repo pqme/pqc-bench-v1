@@ -1,0 +1,35 @@
+diff --git a/packages/sdk/src/crypto.ts b/packages/sdk/src/crypto.ts
+index 794aab1..1ae5a1c 100644
+--- a/packages/sdk/src/crypto.ts
++++ b/packages/sdk/src/crypto.ts
+@@ -8,8 +8,7 @@
+  *       secp256k1  — ECDSA with public-key recovery, btcec's 65-byte
+  *                    compact-recoverable form ([27+recid+4] ‖ r ‖ s); carried
+  *                    by the recover envelope (0x03 ‖ scheme ‖ sig)
+- *       ML-DSA-44  — FIPS 204, deterministic, context "ngcore"
+- *       SLH-DSA-128s (SHAKE) — FIPS 205, deterministic, context "ngcore"
++ *       ML-DSA-44, SLH-DSA-128s — the standard (FIPS 204 / 205) signature
+  *     PQ signatures have no key recovery, so they travel in the full envelope
+  *     (0x01 ‖ scheme ‖ pubkey ‖ sig). FN-DSA-512 (Falcon) is declared by the
+  *     protocol but its keygen is not reproducible in pure JS (see fromSeed).
+@@ -200,8 +199,7 @@ export class KeyPair {
+    * Sign a 32-byte digest under this key's scheme:
+    *   - secp256k1: btcec's compact-recoverable 65-byte signature
+    *     header ‖ r(32) ‖ s(32), header = 27 + recovery + 4 (+4 = compressed).
+-   *   - ML-DSA-44 / SLH-DSA-128s: FIPS-standard deterministic signature with
+-   *     domain-separation context "ngcore".
++   *   - ML-DSA-44 / SLH-DSA-128s: the scheme's standard signature.
+    */
+   signHash(digest: Uint8Array): Uint8Array {
+     if (digest.length !== 32) throw new Error('digest must be 32 bytes');
+@@ -213,9 +211,8 @@ export class KeyPair {
+         return concatBytes(new Uint8Array([header]), compact);
+       }
+       case SigScheme.MLDSA44:
+-        return ml_dsa44.sign(digest, this.pqSecret!, { context: TX_DOMAIN_BYTES, extraEntropy: false });
+       case SigScheme.SLHDSA128:
+-        return slh_dsa_shake_128s.sign(digest, this.pqSecret!, { context: TX_DOMAIN_BYTES, extraEntropy: false });
++        throw new Error('unimplemented');
+       default:
+         throw new Error(`cannot sign with scheme 0x${this.scheme.toString(16)}`);
+     }

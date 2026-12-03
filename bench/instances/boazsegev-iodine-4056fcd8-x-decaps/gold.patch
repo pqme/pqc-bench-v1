@@ -1,0 +1,40 @@
+diff --git a/ext/iodine/iodine_crypto.h b/ext/iodine/iodine_crypto.h
+index 98ae9cf..63fa322 100644
+--- a/ext/iodine/iodine_crypto.h
++++ b/ext/iodine/iodine_crypto.h
+@@ -1095,11 +1095,31 @@ FIO_SFUNC VALUE iodine_crypto_x25519mlkem768_encapsulate(int argc,
+ FIO_SFUNC VALUE iodine_crypto_x25519mlkem768_decapsulate(int argc,
+                                                          VALUE *argv,
+                                                          VALUE self) {
++  fio_buf_info_s ct = FIO_BUF_INFO0;
++  fio_buf_info_s sk = FIO_BUF_INFO0;
++  iodine_rb2c_arg(argc,
++                  argv,
++                  IODINE_ARG_BUF(ct, 0, "ciphertext", 1),
++                  IODINE_ARG_BUF(sk, 0, "secret_key", 1));
++
++  if (ct.len != 1120)
++    rb_raise(rb_eArgError, "ciphertext must be 1120 bytes (got %zu)", ct.len);
++  if (sk.len != 2432)
++    rb_raise(rb_eArgError, "secret_key must be 2432 bytes (got %zu)", sk.len);
++
++  uint8_t ss[64];
++  int result = fio_x25519mlkem768_decaps(ss,
++                                         (const uint8_t *)ct.buf,
++                                         (const uint8_t *)sk.buf);
++  if (result != 0)
++    rb_raise(rb_eRuntimeError,
++             "Decapsulation failed (invalid key or ciphertext)");
++
++  VALUE shared_secret = rb_str_new((const char *)ss, 64);
++  /* Clear shared secret from stack */
++  fio_memset(ss, 0, 64);
++  return shared_secret;
+-  (void)argc;
+-  (void)argv;
+   (void)self;
+-  rb_raise(rb_eNotImpError, "not implemented");
+-  return Qnil;
+ }
+ 
+ /* *****************************************************************************

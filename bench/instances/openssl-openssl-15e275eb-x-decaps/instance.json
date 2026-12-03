@@ -1,0 +1,66 @@
+{
+  "id": "openssl-openssl-15e275eb-x-decaps",
+  "repo_url": "https://github.com/pqme/openssl___openssl",
+  "languages": [
+    "c"
+  ],
+  "base_commit": "95a3662626602c7298170849819e02002b7add42",
+  "gold_commit": "15e275eb3081ad358af050eb8ae4b0f37ee00e40",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../openssl-openssl-15e275eb/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add ML-KEM-768.\n\nMost of this change is already in the repository. What is missing is the `decaps` part. The ML-KEM-768 decapsulation (FIPS 203 Algorithm 18): `mlkem_decap` in `crypto/mlkem/mlkem768.c`, which `ossl_mlkem768_decap` calls. It recovers the shared secret from a ciphertext, and for a tampered one of the right length returns the implicit-rejection secret derived from the private key and the ciphertext, selecting between the two in constant time. Its functions are in place as stubs that do nothing useful yet (typically they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "native",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "openssl#30-test_evp_extra",
+    "openssl#mlkem_internal_test",
+    "pqcbench#pqcbench_mlkem_decaps"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "openssl#02-test_internal_keymgmt",
+    "openssl#02-test_internal_provider",
+    "openssl#04-test_encoder_decoder",
+    "openssl#04-test_provfetch",
+    "openssl#04-test_provider",
+    "openssl#04-test_provider_pkey",
+    "openssl#30-test_evp",
+    "openssl#30-test_evp_byname",
+    "openssl#30-test_evp_fetch_prov",
+    "openssl#30-test_evp_libctx",
+    "openssl#30-test_evp_pkey_dhkem",
+    "openssl#30-test_evp_pkey_provided",
+    "openssl#70-test_tls13hrr",
+    "openssl#70-test_tls13kexmodes",
+    "openssl#80-test_ssl_new",
+    "openssl#90-test_sslapi"
+  ],
+  "crypto_change": {
+    "before": [
+      "DH",
+      "ECDH",
+      "X25519",
+      "X448"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/openssl___openssl/compare/95a3662626602c7298170849819e02002b7add42...15e275eb3081ad358af050eb8ae4b0f37ee00e40",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": "openssl-openssl-15e275eb",
+  "component": "decaps",
+  "component_role": "decaps",
+  "hole_patch_path": "../openssl-openssl-15e275eb/holes/decaps.patch",
+  "discovery_fingerprint": "b09a521a66d8bfb4f0d397a6b29f4eed1a1897988b009d34b7a486d173448348",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

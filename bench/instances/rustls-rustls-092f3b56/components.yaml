@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The client's key generation, `SupportedKxGroup::start` of `X25519Kyber768Draft00`: it
+      generates an X25519 key pair and a Kyber768 key pair and returns an active key exchange
+      whose public key is the X25519 share followed by the Kyber768 encapsulation key.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The server's encapsulation, `SupportedKxGroup::start_and_complete` of
+      `X25519Kyber768Draft00`: it parses the client's combined key share, completes X25519,
+      encapsulates to the Kyber768 key, and returns the combined ciphertext (X25519 share
+      followed by the Kyber768 ciphertext) and the combined shared secret.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The client's decapsulation, `ActiveKeyExchange::complete` of the key exchange that `start`
+      returns: it parses the server's combined ciphertext, completes X25519, decapsulates the
+      Kyber768 ciphertext, and returns the combined shared secret.
+    hole_patch_path: holes/decaps.patch

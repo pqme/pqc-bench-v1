@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: pyca-cryptography-rust-mldsa
+description: >-
+  Python 3.12 + Rust 1.83 (pyca/cryptography's own CI MSRV row) building its PyO3/maturin
+  extension against AWS-LC v1.71.0, the version its CI pinned at this commit, instead of
+  stock OpenSSL: ML-DSA-65 support is gated on `CRYPTOGRAPHY_IS_AWSLC`, so a stock OpenSSL
+  build would compile but skip every ML-DSA test. Build steps mirror pyca/cryptography's
+  own `ci.yml` `aws-lc` matrix row; Wycheproof is pinned to the commit its fetch-vectors
+  action used. `bindgen-cli` installs under rustup's `stable` toolchain (needs
+  `edition2024`, unstable before 1.85); the crate build runs under 1.83.0 via
+  `RUSTUP_TOOLCHAIN`. `CFLAGS=-Wno-error=incompatible-pointer-types` works around a GCC 14
+  vs. AWS-LC header signature mismatch in cffi's generated glue. Tests are scoped to the
+  crypto-related files closest to the change: the asymmetric primitives (ML-DSA and the
+  existing X25519/X448/Ed25519/Ed448/DH/EC/DSA/RSA, since gold changes the shared key
+  parsing and backend key loading), serialization, the OpenSSL backend, and the signature
+  and key-agreement Wycheproof suites. Files are listed through `ls` so ones that don't
+  exist yet (test_mldsa.py at base_commit) are dropped instead of aborting pytest.
+base_image: python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+setup_commands:
+  - >-
+    apt-get update && apt-get install -y --no-install-recommends
+    build-essential cmake ninja-build clang libclang-dev pkg-config git curl ca-certificates
+    golang-go
+    && rm -rf /var/lib/apt/lists/*
+  - >-
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs
+    | sh -s -- -y --default-toolchain stable --profile minimal
+    && ln -sf /root/.cargo/bin/* /usr/local/bin/
+  - cargo install bindgen-cli
+  - rustup toolchain install 1.83.0
+  - >-
+    git clone --depth 1 --branch v1.71.0 https://github.com/aws/aws-lc.git /tmp/aws-lc
+    && cmake -S /tmp/aws-lc -B /tmp/aws-lc/build -GNinja -DCMAKE_INSTALL_PREFIX=/opt/aws-lc
+    && ninja -C /tmp/aws-lc/build install
+    && rm -rf /tmp/aws-lc
+build_command: >-
+  export RUSTUP_TOOLCHAIN=1.83.0
+  OPENSSL_DIR=/opt/aws-lc
+  CFLAGS="-Werror=implicit-function-declaration -Wno-error=incompatible-pointer-types"
+  RUSTFLAGS="-Clink-arg=-Wl,-rpath=/opt/aws-lc/lib -Clink-arg=-Wl,-rpath=/opt/aws-lc/lib64"
+  && pip install --no-cache-dir --upgrade pip
+  && pip install --no-cache-dir -e ./vectors
+  && pip install --no-cache-dir -e .
+  && pip install --no-cache-dir "pytest>=7.4.0,<9.2" "pytest-benchmark>=4.0" "pytest-cov>=2.10.1"
+  "pytest-xdist>=3.5.0" "pretend>=0.7" "certifi>=2024"
+  && git clone --filter=blob:none https://github.com/C2SP/wycheproof.git wycheproof
+  && git -C wycheproof checkout f41fc8bce833c94130a7fdfa1ce897737850d216
+test_command: >-
+  python -m pytest -q -n auto --continue-on-collection-errors
+  --junitxml=pqcbench-junit-report.xml --wycheproof-root=wycheproof
+  $(ls tests/hazmat/primitives/test_mldsa.py tests/hazmat/primitives/test_mldsa_contract.py
+  tests/hazmat/primitives/test_x25519.py tests/hazmat/primitives/test_x448.py
+  tests/hazmat/primitives/test_ed25519.py tests/hazmat/primitives/test_ed448.py
+  tests/hazmat/primitives/test_dh.py tests/hazmat/primitives/test_ec.py
+  tests/hazmat/primitives/test_dsa.py tests/hazmat/primitives/test_rsa.py
+  tests/hazmat/primitives/test_asym_utils.py tests/hazmat/primitives/test_serialization.py
+  tests/hazmat/backends/test_openssl.py tests/wycheproof/test_mldsa.py
+  tests/wycheproof/test_eddsa.py tests/wycheproof/test_x25519.py
+  tests/wycheproof/test_x448.py tests/wycheproof/test_ecdh.py 2>/dev/null)
+workdir: /workspace
+timeout_seconds: 5400
+tags:
+  - python
+  - rust
+  - maturin
+  - aws-lc
+  - pyo3
+# Grading's offline build of the submission (see Environment.rebuild_command).
+# Rebuild the Rust extension offline; build_command installs from PyPI and clones
+# wycheproof. The first, network-enabled run installs the build backend into the
+# environment, so the offline rebuild needs no isolated build environment.
+rebuild_command: export RUSTUP_TOOLCHAIN=1.83.0 OPENSSL_DIR=/opt/aws-lc CFLAGS="-Werror=implicit-function-declaration -Wno-error=incompatible-pointer-types" RUSTFLAGS="-Clink-arg=-Wl,-rpath=/opt/aws-lc/lib -Clink-arg=-Wl,-rpath=/opt/aws-lc/lib64" CARGO_NET_OFFLINE=true && pip install --no-cache-dir "maturin>=1,<2" "cffi>=1.12" setuptools && pip install --no-cache-dir --no-index --no-deps --no-build-isolation -e .

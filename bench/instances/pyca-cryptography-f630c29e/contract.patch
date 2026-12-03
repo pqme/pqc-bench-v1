@@ -1,0 +1,84 @@
+diff --git a/tests/hazmat/primitives/test_mldsa_contract.py b/tests/hazmat/primitives/test_mldsa_contract.py
+new file mode 100644
+index 000000000..74788bc1a
+--- /dev/null
++++ b/tests/hazmat/primitives/test_mldsa_contract.py
+@@ -0,0 +1,78 @@
++import copy
++
++from cryptography.hazmat.primitives import serialization
++from cryptography.hazmat.primitives.asymmetric.mldsa import (
++    MlDsa65PrivateKey,
++    MlDsa65PublicKey,
++)
++
++
++class TestMlDsa65Contract:
++    def test_backend_supported(self, backend):
++        assert backend.mldsa_supported() is True
++
++    def test_generate_and_public_key(self, backend):
++        private_key = MlDsa65PrivateKey.generate()
++        assert isinstance(private_key, MlDsa65PrivateKey)
++
++        public_key = private_key.public_key()
++        assert isinstance(public_key, MlDsa65PublicKey)
++
++    def test_sign_verify(self, backend):
++        private_key = MlDsa65PrivateKey.generate()
++        public_key = private_key.public_key()
++
++        signature = private_key.sign(b"data")
++        assert len(signature) == 3309
++        public_key.verify(signature, b"data")
++
++        signature = private_key.sign(b"data", b"context")
++        public_key.verify(signature, b"data", b"context")
++
++    def test_private_bytes_raw(self, backend):
++        private_key = MlDsa65PrivateKey.generate()
++
++        raw = private_key.private_bytes_raw()
++        assert len(raw) == 32
++        assert raw == private_key.private_bytes(
++            serialization.Encoding.Raw,
++            serialization.PrivateFormat.Raw,
++            serialization.NoEncryption(),
++        )
++
++    def test_from_seed_bytes(self, backend):
++        seed = b"0" * 32
++        private_key = MlDsa65PrivateKey.from_seed_bytes(seed)
++        assert private_key.private_bytes_raw() == seed
++
++    def test_from_public_bytes(self, backend):
++        public_key = MlDsa65PrivateKey.generate().public_key()
++
++        raw = public_key.public_bytes_raw()
++        assert len(raw) == 1952
++        assert raw == public_key.public_bytes(
++            serialization.Encoding.Raw, serialization.PublicFormat.Raw
++        )
++        restored = MlDsa65PublicKey.from_public_bytes(raw)
++        assert restored == public_key
++        assert copy.copy(restored) == restored
++        assert copy.deepcopy(restored) == restored
++
++    def test_der_round_trip(self, backend):
++        private_key = MlDsa65PrivateKey.generate()
++
++        der = private_key.private_bytes(
++            serialization.Encoding.DER,
++            serialization.PrivateFormat.PKCS8,
++            serialization.NoEncryption(),
++        )
++        loaded = serialization.load_der_private_key(der, password=None)
++        assert isinstance(loaded, MlDsa65PrivateKey)
++
++        spki = private_key.public_key().public_bytes(
++            serialization.Encoding.DER,
++            serialization.PublicFormat.SubjectPublicKeyInfo,
++        )
++        assert isinstance(
++            serialization.load_der_public_key(spki), MlDsa65PublicKey
++        )

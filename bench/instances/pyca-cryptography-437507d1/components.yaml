@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-KEM-768 key derivation from a 64-byte seed on AWS-LC: `new_raw_private_key` in
+      `src/rust/cryptography-openssl/src/mlkem.rs`, which `MLKEM768PrivateKey.generate`,
+      `MLKEM768PrivateKey.from_seed_bytes` and the loading of a PKCS#8 private key call. The key
+      derived from a seed must be ML-KEM-768's, and a seed of the wrong length is refused.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The ML-KEM-768 encapsulation on AWS-LC: `encapsulate` in
+      `src/rust/cryptography-openssl/src/mlkem.rs`, which `MLKEM768PublicKey.encapsulate` calls.
+      It returns the ciphertext (1088 bytes) and the shared secret (32 bytes) for a public key.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The ML-KEM-768 decapsulation on AWS-LC: `decapsulate` in
+      `src/rust/cryptography-openssl/src/mlkem.rs`, which `MLKEM768PrivateKey.decapsulate` calls.
+      It returns the 32-byte shared secret for a private key and a ciphertext, including the
+      secret for a ciphertext that is not valid.
+    hole_patch_path: holes/decaps.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The serialization of ML-KEM-768 keys (RFC 9935): the PKCS#8 private key (seed form) and the
+      SubjectPublicKeyInfo public key, in `src/rust/cryptography-key-parsing/src/pkcs8.rs`
+      (`mlkem_seed_from_pkey`, `parse_private_key`, `serialize_private_key`) and `spki.rs`
+      (`parse_public_key`, `serialize_public_key`). `private_bytes` and `public_bytes` in PEM and
+      DER, `load_*_private_key` and `load_*_public_key`, and `private_bytes_raw` (the seed) must
+      round-trip.
+    hole_patch_path: holes/key-encoding.patch
+  - id: api
+    role: api
+    description: >-
+      The Python-facing ML-KEM-768 key classes (`MLKEM768PrivateKey`, `MLKEM768PublicKey`) in
+      `src/rust/src/backend/mlkem.rs`, over the AWS-LC primitives and the key parsing, which are
+      provided. Key generation, loading from a 64-byte seed or a 1184-byte public key (any other
+      length is a `ValueError`), `encapsulate` returning the shared secret and then the
+      ciphertext, `decapsulate` (an invalid ciphertext is a `ValueError`), the raw and PEM/DER
+      serialization entry points (`private_bytes` with Raw/Raw/NoEncryption returns the seed),
+      public key equality and copying.
+    hole_patch_path: holes/api.patch

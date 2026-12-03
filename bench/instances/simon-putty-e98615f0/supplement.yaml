@@ -1,0 +1,10 @@
+languages: []
+bucket: native
+crypto_change:
+  before: [DH, ECDH, X25519]
+  after: [ML-KEM]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+problem_statement: Add native ML-KEM-512, ML-KEM-768 and ML-KEM-1024, and their hybrid key exchanges.

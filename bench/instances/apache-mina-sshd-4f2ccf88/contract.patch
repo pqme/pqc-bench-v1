@@ -1,0 +1,83 @@
+diff --git a/sshd-core/src/test/java/org/apache/sshd/common/kex/Sntrup761ContractTest.java b/sshd-core/src/test/java/org/apache/sshd/common/kex/Sntrup761ContractTest.java
+new file mode 100644
+index 0000000..d3873dc
+--- /dev/null
++++ b/sshd-core/src/test/java/org/apache/sshd/common/kex/Sntrup761ContractTest.java
+@@ -0,0 +1,77 @@
++/*
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership. The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License. You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied. See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++
++package org.apache.sshd.common.kex;
++
++import org.apache.sshd.common.BaseBuilder;
++import org.junit.Assert;
++import org.junit.Test;
++
++public class Sntrup761ContractTest {
++
++    public Sntrup761ContractTest() {
++        super();
++    }
++
++    @Test
++    public void testNames() {
++        Assert.assertEquals("sntrup761", BuiltinKEM.sntrup761.getName());
++        Assert.assertEquals("sntrup761x25519-sha512@openssh.com", BuiltinDHFactories.sntrup761x25519.getName());
++    }
++
++    @Test
++    public void testPreferredFirst() {
++        Assert.assertSame(BuiltinDHFactories.sntrup761x25519, BaseBuilder.DEFAULT_KEX_PREFERENCE.get(0));
++    }
++
++    @Test
++    public void testKeyEncapsulationWiring() throws Exception {
++        AbstractDH dh = BuiltinDHFactories.sntrup761x25519.create();
++        Assert.assertSame(BuiltinKEM.sntrup761, dh.getKeyEncapsulation());
++    }
++
++    @Test
++    public void testClientServerRoundTrip() {
++        KeyEncapsulationMethod.Client client = BuiltinKEM.sntrup761.getClient();
++        client.init();
++        byte[] publicKey = client.getPublicKey();
++
++        KeyEncapsulationMethod.Server server = BuiltinKEM.sntrup761.getServer();
++        byte[] remainder = server.init(publicKey);
++        Assert.assertEquals(0, remainder.length);
++
++        byte[] encapsulation = server.getEncapsulation();
++        Assert.assertEquals(client.getEncapsulationLength(), encapsulation.length);
++
++        byte[] secret = client.extractSecret(encapsulation);
++        Assert.assertArrayEquals(server.getSecret(), secret);
++    }
++
++    @Test(expected = IllegalArgumentException.class)
++    public void testClientRejectsWrongLength() {
++        KeyEncapsulationMethod.Client client = BuiltinKEM.sntrup761.getClient();
++        client.init();
++        client.extractSecret(new byte[0]);
++    }
++
++    @Test(expected = IllegalArgumentException.class)
++    public void testServerRejectsTooShortPublicKey() {
++        BuiltinKEM.sntrup761.getServer().init(new byte[0]);
++    }
++}

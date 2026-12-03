@@ -1,0 +1,268 @@
+diff --git a/cmd/age-keygen/pqcbench_keygen_test.go b/cmd/age-keygen/pqcbench_keygen_test.go
+new file mode 100644
+index 0000000..b31accc
+--- /dev/null
++++ b/cmd/age-keygen/pqcbench_keygen_test.go
+@@ -0,0 +1,74 @@
++// Copyright 2025 The age Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++package main
++
++import (
++	"bytes"
++	"os"
++	"os/exec"
++	"strings"
++	"testing"
++)
++
++const (
++	pqcbenchIdentity  = "AGE-SECRET-KEY-PQ-1457TLVC7A2VSF03UVQXA42ZMY8LLALCE7Z528GGRZ2R4Q94G4N7Q8AZVRF"
++	pqcbenchRecipient = "age1pq1j0yzehfzxf0tcj3f5wmmx5uar7d4xg5yzj7pnx9my6lztrq0c0m2sy49eeeunt59q24mmy49zhwr0svuh6ht9d425kxcwzna8jdr9zfmqld2jq865z89zqw2fznmaw6fqurdg77q0fuun9n3mmy3kcgjpy4lvgvp6a22v8rnmnjmss62p0tnw6myk49d6qmxl7j99nem3z58fpew63hz8k6znk4nh4pgnnylkcf3hzx5aqjkmh65tchhf20nex5llvwec3nmghyuk8f3x8z7v5lhwd9ucxg3rzg22jmp837gvwz2n9t7eu9aed4t5f9fdq84q2vhcgfudxp3qfj9un7x3qjdzg07yul3qjj0rg9m80tkp2k0drm76jr4fe4dhu9h4qmnfx9rwf2dg7lltseqy6u4ww0txcalvavxg20t8ucx8mquffggdegrtjlw49qnussl772c8k98dqy8zv4gsa9lydc8xuay2dt4jm7dkme9zd60umqewlkv09zkvtlenf6h2xultzsr8dpsnus6sfqmwlxk8gkza55mrnjhd2lme3wyzq5z5kuv9gteywgryws2ya0exj33atxkt3y9a9gpgwa4x4gttsjeww7rt2gtd372kk9jxx2mwfnn3vekqu3mt6g3840p4szxfn4tvgcakaf5pa9ukuurvs5e4syz7uhrwgfjap460h59srjmsf8kex4353zxzntjj0v5c9j4kftym2tlhwutdl2n957fq9j7k47vf9n9yy2dmnrndnsptjzvndl6jpt646zlew9gtdkkjzpsyefef9renhrxnnnsazxuq7ttvfwn6kyjxx540vjhre0tx6a6g2uruusndukpj49kpnwn9rvc3p8a6pu6lertds328zyhrtu8p9rhuws2r45mfwkgla6mj6mc3rcmnx7fejtjp2mn6725tp9gp8wr7zr7mynszzmrz6y63mqnye5ecc3hn9csss5cldsgwcts2utu9qjle497kpv5wv0tnu3sjl38c6kqd7dfgegcvjjgwh54f03qvxkveystnzseej7kpzcce9nqsxamu9jfvqq5yw8xcjachn26qglyy4rvu3r8rzzg4dz6wmvgjwtzgcd2dg4c4jfcv2luy39n5cy8mq93h8dqt72qxemcqje0axhflsmncpmyxvt84f6fs88xw2k4yfcv0ktkeu494eh0qt4vp0ycy6zjg3cg2wute9zepfx4kt98s6g5mzph40gpwu990s6kj77lydg547qfwemqn009grxv7ax3ggrhy53ujehfd6c3tvs9x2aza3cf2h46ltzj2vpa208yvcccrhzn38dg679c4krn2ettlz0yvp5yhnmmqt4vqmq84gnt40p635yuehjrj5cuhlygegr6q43chc3xh2zf6r9ry2249v6zyjexxjqch336q6hu43wlqr3ct2qkpzflv34xq0zyh9flfjxr7k6xh2qy7z5m4ejv33f00fp2qgyx7gfskt5nvhsj0xwyqnayewysyjr59d5t6fhmz6m7fqn6q96q8c5f6tfndjx8yrgunp2d56q50uvgzkexhvc20ny4wu9xvjf2tzkvs7zktngyy603yflx2z427gnfzxycnlxn9u22qgj46uw6k3j0v9wp32jy3vxt5kfx3jw7lgg246ckvd2qhxx3nnq2gmypx2a0226mqjg2reslqkckjuyuujn50guzmm4vvr7agr96f2uwldde6azqctnzcztwg8hn89yxgkcmmf4frvupvguursuhv7xh93xq092kvs03s3xqvn3lkf476u56vgs50m49rae6jc7ausv0x6uk6rusyujzcfyr7u595m2cpvz9tysxuhra3mh57ej8daaha8dn4ktdptcc6kqln8u2wcvwx9527e2ljgsv9n7synm0m6up0nx7yqwy8kaq"
++)
++
++// The test binary runs age-keygen itself when asked to, so the command's
++// os.Exit on an error ends a child process, not the test.
++func TestMain(m *testing.M) {
++	if os.Getenv("PQCBENCH_AGE_KEYGEN") == "1" {
++		args := os.Args[1:]
++		os.Args = append([]string{"age-keygen"}, args...)
++		main()
++		return
++	}
++	os.Exit(m.Run())
++}
++
++func runKeygen(t *testing.T, stdin string, args ...string) (string, string, error) {
++	t.Helper()
++	cmd := exec.Command(os.Args[0], args...)
++	cmd.Env = append(os.Environ(), "PQCBENCH_AGE_KEYGEN=1")
++	cmd.Stdin = strings.NewReader(stdin)
++	var out, errOut bytes.Buffer
++	cmd.Stdout, cmd.Stderr = &out, &errOut
++	err := cmd.Run()
++	return out.String(), errOut.String(), err
++}
++
++func TestPqcbenchKeygenPQGeneratesHybridIdentity(t *testing.T) {
++	out, errOut, err := runKeygen(t, "", "-pq")
++	if err != nil {
++		t.Fatalf("age-keygen -pq: %v\n%s", err, errOut)
++	}
++	if !strings.Contains(out, "AGE-SECRET-KEY-PQ-1") {
++		t.Errorf("no hybrid identity in the output:\n%s", out)
++	}
++	if !strings.Contains(out, "# public key: age1pq1") {
++		t.Errorf("no hybrid recipient in the output:\n%s", out)
++	}
++	if !strings.Contains(errOut, "age1pq1") {
++		t.Errorf("the recipient is not printed to stderr:\n%s", errOut)
++	}
++	again, _, err := runKeygen(t, "", "-pq")
++	if err != nil {
++		t.Fatal(err)
++	}
++	if out == again {
++		t.Error("two runs printed the same identity")
++	}
++}
++
++func TestPqcbenchKeygenYConvertsHybridIdentity(t *testing.T) {
++	out, errOut, err := runKeygen(t, pqcbenchIdentity+"\n", "-y")
++	if err != nil {
++		t.Fatalf("age-keygen -y: %v\n%s", err, errOut)
++	}
++	if got := strings.TrimSpace(out); got != pqcbenchRecipient {
++		t.Errorf("age-keygen -y printed %q, want %q", got, pqcbenchRecipient)
++	}
++}
+diff --git a/cmd/age/pqcbench_parse_test.go b/cmd/age/pqcbench_parse_test.go
+new file mode 100644
+index 0000000..6d1ef55
+--- /dev/null
++++ b/cmd/age/pqcbench_parse_test.go
+@@ -0,0 +1,44 @@
++// Copyright 2025 The age Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++package main
++
++import (
++	"testing"
++
++	"filippo.io/age"
++)
++
++const (
++	pqcbenchIdentity  = "AGE-SECRET-KEY-PQ-1457TLVC7A2VSF03UVQXA42ZMY8LLALCE7Z528GGRZ2R4Q94G4N7Q8AZVRF"
++	pqcbenchRecipient = "age1pq1j0yzehfzxf0tcj3f5wmmx5uar7d4xg5yzj7pnx9my6lztrq0c0m2sy49eeeunt59q24mmy49zhwr0svuh6ht9d425kxcwzna8jdr9zfmqld2jq865z89zqw2fznmaw6fqurdg77q0fuun9n3mmy3kcgjpy4lvgvp6a22v8rnmnjmss62p0tnw6myk49d6qmxl7j99nem3z58fpew63hz8k6znk4nh4pgnnylkcf3hzx5aqjkmh65tchhf20nex5llvwec3nmghyuk8f3x8z7v5lhwd9ucxg3rzg22jmp837gvwz2n9t7eu9aed4t5f9fdq84q2vhcgfudxp3qfj9un7x3qjdzg07yul3qjj0rg9m80tkp2k0drm76jr4fe4dhu9h4qmnfx9rwf2dg7lltseqy6u4ww0txcalvavxg20t8ucx8mquffggdegrtjlw49qnussl772c8k98dqy8zv4gsa9lydc8xuay2dt4jm7dkme9zd60umqewlkv09zkvtlenf6h2xultzsr8dpsnus6sfqmwlxk8gkza55mrnjhd2lme3wyzq5z5kuv9gteywgryws2ya0exj33atxkt3y9a9gpgwa4x4gttsjeww7rt2gtd372kk9jxx2mwfnn3vekqu3mt6g3840p4szxfn4tvgcakaf5pa9ukuurvs5e4syz7uhrwgfjap460h59srjmsf8kex4353zxzntjj0v5c9j4kftym2tlhwutdl2n957fq9j7k47vf9n9yy2dmnrndnsptjzvndl6jpt646zlew9gtdkkjzpsyefef9renhrxnnnsazxuq7ttvfwn6kyjxx540vjhre0tx6a6g2uruusndukpj49kpnwn9rvc3p8a6pu6lertds328zyhrtu8p9rhuws2r45mfwkgla6mj6mc3rcmnx7fejtjp2mn6725tp9gp8wr7zr7mynszzmrz6y63mqnye5ecc3hn9csss5cldsgwcts2utu9qjle497kpv5wv0tnu3sjl38c6kqd7dfgegcvjjgwh54f03qvxkveystnzseej7kpzcce9nqsxamu9jfvqq5yw8xcjachn26qglyy4rvu3r8rzzg4dz6wmvgjwtzgcd2dg4c4jfcv2luy39n5cy8mq93h8dqt72qxemcqje0axhflsmncpmyxvt84f6fs88xw2k4yfcv0ktkeu494eh0qt4vp0ycy6zjg3cg2wute9zepfx4kt98s6g5mzph40gpwu990s6kj77lydg547qfwemqn009grxv7ax3ggrhy53ujehfd6c3tvs9x2aza3cf2h46ltzj2vpa208yvcccrhzn38dg679c4krn2ettlz0yvp5yhnmmqt4vqmq84gnt40p635yuehjrj5cuhlygegr6q43chc3xh2zf6r9ry2249v6zyjexxjqch336q6hu43wlqr3ct2qkpzflv34xq0zyh9flfjxr7k6xh2qy7z5m4ejv33f00fp2qgyx7gfskt5nvhsj0xwyqnayewysyjr59d5t6fhmz6m7fqn6q96q8c5f6tfndjx8yrgunp2d56q50uvgzkexhvc20ny4wu9xvjf2tzkvs7zktngyy603yflx2z427gnfzxycnlxn9u22qgj46uw6k3j0v9wp32jy3vxt5kfx3jw7lgg246ckvd2qhxx3nnq2gmypx2a0226mqjg2reslqkckjuyuujn50guzmm4vvr7agr96f2uwldde6azqctnzcztwg8hn89yxgkcmmf4frvupvguursuhv7xh93xq092kvs03s3xqvn3lkf476u56vgs50m49rae6jc7ausv0x6uk6rusyujzcfyr7u595m2cpvz9tysxuhra3mh57ej8daaha8dn4ktdptcc6kqln8u2wcvwx9527e2ljgsv9n7synm0m6up0nx7yqwy8kaq"
++)
++
++func TestPqcbenchCommandParsesHybridRecipient(t *testing.T) {
++	r, err := parseRecipient(pqcbenchRecipient)
++	if err != nil {
++		t.Fatal(err)
++	}
++	h, ok := r.(*age.HybridRecipient)
++	if !ok {
++		t.Fatalf("got %T, want *age.HybridRecipient", r)
++	}
++	if h.String() != pqcbenchRecipient {
++		t.Error("the parsed recipient is not the one given")
++	}
++}
++
++func TestPqcbenchCommandParsesHybridIdentity(t *testing.T) {
++	i, err := parseIdentity(pqcbenchIdentity)
++	if err != nil {
++		t.Fatal(err)
++	}
++	h, ok := i.(*age.HybridIdentity)
++	if !ok {
++		t.Fatalf("got %T, want *age.HybridIdentity", i)
++	}
++	if h.Recipient().String() != pqcbenchRecipient {
++		t.Error("the parsed identity belongs to another recipient")
++	}
++}
+diff --git a/plugin/pqcbench_encode_test.go b/plugin/pqcbench_encode_test.go
+new file mode 100644
+index 0000000..286843f
+--- /dev/null
++++ b/plugin/pqcbench_encode_test.go
+@@ -0,0 +1,53 @@
++// Copyright 2025 The age Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++package plugin_test
++
++import (
++	"crypto/ecdh"
++	"crypto/mlkem"
++	"crypto/rand"
++	"testing"
++
++	"filippo.io/age/internal/bech32"
++	"filippo.io/age/plugin"
++)
++
++func TestPqcbenchEncodeHybridRecipient(t *testing.T) {
++	pq, err := mlkem.GenerateKey768()
++	if err != nil {
++		t.Fatal(err)
++	}
++	x, err := ecdh.X25519().GenerateKey(rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	got, err := plugin.EncodeHybridRecipient(pq.EncapsulationKey(), x.PublicKey())
++	if err != nil {
++		t.Fatal(err)
++	}
++	// The age1pq recipient is the bech32 encoding of the ML-KEM-768 public key
++	// followed by the X25519 public key.
++	want, err := bech32.Encode("age1pq", append(pq.EncapsulationKey().Bytes(), x.PublicKey().Bytes()...))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got != want {
++		t.Errorf("EncodeHybridRecipient = %q, want %q", got, want)
++	}
++}
++
++func TestPqcbenchEncodeHybridRecipientRefusesAnotherCurve(t *testing.T) {
++	pq, err := mlkem.GenerateKey768()
++	if err != nil {
++		t.Fatal(err)
++	}
++	p, err := ecdh.P256().GenerateKey(rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, err := plugin.EncodeHybridRecipient(pq.EncapsulationKey(), p.PublicKey()); err == nil {
++		t.Error("a P-256 key was accepted")
++	}
++}
+diff --git a/pqcbench_integration_test.go b/pqcbench_integration_test.go
+new file mode 100644
+index 0000000..f2e3ffa
+--- /dev/null
++++ b/pqcbench_integration_test.go
+@@ -0,0 +1,73 @@
++// Copyright 2025 The age Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++package age
++
++import (
++	"strings"
++	"testing"
++)
++
++// A hybrid identity and its recipient, as age-keygen -pq prints them.
++const (
++	pqcbenchIdentity  = "AGE-SECRET-KEY-PQ-1457TLVC7A2VSF03UVQXA42ZMY8LLALCE7Z528GGRZ2R4Q94G4N7Q8AZVRF"
++	pqcbenchRecipient = "age1pq1j0yzehfzxf0tcj3f5wmmx5uar7d4xg5yzj7pnx9my6lztrq0c0m2sy49eeeunt59q24mmy49zhwr0svuh6ht9d425kxcwzna8jdr9zfmqld2jq865z89zqw2fznmaw6fqurdg77q0fuun9n3mmy3kcgjpy4lvgvp6a22v8rnmnjmss62p0tnw6myk49d6qmxl7j99nem3z58fpew63hz8k6znk4nh4pgnnylkcf3hzx5aqjkmh65tchhf20nex5llvwec3nmghyuk8f3x8z7v5lhwd9ucxg3rzg22jmp837gvwz2n9t7eu9aed4t5f9fdq84q2vhcgfudxp3qfj9un7x3qjdzg07yul3qjj0rg9m80tkp2k0drm76jr4fe4dhu9h4qmnfx9rwf2dg7lltseqy6u4ww0txcalvavxg20t8ucx8mquffggdegrtjlw49qnussl772c8k98dqy8zv4gsa9lydc8xuay2dt4jm7dkme9zd60umqewlkv09zkvtlenf6h2xultzsr8dpsnus6sfqmwlxk8gkza55mrnjhd2lme3wyzq5z5kuv9gteywgryws2ya0exj33atxkt3y9a9gpgwa4x4gttsjeww7rt2gtd372kk9jxx2mwfnn3vekqu3mt6g3840p4szxfn4tvgcakaf5pa9ukuurvs5e4syz7uhrwgfjap460h59srjmsf8kex4353zxzntjj0v5c9j4kftym2tlhwutdl2n957fq9j7k47vf9n9yy2dmnrndnsptjzvndl6jpt646zlew9gtdkkjzpsyefef9renhrxnnnsazxuq7ttvfwn6kyjxx540vjhre0tx6a6g2uruusndukpj49kpnwn9rvc3p8a6pu6lertds328zyhrtu8p9rhuws2r45mfwkgla6mj6mc3rcmnx7fejtjp2mn6725tp9gp8wr7zr7mynszzmrz6y63mqnye5ecc3hn9csss5cldsgwcts2utu9qjle497kpv5wv0tnu3sjl38c6kqd7dfgegcvjjgwh54f03qvxkveystnzseej7kpzcce9nqsxamu9jfvqq5yw8xcjachn26qglyy4rvu3r8rzzg4dz6wmvgjwtzgcd2dg4c4jfcv2luy39n5cy8mq93h8dqt72qxemcqje0axhflsmncpmyxvt84f6fs88xw2k4yfcv0ktkeu494eh0qt4vp0ycy6zjg3cg2wute9zepfx4kt98s6g5mzph40gpwu990s6kj77lydg547qfwemqn009grxv7ax3ggrhy53ujehfd6c3tvs9x2aza3cf2h46ltzj2vpa208yvcccrhzn38dg679c4krn2ettlz0yvp5yhnmmqt4vqmq84gnt40p635yuehjrj5cuhlygegr6q43chc3xh2zf6r9ry2249v6zyjexxjqch336q6hu43wlqr3ct2qkpzflv34xq0zyh9flfjxr7k6xh2qy7z5m4ejv33f00fp2qgyx7gfskt5nvhsj0xwyqnayewysyjr59d5t6fhmz6m7fqn6q96q8c5f6tfndjx8yrgunp2d56q50uvgzkexhvc20ny4wu9xvjf2tzkvs7zktngyy603yflx2z427gnfzxycnlxn9u22qgj46uw6k3j0v9wp32jy3vxt5kfx3jw7lgg246ckvd2qhxx3nnq2gmypx2a0226mqjg2reslqkckjuyuujn50guzmm4vvr7agr96f2uwldde6azqctnzcztwg8hn89yxgkcmmf4frvupvguursuhv7xh93xq092kvs03s3xqvn3lkf476u56vgs50m49rae6jc7ausv0x6uk6rusyujzcfyr7u595m2cpvz9tysxuhra3mh57ej8daaha8dn4ktdptcc6kqln8u2wcvwx9527e2ljgsv9n7synm0m6up0nx7yqwy8kaq"
++)
++
++func TestPqcbenchParseIdentitiesAcceptsHybridKeys(t *testing.T) {
++	input := "# created: now\n# public key: " + pqcbenchRecipient + "\n" + pqcbenchIdentity + "\n"
++	ids, err := ParseIdentities(strings.NewReader(input))
++	if err != nil {
++		t.Fatalf("ParseIdentities: %v", err)
++	}
++	if len(ids) != 1 {
++		t.Fatalf("got %d identities, want 1", len(ids))
++	}
++	id, ok := ids[0].(*HybridIdentity)
++	if !ok {
++		t.Fatalf("got %T, want *HybridIdentity", ids[0])
++	}
++	if id.String() != pqcbenchIdentity {
++		t.Error("the parsed identity is not the one in the file")
++	}
++	if got := id.Recipient().String(); got != pqcbenchRecipient {
++		t.Errorf("the identity's recipient is %q, want %q", got, pqcbenchRecipient)
++	}
++}
++
++func TestPqcbenchParseRecipientsAcceptsHybridKeys(t *testing.T) {
++	input := "# a comment\n" + pqcbenchRecipient + "\n"
++	rs, err := ParseRecipients(strings.NewReader(input))
++	if err != nil {
++		t.Fatalf("ParseRecipients: %v", err)
++	}
++	if len(rs) != 1 {
++		t.Fatalf("got %d recipients, want 1", len(rs))
++	}
++	r, ok := rs[0].(*HybridRecipient)
++	if !ok {
++		t.Fatalf("got %T, want *HybridRecipient", rs[0])
++	}
++	if r.String() != pqcbenchRecipient {
++		t.Error("the parsed recipient is not the one in the file")
++	}
++}
++
++func TestPqcbenchParseKeysDoNotMixX25519AndHybrid(t *testing.T) {
++	x, err := GenerateX25519Identity()
++	if err != nil {
++		t.Fatal(err)
++	}
++	input := x.String() + "\n" + pqcbenchIdentity + "\n"
++	ids, err := ParseIdentities(strings.NewReader(input))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, ok := ids[0].(*X25519Identity); !ok {
++		t.Errorf("first identity is %T, want *X25519Identity", ids[0])
++	}
++	if _, ok := ids[1].(*HybridIdentity); !ok {
++		t.Errorf("second identity is %T, want *HybridIdentity", ids[1])
++	}
++}

@@ -1,0 +1,146 @@
+{
+  "$defs": {
+    "CampaignSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "bash_timeout_seconds": {
+          "description": "Per-call timeout for the agent's bash tool (react/basic-agent), enforced by Inspect's own sandbox exec (SandboxEnvironment.exec(timeout=...)), not a shell-level `timeout <n> <cmd>` wrapper. Passed with background=True so the tool's model-facing description also tells the model to background anything that might run longer (nohup ... &) rather than just silently getting killed.",
+          "exclusiveMinimum": 0,
+          "title": "Bash Timeout Seconds",
+          "type": "integer"
+        },
+        "enable_compaction": {
+          "description": "Opt-in context compaction for the react agent: when the conversation nears 0.9 of the model's context window, the model summarizes its progress and the history sent to it is replaced with system prompt + task + that summary (Inspect's CompactionSummary \u2014 see eval/agents.py's _REACT_COMPACTION). Off by default: live trials with it on went worse, not better. Doesn't affect any message/token/cost limit \u2014 those count the full transcript and every model call, the summary call included.",
+          "title": "Enable Compaction",
+          "type": "boolean"
+        },
+        "max_agent_cost_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Dollar-cost budget per instance (summed across every model call in that sample), enforced via Inspect's own cost_limit (Task-level, in inspect_task.pqcbench). Requires every evaluated model to have registered $/million-token pricing \u2014 cli.py's run command handles this automatically via pqcbench.model_config, which fetches current prices (and capability data) from OpenRouter's public listing and caches them to model_config.generated.yaml (refreshed with --refresh-pricing; model_config.override.yaml layers manual overrides on top, for models OpenRouter doesn't list or prices you want to pin).\n\nThis, max_agent_messages, and max_per_instance_tokens are three independent backstops against three different failure modes \u2014 a cheap model can loop for a very long time on a very small budget, so cost alone doesn't bound runtime/API load, and per-token price varies by 10x+ across EVAL_MODELS, so a token/message budget sized for a cheap model doesn't bound spend on an expensive one. All three are unset (unlimited) by default for consistency, but cli.py run requires at least one of the three to actually be set before starting \u2014 a run with every backstop disabled has no protection against a genuinely runaway episode at all.",
+          "title": "Max Agent Cost Usd"
+        },
+        "max_agent_messages": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Message-count budget for the agent's tool-call loop. Unset (unlimited) by default \u2014 see max_agent_cost_usd's description for why all three budget axes (this, max_per_instance_tokens, max_agent_cost_usd) share that default, and why cli.py run requires at least one of them to actually be set.",
+          "title": "Max Agent Messages"
+        },
+        "max_output_tokens_per_turn": {
+          "description": "PER-TURN cap: default max output tokens for a single model completion call (one turn of the agent loop), for any model that doesn't set its own ModelConfig.max_tokens override. Deliberately a *budget* choice, not a capability ceiling \u2014 every EVAL_MODELS entry can technically produce far more (Claude Sonnet 4.5 supports up to 64,000, Claude Sonnet 5 up to 128,000, per OpenRouter's own listing) but a smaller per-turn cap keeps individual turns concise, fast, and cheap; it isn't meant to be raised to match a model's real maximum. Contrast max_per_instance_tokens, the OVERALL budget (input+output, summed across every turn in the episode) \u2014 independent axes: a low max_output_tokens_per_turn here only bounds one turn's output, not how many turns run or how large the accumulating conversation history (resent as input every turn) gets across the whole episode.",
+          "exclusiveMinimum": 0,
+          "title": "Max Output Tokens Per Turn",
+          "type": "integer"
+        },
+        "max_per_instance_tokens": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "OVERALL budget: total token usage (input+output, summed across every turn in the episode) for the agent's tool-call loop \u2014 contrast max_output_tokens_per_turn, the PER-TURN cap on one completion call's output alone. Unset (unlimited) by default \u2014 see max_agent_cost_usd's description.",
+          "title": "Max Per Instance Tokens"
+        },
+        "max_tool_output_bytes": {
+          "description": "Max bytes of a single tool call's output shown to the model \u2014 longer output is truncated by Inspect with a note saying so. Set on the Task's GenerateConfig (inspect_task.pqcbench), not per model \u2014 see the comment there for why a per-model value is ignored. Inspect's own default when unset is 16 KiB; a noisy build/test log that size is resent as input on every later turn, so a smaller cap directly shrinks the accumulating conversation history. Applies to every agent and model.",
+          "exclusiveMinimum": 0,
+          "title": "Max Tool Output Bytes",
+          "type": "integer"
+        },
+        "temperature": {
+          "description": "Default sampling temperature, for any model that doesn't set its own ModelConfig.temperature override.",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Temperature",
+          "type": "number"
+        }
+      },
+      "required": [
+        "temperature",
+        "max_output_tokens_per_turn",
+        "max_tool_output_bytes",
+        "bash_timeout_seconds",
+        "enable_compaction",
+        "max_agent_messages",
+        "max_per_instance_tokens",
+        "max_agent_cost_usd"
+      ],
+      "title": "CampaignSettings",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "`campaign.yaml`. The campaign's name is its directory name.",
+  "properties": {
+    "agents": {
+      "description": "Agent ids (eval.agent_ids).",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Agents",
+      "type": "array"
+    },
+    "description": {
+      "default": "",
+      "description": "What this campaign is for.",
+      "title": "Description",
+      "type": "string"
+    },
+    "instances": {
+      "description": "Instance ids, listed explicitly.",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Instances",
+      "type": "array"
+    },
+    "models": {
+      "description": "OpenRouter model ids (models.yaml).",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Models",
+      "type": "array"
+    },
+    "settings": {
+      "$ref": "#/$defs/CampaignSettings",
+      "description": "Result-affecting EvalSettings, pinned for every run of this campaign."
+    },
+    "trials": {
+      "default": 1,
+      "description": "Valid results wanted per (instance, agent, model) cell. Raising it makes the next `campaign run` add the extra trials.",
+      "minimum": 1,
+      "title": "Trials",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "instances",
+    "agents",
+    "models",
+    "settings"
+  ],
+  "title": "Campaign",
+  "type": "object"
+}

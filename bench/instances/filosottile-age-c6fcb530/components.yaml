@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      Generating a hybrid identity: `GenerateHybridIdentity` in `pq.go`. The identity holds a
+      fresh MLKEM768-X25519 private key (the hybrid KEM of the age specification), and its public
+      key must belong to it.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      Encrypting a file key to a hybrid recipient: `HybridRecipient.WrapWithLabels` in `pq.go`
+      (`Wrap` calls it). It returns the recipient stanza of the age specification's
+      MLKEM768-X25519 recipient type for the file key, and the labels that stop the recipient being
+      mixed with classical ones.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      Recovering the file key from a recipient stanza with a hybrid identity:
+      `HybridIdentity.unwrap` in `pq.go` (`Unwrap` calls it for each stanza). A stanza that is not
+      of this recipient type, or was not made for this identity, reports that the identity is
+      incorrect rather than returning a key.
+    hole_patch_path: holes/decaps.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      Converting hybrid keys to and from their text encodings: `ParseHybridRecipient`,
+      `ParseHybridIdentity`, `HybridRecipient.String` and `HybridIdentity.String` in `pq.go`, and
+      the unexported `newHybridRecipient` and `newHybridIdentity` they use. Keys that are not
+      valid MLKEM768-X25519 keys, or carry another prefix, are refused with an error.
+    hole_patch_path: holes/key-encoding.patch
+  - id: integration
+    role: integration
+    description: >-
+      How hybrid keys are recognised and produced outside the HPKE operations: `ParseIdentities`
+      and `ParseRecipients` (`parse.go`) and the command's own parsing (`cmd/age/parse.go`)
+      accepting `AGE-SECRET-KEY-PQ-1...` identities and `age1pq1...` recipients, `age-keygen -pq`
+      generating a hybrid identity and `age-keygen -y` converting one to its recipient
+      (`cmd/age-keygen/keygen.go`), and `plugin.EncodeHybridRecipient` (`plugin/encode.go`).
+    hole_patch_path: holes/integration.patch

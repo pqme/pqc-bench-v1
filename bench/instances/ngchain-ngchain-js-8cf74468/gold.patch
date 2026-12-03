@@ -1,0 +1,640 @@
+diff --git a/README.md b/README.md
+index dd5da8a..02eb9cc 100644
+--- a/README.md
++++ b/README.md
+@@ -40,6 +40,27 @@ effect txs sign the **height-independent** digest so one signature spans the rev
+ window; the secp256k1 signature travels in the compact **recover** envelope
+ (`0x03 ‖ scheme ‖ 65-byte sig`).
+ 
++### Post-quantum wallets
++
++A key is derived from a 32-byte seed exactly as ngcore's `NewKeyFromSeed`
++(`SHAKE256("ngcore-keygen" ‖ scheme ‖ seed)`), so the wallet format `scheme ‖ seed`
++is portable between this SDK and the node. Alongside `secp256k1` (`0x01`), the SDK
++signs natively with the post-quantum **ML-DSA-44** (`0x11`, FIPS 204) and
++**SLH-DSA-128s** (`0x12`, FIPS 205) — deterministic, domain `"ngcore"`, validated
++byte-for-byte against ngcore vectors (`packages/sdk/test/pq-vectors.json`). PQ
++schemes have no key recovery, so their signature travels in the **full** envelope
++(`0x01 ‖ scheme ‖ pubkey ‖ sig`). `FN-DSA-512` (Falcon, `0x10`) is declared by the
++protocol but is not reproducible in pure JS (its keygen doesn't match `go-fn-dsa`);
++it needs a wasm signer.
++
++```ts
++import { KeyPair, SigScheme } from '@ngchain/sdk';
++
++const pq = KeyPair.generate(SigScheme.MLDSA44);   // or SLHDSA128
++console.log(pq.address);                           // same address ngcore derives from pq.serialize()
++const txid = await ng.transfer(pq, { to, value }); // full envelope, submitted like any tx
++```
++
+ ## Browser extension
+ 
+ ```bash
+diff --git a/apps/extension/src/background.ts b/apps/extension/src/background.ts
+index 1e77576..61adcea 100644
+--- a/apps/extension/src/background.ts
++++ b/apps/extension/src/background.ts
+@@ -153,9 +153,11 @@ async function handlePopup(action: string, args: Record<string, unknown>): Promi
+         pending: [...pending.values()].map((p) => ({ id: p.id, kind: p.kind, origin: p.origin, summary: p.summary })),
+       };
+     case 'create':
+-      return keyring.create(String(args.password));
++      return keyring.create(String(args.password), args.scheme as number | undefined);
+     case 'import':
+       return keyring.importPrivateKey(String(args.password), hexToBytes(String(args.privateKey)));
++    case 'importSeed':
++      return keyring.importSeed(String(args.password), Number(args.scheme), hexToBytes(String(args.seed)));
+     case 'unlock':
+       await keyring.unlock(String(args.password));
+       return true;
+@@ -163,9 +165,9 @@ async function handlePopup(action: string, args: Record<string, unknown>): Promi
+       await keyring.lock();
+       return true;
+     case 'addAccount':
+-      return keyring.addAccount(String(args.password));
++      return keyring.addAccount(String(args.password), args.scheme as number | undefined);
+     case 'export':
+-      return keyring.exportPrivateKey(String(args.address));
++      return keyring.exportSecret(String(args.address));
+     case 'setSettings':
+       await chrome.storage.local.set({ settings: { ...(await getSettings()), ...(args.settings as object) } });
+       return true;
+diff --git a/apps/extension/src/keyring.ts b/apps/extension/src/keyring.ts
+index 1fee6a4..060d11b 100644
+--- a/apps/extension/src/keyring.ts
++++ b/apps/extension/src/keyring.ts
+@@ -4,7 +4,7 @@
+  * (in-memory, cleared when the browser closes), so keys never sit unencrypted
+  * on disk and survive service-worker restarts within a session.
+  */
+-import { KeyPair, bytesToHex, hexToBytes } from '@ngchain/sdk';
++import { KeyPair, SigScheme, bytesToHex, hexToBytes } from '@ngchain/sdk';
+ 
+ interface Vault {
+   salt: string;
+@@ -42,6 +42,11 @@ export class Keyring {
+     return this.keys.map((k) => k.address);
+   }
+ 
++  /** Accounts with their signature scheme (for the UI to label PQ vs classical). */
++  accounts(): { address: string; scheme: SigScheme }[] {
++    return this.keys.map((k) => ({ address: k.address, scheme: k.scheme }));
++  }
++
+   getKey(address: string): KeyPair | undefined {
+     return this.keys.find((k) => k.address === address);
+   }
+@@ -67,12 +72,13 @@ export class Keyring {
+     await this.persistSession();
+   }
+ 
+-  async create(password: string): Promise<string> {
+-    this.keys = [KeyPair.generate()];
++  async create(password: string, scheme: SigScheme = SigScheme.Secp256k1): Promise<string> {
++    this.keys = [KeyPair.generate(scheme)];
+     await this.writeVault(password);
+     return this.keys[0].address;
+   }
+ 
++  /** Import a raw 32-byte secp256k1 private key (EVM-style key). */
+   async importPrivateKey(password: string, priv: Uint8Array): Promise<string> {
+     const kp = KeyPair.fromPrivateKey(priv);
+     if (!this.keys.find((k) => k.address === kp.address)) this.keys.push(kp);
+@@ -80,9 +86,17 @@ export class Keyring {
+     return kp.address;
+   }
+ 
++  /** Import a wallet by its 32-byte seed under a chosen scheme (portable, incl. PQ). */
++  async importSeed(password: string, scheme: SigScheme, seed: Uint8Array): Promise<string> {
++    const kp = KeyPair.fromSeed(scheme, seed);
++    if (!this.keys.find((k) => k.address === kp.address)) this.keys.push(kp);
++    await this.writeVault(password);
++    return kp.address;
++  }
++
+   /** Add a fresh account to an already-unlocked keyring (re-encrypts the vault). */
+-  async addAccount(password: string): Promise<string> {
+-    const kp = KeyPair.generate();
++  async addAccount(password: string, scheme: SigScheme = SigScheme.Secp256k1): Promise<string> {
++    const kp = KeyPair.generate(scheme);
+     this.keys.push(kp);
+     await this.writeVault(password);
+     return kp.address;
+@@ -108,9 +122,19 @@ export class Keyring {
+     await chrome.storage.session.remove('unlocked');
+   }
+ 
+-  /** Reveal a private key (for backup) — password-gated by the caller. */
+-  exportPrivateKey(address: string): string | undefined {
++  /**
++   * Reveal the account's portable secret for backup — password-gated by the
++   * caller. Seed-derived keys (all generated accounts, any scheme) export the
++   * wallet format `scheme ‖ seed`; a raw-imported secp256k1 key exports its
++   * 32-byte private scalar.
++   */
++  exportSecret(address: string): { scheme: SigScheme; kind: 'seed' | 'privateKey'; hex: string } | undefined {
+     const k = this.getKey(address);
+-    return k ? bytesToHex(k.privateKey) : undefined;
++    if (!k) return undefined;
++    try {
++      return { scheme: k.scheme, kind: 'seed', hex: bytesToHex(k.serialize()) };
++    } catch {
++      return { scheme: k.scheme, kind: 'privateKey', hex: bytesToHex(k.privateKey) };
++    }
+   }
+ }
+diff --git a/apps/extension/src/popup.ts b/apps/extension/src/popup.ts
+index b609543..f48559b 100644
+--- a/apps/extension/src/popup.ts
++++ b/apps/extension/src/popup.ts
+@@ -45,6 +45,12 @@ function renderCreate(): void {
+     el(`<div><h2>Create wallet</h2>
+       <p class="muted">A password encrypts your key locally. There is no recovery — back up your key.</p>
+       <input id="pw" type="password" placeholder="Password (min 8)" />
++      <label class="muted" for="scheme">Signature scheme</label>
++      <select id="scheme">
++        <option value="1">secp256k1 (classical)</option>
++        <option value="17">ML-DSA-44 (post-quantum)</option>
++        <option value="18">SLH-DSA-128s (post-quantum)</option>
++      </select>
+       <div class="err" id="err"></div>
+       <button id="go">Create new wallet</button>
+       <button class="secondary" id="imp">Import a private key</button></div>`),
+@@ -52,7 +58,8 @@ function renderCreate(): void {
+   document.getElementById('go')!.onclick = guard(async () => {
+     const pw = (document.getElementById('pw') as HTMLInputElement).value;
+     if (pw.length < 8) throw new Error('password too short');
+-    await bg('create', { password: pw });
++    const scheme = Number((document.getElementById('scheme') as HTMLSelectElement).value);
++    await bg('create', { password: pw, scheme });
+     render();
+   });
+   document.getElementById('imp')!.onclick = () => renderImport();
+diff --git a/package-lock.json b/package-lock.json
+index dad9e0b..a09ed1d 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -472,6 +472,18 @@
+       "resolved": "apps/extension",
+       "link": true
+     },
++    "node_modules/@noble/ciphers": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/ciphers/-/ciphers-2.4.0.tgz",
++      "integrity": "sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
+     "node_modules/@noble/curves": {
+       "version": "1.9.7",
+       "resolved": "https://registry.npmjs.org/@noble/curves/-/curves-1.9.7.tgz",
+@@ -499,6 +511,50 @@
+         "url": "https://paulmillr.com/funding/"
+       }
+     },
++    "node_modules/@noble/post-quantum": {
++      "version": "0.7.1",
++      "resolved": "https://registry.npmjs.org/@noble/post-quantum/-/post-quantum-0.7.1.tgz",
++      "integrity": "sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==",
++      "license": "MIT",
++      "dependencies": {
++        "@noble/ciphers": "2.4.0",
++        "@noble/curves": "2.4.0",
++        "@noble/hashes": "2.4.0"
++      },
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
++    "node_modules/@noble/post-quantum/node_modules/@noble/curves": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/curves/-/curves-2.4.0.tgz",
++      "integrity": "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==",
++      "license": "MIT",
++      "dependencies": {
++        "@noble/hashes": "2.4.0"
++      },
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
++    "node_modules/@noble/post-quantum/node_modules/@noble/hashes": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
++      "integrity": "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
+     "node_modules/@scure/base": {
+       "version": "1.2.6",
+       "resolved": "https://registry.npmjs.org/@scure/base/-/base-1.2.6.tgz",
+@@ -684,6 +740,7 @@
+         "@ethereumjs/rlp": "^5.0.2",
+         "@noble/curves": "^1.6.0",
+         "@noble/hashes": "^1.5.0",
++        "@noble/post-quantum": "^0.7.1",
+         "@scure/base": "^1.1.9"
+       },
+       "devDependencies": {
+diff --git a/packages/sdk/package.json b/packages/sdk/package.json
+index f05770c..926752a 100644
+--- a/packages/sdk/package.json
++++ b/packages/sdk/package.json
+@@ -12,16 +12,20 @@
+       "import": "./dist/index.js"
+     }
+   },
+-  "files": ["dist", "src"],
++  "files": [
++    "dist",
++    "src"
++  ],
+   "scripts": {
+     "build": "tsc -p tsconfig.json",
+     "test": "node --test dist/*.test.js"
+   },
+   "dependencies": {
++    "@ethereumjs/rlp": "^5.0.2",
+     "@noble/curves": "^1.6.0",
+     "@noble/hashes": "^1.5.0",
+-    "@scure/base": "^1.1.9",
+-    "@ethereumjs/rlp": "^5.0.2"
++    "@noble/post-quantum": "^0.7.1",
++    "@scure/base": "^1.1.9"
+   },
+   "devDependencies": {
+     "typescript": "^5.6.3"
+diff --git a/packages/sdk/src/commitment.ts b/packages/sdk/src/commitment.ts
+index d95e2ba..df3e002 100644
+--- a/packages/sdk/src/commitment.ts
++++ b/packages/sdk/src/commitment.ts
+@@ -8,10 +8,10 @@
+  * Like an effect tx, the commitment signs a height-independent digest, so a
+  * relay can re-height it across the window without a fresh signature.
+  */
+-import { Envelope, Network } from './constants.js';
++import { Network } from './constants.js';
+ import { rlpEncode } from './codec.js';
+ import { concatBytes, hash256 } from './crypto.js';
+-import type { Signer } from './signer.js';
++import { buildEnvelope, type Signer } from './signer.js';
+ import { Tx } from './tx.js';
+ 
+ export class Commitment {
+@@ -46,8 +46,7 @@ export class Commitment {
+ 
+   async signWith(signer: Signer): Promise<this> {
+     this.sign = new Uint8Array();
+-    const sig = await signer.signHash(this.signingHash());
+-    this.sign = concatBytes(new Uint8Array([Envelope.Recover, signer.scheme]), sig);
++    this.sign = await buildEnvelope(signer, this.signingHash());
+     return this;
+   }
+ 
+diff --git a/packages/sdk/src/constants.ts b/packages/sdk/src/constants.ts
+index 9691c8d..ff2a961 100644
+--- a/packages/sdk/src/constants.ts
++++ b/packages/sdk/src/constants.ts
+@@ -17,15 +17,17 @@ export enum TxType {
+ 
+ /**
+  * Signature scheme tag. Partitioned: classical 0x00–0x0F, post-quantum 0x10+.
+- * The SDK implements secp256k1 natively (classical, key-recoverable); the PQ
+- * schemes require a wasm signer and are declared here for completeness.
++ * The SDK implements secp256k1 (classical, key-recoverable) and the post-quantum
++ * ML-DSA-44 and SLH-DSA-128s natively, all keyed from a 32-byte seed exactly as
++ * ngcore does. FN-DSA-512 (Falcon) is declared for completeness but is not
++ * derivable in pure JS — its keygen does not match go-fn-dsa (needs a wasm signer).
+  */
+ export enum SigScheme {
+   Secp256k1 = 0x01,
+   Secp256r1 = 0x02, // contract-only (never a tx-signing scheme)
+-  FNDSA512 = 0x10,
+-  MLDSA44 = 0x11,
+-  SLHDSA128 = 0x12,
++  FNDSA512 = 0x10, // post-quantum, not supported in pure JS
++  MLDSA44 = 0x11, // post-quantum, native
++  SLHDSA128 = 0x12, // post-quantum, native
+ }
+ 
+ /** Signature envelope forms (the first byte of Tx.Sign / Commitment.Sign). */
+diff --git a/packages/sdk/src/crypto.ts b/packages/sdk/src/crypto.ts
+index 028d0b1..794aab1 100644
+--- a/packages/sdk/src/crypto.ts
++++ b/packages/sdk/src/crypto.ts
+@@ -1,15 +1,42 @@
+ /**
+  * Cryptographic primitives, matching ngtypes exactly:
+  *   - content hash: BLAKE3-256 (utils.Hash256)
+- *   - keys/signatures: secp256k1 with public-key recovery, in btcec's
+- *     compact-recoverable 65-byte form ([27+recid+4] ‖ r ‖ s for a compressed
+- *     key), which the recover envelope carries
+- *   - address: base58( blake3(0x01 ‖ scheme ‖ compressedPubKey) )
++ *   - keys: derived from a 32-byte seed via a SHAKE256 DRBG
++ *     (SHAKE256("ngcore-keygen" ‖ scheme ‖ seed)), exactly like ngcore's
++ *     NewKeyFromSeed, so the same seed yields the same address in either impl
++ *   - signatures, per scheme:
++ *       secp256k1  — ECDSA with public-key recovery, btcec's 65-byte
++ *                    compact-recoverable form ([27+recid+4] ‖ r ‖ s); carried
++ *                    by the recover envelope (0x03 ‖ scheme ‖ sig)
++ *       ML-DSA-44  — FIPS 204, deterministic, context "ngcore"
++ *       SLH-DSA-128s (SHAKE) — FIPS 205, deterministic, context "ngcore"
++ *     PQ signatures have no key recovery, so they travel in the full envelope
++ *     (0x01 ‖ scheme ‖ pubkey ‖ sig). FN-DSA-512 (Falcon) is declared by the
++ *     protocol but its keygen is not reproducible in pure JS (see fromSeed).
++ *   - address: base58( blake3(0x01 ‖ scheme ‖ pubKey) )
+  */
+ import { blake3 } from '@noble/hashes/blake3';
++import { shake256 } from '@noble/hashes/sha3';
+ import { secp256k1 } from '@noble/curves/secp256k1';
+ import { base58 } from '@scure/base';
+-import { ADDRESS_VERSION, SigScheme } from './constants.js';
++import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
++import { slh_dsa_shake_128s } from '@noble/post-quantum/slh-dsa.js';
++import { ADDRESS_VERSION, SigScheme, TX_DOMAIN } from './constants.js';
++
++const utf8 = (s: string) => new TextEncoder().encode(s);
++const KEYGEN_LABEL = utf8('ngcore-keygen');
++const TX_DOMAIN_BYTES = utf8(TX_DOMAIN);
++const KEY_SEED_SIZE = 32;
++
++/** Whether a scheme recovers its public key from the signature (secp256k1 only). */
++export function hasRecovery(scheme: SigScheme): boolean {
++  return scheme === SigScheme.Secp256k1;
++}
++
++/** Whether a scheme tag is in the post-quantum range (0x10+). */
++export function isPostQuantum(scheme: SigScheme): boolean {
++  return scheme >= SigScheme.FNDSA512;
++}
+ 
+ /** BLAKE3-256 content hash — the chain's H(·). */
+ export function hash256(data: Uint8Array): Uint8Array {
+@@ -48,39 +75,119 @@ export function hexToBytes(hex: string): Uint8Array {
+   return out;
+ }
+ 
+-/** A secp256k1 keypair, addressed under its scheme byte. */
++/**
++ * ngcore's keygen DRBG: the first `n` bytes of
++ * SHAKE256("ngcore-keygen" ‖ scheme ‖ seed). Each scheme consumes a fixed
++ * prefix of this stream (secp: 32, ML-DSA: 32, SLH-DSA: 48).
++ */
++function keygenStream(scheme: SigScheme, seed: Uint8Array, n: number): Uint8Array {
++  return shake256(concatBytes(KEYGEN_LABEL, new Uint8Array([scheme]), seed), { dkLen: n });
++}
++
++/** Reduce 32 big-endian bytes mod the secp256k1 group order (matches btcec SetByteSlice). */
++function secpScalarFromSeed(stream: Uint8Array): Uint8Array {
++  let x = 0n;
++  for (const b of stream) x = (x << 8n) | BigInt(b);
++  const scalar = x % secp256k1.CURVE.n;
++  if (scalar === 0n) throw new Error('derived secp256k1 scalar is zero (retry with a different seed)');
++  return hexToBytes(scalar.toString(16).padStart(64, '0'));
++}
++
++/**
++ * A key pair under a chosen signature scheme, addressed by its scheme byte.
++ *
++ * The canonical constructor is `fromSeed(scheme, seed)`: a 32-byte seed is
++ * expanded exactly like ngcore's NewKeyFromSeed, so the wallet format
++ * (scheme ‖ seed) is portable between this SDK and the node. secp256k1,
++ * ML-DSA-44 and SLH-DSA-128s are supported; FN-DSA-512 (Falcon) is not
++ * derivable in pure JS (its keygen does not match go-fn-dsa).
++ */
+ export class KeyPair {
+-  readonly scheme = SigScheme.Secp256k1;
+-  private readonly priv: Uint8Array;
+-  readonly publicKey: Uint8Array; // 33-byte compressed
++  readonly scheme: SigScheme;
++  /** The 32-byte wallet seed, when the key was derived from one (absent for raw secp keys). */
++  private readonly seed?: Uint8Array;
++  /** secp256k1 private scalar (secp only). */
++  private readonly priv?: Uint8Array;
++  /** PQ secret key (ML-DSA / SLH-DSA). */
++  private readonly pqSecret?: Uint8Array;
++  readonly publicKey: Uint8Array;
++
++  private constructor(fields: {
++    scheme: SigScheme;
++    publicKey: Uint8Array;
++    seed?: Uint8Array;
++    priv?: Uint8Array;
++    pqSecret?: Uint8Array;
++  }) {
++    this.scheme = fields.scheme;
++    this.publicKey = fields.publicKey;
++    this.seed = fields.seed;
++    this.priv = fields.priv;
++    this.pqSecret = fields.pqSecret;
++  }
+ 
+-  private constructor(priv: Uint8Array) {
+-    this.priv = priv;
+-    this.publicKey = secp256k1.getPublicKey(priv, true);
++  /** Derive a key from a 32-byte seed under `scheme`, exactly like ngcore. */
++  static fromSeed(scheme: SigScheme, seed: Uint8Array): KeyPair {
++    if (seed.length !== KEY_SEED_SIZE) throw new Error(`seed must be ${KEY_SEED_SIZE} bytes`);
++    const seedCopy = seed.slice();
++    switch (scheme) {
++      case SigScheme.Secp256k1: {
++        const priv = secpScalarFromSeed(keygenStream(scheme, seedCopy, 32));
++        return new KeyPair({ scheme, seed: seedCopy, priv, publicKey: secp256k1.getPublicKey(priv, true) });
++      }
++      case SigScheme.MLDSA44: {
++        const { publicKey, secretKey } = ml_dsa44.keygen(keygenStream(scheme, seedCopy, 32));
++        return new KeyPair({ scheme, seed: seedCopy, pqSecret: secretKey, publicKey });
++      }
++      case SigScheme.SLHDSA128: {
++        const { publicKey, secretKey } = slh_dsa_shake_128s.keygen(keygenStream(scheme, seedCopy, 48));
++        return new KeyPair({ scheme, seed: seedCopy, pqSecret: secretKey, publicKey });
++      }
++      case SigScheme.FNDSA512:
++        throw new Error(
++          'FN-DSA-512 (Falcon) keys are not derivable in pure JS — its keygen does not match go-fn-dsa. ' +
++            'Use secp256k1, ML-DSA-44, or SLH-DSA-128s (or a wasm signer).',
++        );
++      default:
++        throw new Error(`unsupported scheme 0x${scheme.toString(16)}`);
++    }
+   }
+ 
++  /**
++   * A secp256k1 key from a raw 32-byte private scalar (e.g. an EVM key). This
++   * is NOT the seed path: the bytes are the scalar itself, so `serialize()` is
++   * unavailable (there is no seed to store).
++   */
+   static fromPrivateKey(priv: Uint8Array): KeyPair {
+     if (priv.length !== 32) throw new Error('secp256k1 private key must be 32 bytes');
+-    return new KeyPair(priv);
++    return new KeyPair({
++      scheme: SigScheme.Secp256k1,
++      priv: priv.slice(),
++      publicKey: secp256k1.getPublicKey(priv, true),
++    });
+   }
+ 
+-  static generate(): KeyPair {
+-    return new KeyPair(secp256k1.utils.randomPrivateKey());
++  /** Generate a fresh key under `scheme` (default secp256k1) from a random seed. */
++  static generate(scheme: SigScheme = SigScheme.Secp256k1): KeyPair {
++    return KeyPair.fromSeed(scheme, randomBytes(KEY_SEED_SIZE));
+   }
+ 
+   /** wallet serialization: scheme(1) ‖ seed(32). */
+   serialize(): Uint8Array {
+-    return concatBytes(new Uint8Array([this.scheme]), this.priv);
++    if (!this.seed) throw new Error('this key has no seed (raw private key) and cannot be serialized');
++    return concatBytes(new Uint8Array([this.scheme]), this.seed);
+   }
+ 
++  /** Parse the wallet format scheme(1) ‖ seed(32). */
+   static deserialize(raw: Uint8Array): KeyPair {
+-    if (raw.length !== 33) throw new Error('serialized key must be 33 bytes (scheme ‖ seed)');
+-    if (raw[0] !== SigScheme.Secp256k1)
+-      throw new Error(`unsupported scheme 0x${raw[0].toString(16)} (SDK signs secp256k1 only)`);
+-    return KeyPair.fromPrivateKey(raw.slice(1));
++    if (raw.length !== 1 + KEY_SEED_SIZE)
++      throw new Error(`serialized key must be ${1 + KEY_SEED_SIZE} bytes (scheme ‖ seed)`);
++    return KeyPair.fromSeed(raw[0] as SigScheme, raw.slice(1));
+   }
+ 
++  /** The secp256k1 private scalar (secp keys only). */
+   get privateKey(): Uint8Array {
++    if (!this.priv) throw new Error('privateKey is only available for secp256k1 keys');
+     return this.priv.slice();
+   }
+ 
+@@ -90,16 +197,28 @@ export class KeyPair {
+   }
+ 
+   /**
+-   * Sign a 32-byte digest, producing btcec's compact-recoverable 65-byte
+-   * signature: header ‖ r(32) ‖ s(32), where header = 27 + recovery + 4
+-   * (the +4 marks a compressed pubkey, as ngcore's SignCompact(_, _, true)).
++   * Sign a 32-byte digest under this key's scheme:
++   *   - secp256k1: btcec's compact-recoverable 65-byte signature
++   *     header ‖ r(32) ‖ s(32), header = 27 + recovery + 4 (+4 = compressed).
++   *   - ML-DSA-44 / SLH-DSA-128s: FIPS-standard deterministic signature with
++   *     domain-separation context "ngcore".
+    */
+   signHash(digest: Uint8Array): Uint8Array {
+     if (digest.length !== 32) throw new Error('digest must be 32 bytes');
+-    const sig = secp256k1.sign(digest, this.priv, { lowS: true }); // canonical low-s
+-    const compact = sig.toCompactRawBytes(); // r ‖ s, 64 bytes
+-    const header = 27 + (sig.recovery ?? 0) + 4;
+-    return concatBytes(new Uint8Array([header]), compact);
++    switch (this.scheme) {
++      case SigScheme.Secp256k1: {
++        const sig = secp256k1.sign(digest, this.priv!, { lowS: true }); // canonical low-s
++        const compact = sig.toCompactRawBytes(); // r ‖ s, 64 bytes
++        const header = 27 + (sig.recovery ?? 0) + 4;
++        return concatBytes(new Uint8Array([header]), compact);
++      }
++      case SigScheme.MLDSA44:
++        return ml_dsa44.sign(digest, this.pqSecret!, { context: TX_DOMAIN_BYTES, extraEntropy: false });
++      case SigScheme.SLHDSA128:
++        return slh_dsa_shake_128s.sign(digest, this.pqSecret!, { context: TX_DOMAIN_BYTES, extraEntropy: false });
++      default:
++        throw new Error(`cannot sign with scheme 0x${this.scheme.toString(16)}`);
++    }
+   }
+ }
+ 
+diff --git a/packages/sdk/src/signer.ts b/packages/sdk/src/signer.ts
+index d8f7d40..cb3ffdd 100644
+--- a/packages/sdk/src/signer.ts
++++ b/packages/sdk/src/signer.ts
+@@ -1,12 +1,39 @@
+-import type { SigScheme } from './constants.js';
++import { Envelope, SigScheme } from './constants.js';
++import { concatBytes, hasRecovery } from './crypto.js';
+ 
+ /**
+- * A signer over the ngchain content hash. It returns a compact-recoverable
+- * secp256k1 signature (btcec form: [27+recid+4] ‖ r ‖ s for a compressed key)
+- * so a tx/commitment can carry the self-contained recover envelope. Both an
+- * in-wallet KeyPair and an external EVM wallet (EvmSigner) implement this.
++ * A signer over the ngchain content hash.
++ *
++ * secp256k1 signers return a compact-recoverable signature (btcec form:
++ * [27+recid+4] ‖ r ‖ s for a compressed key), so the tx/commitment can carry
++ * the self-contained recover envelope. Post-quantum signers have no key
++ * recovery, so they must also expose `publicKey`: their signature travels in
++ * the full envelope (0x01 ‖ scheme ‖ pubkey ‖ sig). Both an in-wallet KeyPair
++ * (any scheme) and an external EVM wallet (EvmSigner, secp256k1) implement this.
+  */
+ export interface Signer {
+   readonly scheme: SigScheme;
+   signHash(digest: Uint8Array): Uint8Array | Promise<Uint8Array>;
++  /** Required for schemes without key recovery (PQ), to build the full envelope. */
++  readonly publicKey?: Uint8Array;
++}
++
++/**
++ * Sign `digest` and wrap it in the smallest valid envelope for the signer's
++ * scheme: the recover envelope for secp256k1, or the full envelope (carrying
++ * the public key) for the recovery-less post-quantum schemes.
++ */
++export async function buildEnvelope(signer: Signer, digest: Uint8Array): Promise<Uint8Array> {
++  const sig = await signer.signHash(digest);
++  if (hasRecovery(signer.scheme)) {
++    // recover envelope: 0x03 ‖ scheme ‖ sig
++    return concatBytes(new Uint8Array([Envelope.Recover, signer.scheme]), sig);
++  }
++  if (!signer.publicKey) {
++    throw new Error(
++      `scheme 0x${signer.scheme.toString(16)} has no key recovery; the signer must expose publicKey`,
++    );
++  }
++  // full envelope: 0x01 ‖ scheme ‖ pubkey ‖ sig
++  return concatBytes(new Uint8Array([Envelope.Full, signer.scheme]), signer.publicKey, sig);
+ }
+diff --git a/packages/sdk/src/tx.ts b/packages/sdk/src/tx.ts
+index f30e749..a17b990 100644
+--- a/packages/sdk/src/tx.ts
++++ b/packages/sdk/src/tx.ts
+@@ -12,10 +12,10 @@
+  * Effect txs (Transact/Deploy) sign the height-independent UnheightedHash, so
+  * one signature is valid across the whole reveal window.
+  */
+-import { Envelope, Network, SigScheme, TxType } from './constants.js';
++import { Network, TxType } from './constants.js';
+ import { rlpEncode } from './codec.js';
+ import { addressToBytes, concatBytes, hash256 } from './crypto.js';
+-import type { Signer } from './signer.js';
++import { buildEnvelope, type Signer } from './signer.js';
+ 
+ export interface TxFields {
+   network: Network;
+@@ -92,12 +92,10 @@ export class Tx {
+       : this.getUnsignedHash();
+   }
+ 
+-  /** Sign in place with the smallest self-contained envelope (recover form). */
++  /** Sign in place with the smallest valid envelope for the signer's scheme. */
+   async signWith(signer: Signer): Promise<this> {
+     this.sign = new Uint8Array();
+-    const sig = await signer.signHash(this.signingHash());
+-    // secp256k1 has key recovery → recover envelope: 0x03 ‖ scheme ‖ sig
+-    this.sign = concatBytes(new Uint8Array([Envelope.Recover, signer.scheme]), sig);
++    this.sign = await buildEnvelope(signer, this.signingHash());
+     return this;
+   }
+ 

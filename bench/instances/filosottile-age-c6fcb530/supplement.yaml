@@ -1,0 +1,10 @@
+languages: []
+bucket: assisted
+crypto_change:
+  before: [X25519]
+  after: [ML-KEM]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+problem_statement: Add MLKEM768-X25519.

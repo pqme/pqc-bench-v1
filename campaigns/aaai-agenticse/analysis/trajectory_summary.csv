@@ -1,0 +1,5 @@
+agent,model,resolved,results,mean_tool_calls,median_tool_calls,share_explore,share_edit,share_build,share_test,share_git,share_other,share_ran_tests,median_first_edit_step,median_first_test_step,mean_edits_after_last_test,mean_tool_timeouts,mean_cost_usd
+react,openai/gpt-6.2-sol,False,15,22.133,15,0.66,0.187,0.054,0.075,0.015,0.009,0.667,6.0,11.0,2,0,0.19
+react,openai/gpt-6.2-sol,True,14,15.5,13.0,0.645,0.106,0.092,0.097,0.051,0.009,0.571,7.5,6.5,0.125,0,0.127
+react,z-ai/glm-5.3-flash,False,17,114.765,111,0.613,0.122,0.133,0.094,0.014,0.024,0.941,28,55.5,0.188,0.059,0.348
+react,z-ai/glm-5.3-flash,True,12,72,49.5,0.725,0.078,0.069,0.103,0.016,0.009,0.75,29.0,60,0.667,0.083,0.071

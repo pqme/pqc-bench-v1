@@ -1,0 +1,58 @@
+{
+  "id": "libssh2-libssh2-3ba252e2",
+  "repo_url": "https://github.com/pqme/libssh2___libssh2",
+  "languages": [
+    "c"
+  ],
+  "base_commit": "3186a1a7ce972cf6f457ee45d0e1351c3c88d74c",
+  "gold_commit": "3ba252e2a6fe04d17ea13ad870698a4028c8ab4c",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "contract_test_path": "contract.patch",
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add mlkem768x25519-sha256, mlkem768nistp256-sha256 and mlkem1024nistp384-sha384.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "pqcbench_kex_mlkem1024nistp384-sha384#pqcbench_kex_mlkem1024nistp384-sha384",
+    "pqcbench_kex_mlkem768nistp256-sha256#pqcbench_kex_mlkem768nistp256-sha256",
+    "pqcbench_kex_mlkem768x25519-sha256#pqcbench_kex_mlkem768x25519-sha256"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "pqcbench_kex_curve25519-sha256#pqcbench_kex_curve25519-sha256",
+    "test_sshd#test_sshd"
+  ],
+  "crypto_change": {
+    "before": [
+      "DH",
+      "ECDH",
+      "X25519"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/libssh2___libssh2/compare/3186a1a7ce972cf6f457ee45d0e1351c3c88d74c...3ba252e2a6fe04d17ea13ad870698a4028c8ab4c",
+  "upstream_url": null,
+  "split_provenance": null,
+  "discovery_fingerprint": "3c022a79de890db10e7f83b0e2ac9b1d18cfaf5da80fd061f8c033085787a282",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [
+    "src/crypto.h",
+    "src/crypto_config.h",
+    "src/kex.c",
+    "src/libgcrypt.h",
+    "src/libssh2_priv.h",
+    "src/mbedtls.h",
+    "src/misc.c",
+    "src/misc.h",
+    "src/openssl.c",
+    "src/openssl.h",
+    "src/os400qc3.h",
+    "src/wincng.h"
+  ],
+  "_test_paths": []
+}

@@ -1,0 +1,1314 @@
+diff --git a/src/composed/key/builder.rs b/src/composed/key/builder.rs
+index 21e866b..1aca7f7 100644
+--- a/src/composed/key/builder.rs
++++ b/src/composed/key/builder.rs
+@@ -6,7 +6,7 @@ use rand::{CryptoRng, Rng};
+ use smallvec::SmallVec;
+ 
+ #[cfg(feature = "draft-pqc")]
+-use crate::crypto::{ml_kem1024_x448, ml_kem768_x25519};
++use crate::crypto::{ml_dsa65_ed25519, ml_dsa87_ed448, ml_kem1024_x448, ml_kem768_x25519};
+ use crate::{
+     composed::{KeyDetails, SecretKey, SecretSubkey},
+     crypto::{
+@@ -274,6 +274,12 @@ pub enum KeyType {
+     /// Encrypting using MlKem1024-X25519
+     #[cfg(feature = "draft-pqc")]
+     MlKem1024X448,
++    /// Signing using ML DSA 65 ED25519
++    #[cfg(feature = "draft-pqc")]
++    MlDsa65Ed25519,
++    /// Signing using ML DSA 87 ED448
++    #[cfg(feature = "draft-pqc")]
++    MlDsa87EdEd448,
+ }
+ 
+ #[derive(Clone, Debug, Copy, PartialEq, Eq)]
+@@ -314,6 +320,10 @@ impl KeyType {
+             KeyType::MlKem768X25519 => PublicKeyAlgorithm::MlKem768X25519,
+             #[cfg(feature = "draft-pqc")]
+             KeyType::MlKem1024X448 => PublicKeyAlgorithm::MlKem1024X448,
++            #[cfg(feature = "draft-pqc")]
++            KeyType::MlDsa65Ed25519 => PublicKeyAlgorithm::MlDsa65Ed25519,
++            #[cfg(feature = "draft-pqc")]
++            KeyType::MlDsa87EdEd448 => PublicKeyAlgorithm::MlDsa87Ed448,
+         }
+     }
+ 
+@@ -335,7 +345,7 @@ impl KeyType {
+                 (public_params, secret_params)
+             }
+             KeyType::Ed25519Legacy => {
+-                let secret = ed25519::SecretKey::generate(rng);
++                let secret = ed25519::SecretKey::generate(rng, ed25519::Mode::EdDSALegacy);
+                 let public_params = PublicParams::EdDSALegacy((&secret).into());
+                 let secret_params = PlainSecretParams::Ed25519Legacy(secret);
+                 (public_params, secret_params)
+@@ -355,7 +365,7 @@ impl KeyType {
+                 (public_params, secret_params)
+             }
+             KeyType::Ed25519 => {
+-                let secret = ed25519::SecretKey::generate(rng);
++                let secret = ed25519::SecretKey::generate(rng, ed25519::Mode::Ed25519);
+                 let public_params = PublicParams::Ed25519((&secret).into());
+                 let secret_params = PlainSecretParams::Ed25519(secret);
+                 (public_params, secret_params)
+@@ -392,6 +402,20 @@ impl KeyType {
+                 let secret_params = PlainSecretParams::MlKem1024X448(secret);
+                 (public_params, secret_params)
+             }
++            #[cfg(feature = "draft-pqc")]
++            KeyType::MlDsa65Ed25519 => {
++                let secret = ml_dsa65_ed25519::SecretKey::generate(rng);
++                let public_params = PublicParams::MlDsa65Ed25519((&secret).into());
++                let secret_params = PlainSecretParams::MlDsa65Ed25519(secret);
++                (public_params, secret_params)
++            }
++            #[cfg(feature = "draft-pqc")]
++            KeyType::MlDsa87EdEd448 => {
++                let secret = ml_dsa87_ed448::SecretKey::generate(rng);
++                let public_params = PublicParams::MlDsa87Ed448((&secret).into());
++                let secret_params = PlainSecretParams::MlDsa87Ed448(secret);
++                (public_params, secret_params)
++            }
+         };
+ 
+         Ok((pub_params, types::SecretParams::Plain(plain)))
+@@ -1307,4 +1331,109 @@ mod tests {
+             SignedPublicKey::from_string(&armor).expect("failed to parse public key");
+         signed_key2.verify().expect("invalid public key");
+     }
++
++    #[test]
++    #[cfg(feature = "draft-pqc")]
++    fn key_gen_ml_dsa_65_ed25519_ml_kem_x25519() {
++        let mut rng = ChaCha8Rng::seed_from_u64(0);
++
++        for _ in 0..10 {
++            gen_key(
++                &mut rng,
++                KeyVersion::V6,
++                KeyType::MlDsa65Ed25519,
++                HashAlgorithm::Sha3_256,
++                KeyType::MlKem768X25519,
++            );
++        }
++    }
++
++    #[test]
++    #[cfg(feature = "draft-pqc")]
++    fn key_ml_dsa_87_ed448_gen_ed448_ml_kem_x448() {
++        let mut rng = ChaCha8Rng::seed_from_u64(0);
++
++        for _ in 0..10 {
++            gen_key(
++                &mut rng,
++                KeyVersion::V6,
++                KeyType::MlDsa87EdEd448,
++                HashAlgorithm::Sha3_512,
++                KeyType::MlKem1024X448,
++            );
++        }
++    }
++
++    #[cfg(feature = "draft-pqc")]
++    fn gen_key<R: Rng + CryptoRng>(
++        mut rng: R,
++        version: KeyVersion,
++        sign: KeyType,
++        sign_hash: HashAlgorithm,
++        encrypt: KeyType,
++    ) {
++        let _ = pretty_env_logger::try_init();
++
++        let key_params = SecretKeyParamsBuilder::default()
++            .version(version)
++            .key_type(sign)
++            .can_certify(true)
++            .can_sign(true)
++            .primary_user_id("Me-X me@mail.com>".into())
++            .passphrase(None)
++            .preferred_symmetric_algorithms(smallvec![SymmetricKeyAlgorithm::AES256])
++            .preferred_hash_algorithms(smallvec![sign_hash])
++            .preferred_compression_algorithms(smallvec![
++                CompressionAlgorithm::ZLIB,
++                CompressionAlgorithm::ZIP,
++            ])
++            .subkey(
++                SubkeyParamsBuilder::default()
++                    .version(version)
++                    .key_type(encrypt)
++                    .can_encrypt(true)
++                    .passphrase(None)
++                    .build()
++                    .unwrap(),
++            )
++            .build()
++            .unwrap();
++
++        let key = key_params
++            .generate(&mut rng)
++            .expect("failed to generate secret key");
++
++        let signed_key = key.sign(&mut rng, &"".into()).expect("failed to sign key");
++
++        let armor = signed_key
++            .to_armored_string(None.into())
++            .expect("failed to serialize key");
++
++        let (signed_key2, _headers) =
++            SignedSecretKey::from_string(&armor).expect("failed to parse key");
++        signed_key2.verify().expect("invalid key");
++
++        assert_eq!(signed_key, signed_key2);
++
++        let public_key = signed_key.public_key();
++
++        let public_signed_key = public_key
++            .sign(
++                &mut rng,
++                &*signed_key,
++                &*signed_key.public_key(),
++                &"".into(),
++            )
++            .expect("failed to sign public key");
++
++        public_signed_key.verify().expect("invalid public key");
++
++        let armor = public_signed_key
++            .to_armored_string(None.into())
++            .expect("failed to serialize public key");
++
++        let (signed_key2, _headers) =
++            SignedPublicKey::from_string(&armor).expect("failed to parse public key");
++        signed_key2.verify().expect("invalid public key");
++    }
+ }
+diff --git a/src/crypto.rs b/src/crypto.rs
+index 3780b00..872c57d 100644
+--- a/src/crypto.rs
++++ b/src/crypto.rs
+@@ -1,6 +1,7 @@
+ //! # Cryptography module
+ 
+ use self::hash::HashAlgorithm;
++use crate::types::SignatureBytes;
+ 
+ pub mod aead;
+ pub mod aes_kw;
+@@ -19,6 +20,10 @@ pub mod sym;
+ pub mod x25519;
+ pub mod x448;
+ 
++#[cfg(feature = "draft-pqc")]
++pub mod ml_dsa65_ed25519;
++#[cfg(feature = "draft-pqc")]
++pub mod ml_dsa87_ed448;
+ #[cfg(feature = "draft-pqc")]
+ pub mod ml_kem1024_x448;
+ #[cfg(feature = "draft-pqc")]
+@@ -31,5 +36,5 @@ pub trait Decryptor {
+ }
+ 
+ pub trait Signer {
+-    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> crate::errors::Result<Vec<Vec<u8>>>;
++    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> crate::errors::Result<SignatureBytes>;
+ }
+diff --git a/src/crypto/dsa.rs b/src/crypto/dsa.rs
+index 5402236..3c207ac 100644
+--- a/src/crypto/dsa.rs
++++ b/src/crypto/dsa.rs
+@@ -10,7 +10,7 @@ use zeroize::Zeroize;
+ use crate::{
+     crypto::{hash::HashAlgorithm, Signer},
+     errors::{unimplemented_err, Result},
+-    types::{DsaPublicParams, Mpi},
++    types::{DsaPublicParams, Mpi, SignatureBytes},
+ };
+ 
+ /// Secret key for DSA.
+@@ -32,7 +32,7 @@ impl From<&SecretKey> for DsaPublicParams {
+ 
+ impl Zeroize for SecretKey {
+     fn zeroize(&mut self) {
+-        // TODO!!!!
++        // TODO: https://github.com/RustCrypto/signatures/issues/883
+         // self.key.zeroize();
+     }
+ }
+@@ -70,7 +70,7 @@ impl SecretKey {
+ }
+ 
+ impl Signer for SecretKey {
+-    fn sign(&self, hash_algorithm: HashAlgorithm, digest: &[u8]) -> Result<Vec<Vec<u8>>> {
++    fn sign(&self, hash_algorithm: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+         let signing_key = &self.key;
+         let signature = match hash_algorithm {
+             HashAlgorithm::Md5 => signing_key.sign_prehashed_rfc6979::<md5::Md5>(digest),
+@@ -91,10 +91,10 @@ impl Signer for SecretKey {
+             _ => unimplemented_err!("hasher {:?}", hash_algorithm),
+         }?;
+ 
+-        Ok(vec![
+-            signature.r().to_bytes_be(),
+-            signature.s().to_bytes_be(),
+-        ])
++        Ok(SignatureBytes::Mpis(vec![
++            Mpi::from(signature.r()),
++            Mpi::from(signature.s()),
++        ]))
+     }
+ }
+ 
+@@ -166,10 +166,14 @@ mod tests {
+                 let key = dsa::SigningKey::from_components(params.key.clone(), x.clone()).unwrap();
+                 let key = SecretKey { key };
+ 
+-                let res = key.sign(hash_algorithm, &hashed).expect("failed to sign");
++                let SignatureBytes::Mpis(res) =
++                    key.sign(hash_algorithm, &hashed).expect("failed to sign")
++                else {
++                    panic!("invalid sig format");
++                };
+                 let new_r = res[0].clone();
+                 let new_s = res[1].clone();
+-                assert_eq!((new_r, new_s), (r.to_bytes_be(), s.to_bytes_be()));
++                assert_eq!((new_r, new_s), (r.clone().into(), s.clone().into()));
+                 verify(&params, &hashed, r, s).expect("failed to verify");
+             };
+ 
+@@ -297,10 +301,14 @@ mod tests {
+                 let key = dsa::SigningKey::from_components(params.key.clone(), x.clone()).unwrap();
+                 let key = SecretKey { key };
+ 
+-                let res = key.sign(hash_algorithm, &hashed).expect("failed to sign");
++                let SignatureBytes::Mpis(res) =
++                    key.sign(hash_algorithm, &hashed).expect("failed to sign")
++                else {
++                    panic!("invalid sig format");
++                };
+                 let new_r = res[0].clone();
+                 let new_s = res[1].clone();
+-                assert_eq!((new_r, new_s), (r.to_bytes_be(), s.to_bytes_be()));
++                assert_eq!((new_r, new_s), (r.clone().into(), s.clone().into()));
+                 verify(&params, &hashed, r, s).expect("failed to verify");
+             };
+ 
+diff --git a/src/crypto/ecdsa.rs b/src/crypto/ecdsa.rs
+index d621af8..d455332 100644
+--- a/src/crypto/ecdsa.rs
++++ b/src/crypto/ecdsa.rs
+@@ -7,7 +7,7 @@ use zeroize::ZeroizeOnDrop;
+ use crate::{
+     crypto::{ecc_curve::ECCCurve, hash::HashAlgorithm, Signer},
+     errors::{bail, ensure, ensure_eq, unsupported_err, Error, Result},
+-    types::{EcdsaPublicParams, Mpi},
++    types::{EcdsaPublicParams, Mpi, SignatureBytes},
+ };
+ 
+ #[derive(Clone, PartialEq, Eq, ZeroizeOnDrop, derive_more::Debug)]
+@@ -121,7 +121,7 @@ impl SecretKey {
+ }
+ 
+ impl Signer for SecretKey {
+-    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<Vec<Vec<u8>>> {
++    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+         if let Some(field_size) = self.secret_key_length() {
+             // We require that the signing key length is matched by the hash digest length,
+             // see https://www.rfc-editor.org/rfc/rfc9580.html#section-5.2.3.2-5
+@@ -144,33 +144,33 @@ impl Signer for SecretKey {
+                 let secret = p256::ecdsa::SigningKey::from(secret_key);
+                 let signature: p256::ecdsa::Signature = secret.sign_prehash(digest)?;
+                 let (r, s) = signature.split_bytes();
+-                (r.to_vec(), s.to_vec())
++                (Mpi::from_slice(&r), Mpi::from_slice(&s))
+             }
+             Self::P384(secret_key) => {
+                 let secret = p384::ecdsa::SigningKey::from(secret_key);
+                 let signature: p384::ecdsa::Signature = secret.sign_prehash(digest)?;
+                 let (r, s) = signature.split_bytes();
+-                (r.to_vec(), s.to_vec())
++                (Mpi::from_slice(&r), Mpi::from_slice(&s))
+             }
+             Self::P521(secret_key) => {
+                 let secret: SigningKey<NistP521> = secret_key.into();
+                 let signing_key = p521::ecdsa::SigningKey::from(secret);
+                 let signature: p521::ecdsa::Signature = signing_key.sign_prehash(digest)?;
+                 let (r, s) = signature.split_bytes();
+-                (r.to_vec(), s.to_vec())
++                (Mpi::from_slice(&r), Mpi::from_slice(&s))
+             }
+             Self::Secp256k1(secret_key) => {
+                 let secret = k256::ecdsa::SigningKey::from(secret_key);
+                 let signature: k256::ecdsa::Signature = secret.sign_prehash(digest)?;
+                 let (r, s) = signature.split_bytes();
+-                (r.to_vec(), s.to_vec())
++                (Mpi::from_slice(&r), Mpi::from_slice(&s))
+             }
+             Self::Unsupported { curve, .. } => {
+                 unsupported_err!("curve {:?} for ECDSA", curve)
+             }
+         };
+ 
+-        Ok(vec![r, s])
++        Ok(SignatureBytes::Mpis(vec![r, s]))
+     }
+ }
+ 
+diff --git a/src/crypto/ed25519.rs b/src/crypto/ed25519.rs
+index 66d868a..372b9f6 100644
+--- a/src/crypto/ed25519.rs
++++ b/src/crypto/ed25519.rs
+@@ -19,13 +19,15 @@ use zeroize::{ZeroizeOnDrop, Zeroizing};
+ use crate::{
+     crypto::{hash::HashAlgorithm, Signer},
+     errors::{bail, ensure, ensure_eq, Result},
+-    types::{Ed25519PublicParams, EddsaLegacyPublicParams, Mpi},
++    types::{Ed25519PublicParams, EddsaLegacyPublicParams, Mpi, SignatureBytes},
+ };
+ 
+ const MIN_HASH_LEN_BITS: usize = 256;
+ 
+ /// Specifies which OpenPGP framing (e.g. `Ed25519` vs. `EdDSALegacy`) is used, and also chooses
+ /// between curve Ed25519 and Ed448 (TODO: not yet implemented)
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++#[cfg_attr(test, derive(proptest_derive::Arbitrary))]
+ pub enum Mode {
+     /// EdDSALegacy (with curve Ed25519). May only be used with v4 keys.
+     ///
+@@ -45,11 +47,14 @@ pub struct SecretKey {
+     /// The secret point.
+     #[debug("..")]
+     #[cfg_attr(test, proptest(strategy = "tests::key_gen()"))]
+-    pub secret: ed25519_dalek::SigningKey,
++    pub(crate) secret: ed25519_dalek::SigningKey,
++    #[zeroize(skip)]
++    pub(crate) mode: Mode,
+ }
+ 
+ impl From<&SecretKey> for Ed25519PublicParams {
+     fn from(value: &SecretKey) -> Self {
++        debug_assert_eq!(value.mode, Mode::Ed25519);
+         Self {
+             key: value.secret.verifying_key(),
+         }
+@@ -58,6 +63,7 @@ impl From<&SecretKey> for Ed25519PublicParams {
+ 
+ impl From<&SecretKey> for EddsaLegacyPublicParams {
+     fn from(value: &SecretKey) -> Self {
++        debug_assert_eq!(value.mode, Mode::EdDSALegacy);
+         Self::Ed25519 {
+             key: value.secret.verifying_key(),
+         }
+@@ -69,17 +75,17 @@ impl SecretKey {
+     ///
+     /// This SecretKey type can be used to form either a `EddsaLegacyPublicParams` or a
+     /// `Ed25519PublicParams`.
+-    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
++    pub fn generate<R: Rng + CryptoRng>(mut rng: R, mode: Mode) -> Self {
+         let mut bytes = Zeroizing::new([0u8; ed25519_dalek::SECRET_KEY_LENGTH]);
+         rng.fill_bytes(&mut *bytes);
+         let secret = ed25519_dalek::SigningKey::from_bytes(&bytes);
+ 
+-        SecretKey { secret }
++        SecretKey { secret, mode }
+     }
+ 
+-    pub(crate) fn try_from_bytes(raw_secret: [u8; 32]) -> Result<Self> {
++    pub(crate) fn try_from_bytes(raw_secret: [u8; 32], mode: Mode) -> Result<Self> {
+         let secret = ed25519_dalek::SigningKey::from(raw_secret);
+-        Ok(Self { secret })
++        Ok(Self { secret, mode })
+     }
+ 
+     pub(crate) fn as_mpi(&self) -> Mpi {
+@@ -88,7 +94,7 @@ impl SecretKey {
+ }
+ 
+ impl Signer for SecretKey {
+-    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<Vec<Vec<u8>>> {
++    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+         let Some(digest_size) = hash.digest_size() else {
+             bail!("EdDSA signature: invalid hash algorithm: {:?}", hash);
+         };
+@@ -108,10 +114,15 @@ impl Signer for SecretKey {
+         let signature = self.secret.sign(digest);
+         let bytes = signature.to_bytes();
+ 
+-        let r = bytes[..32].to_vec();
+-        let s = bytes[32..].to_vec();
+-
+-        Ok(vec![r, s])
++        let sig = match self.mode {
++            Mode::EdDSALegacy => {
++                let r = Mpi::from_slice(&bytes[..32]);
++                let s = Mpi::from_slice(&bytes[32..]);
++                SignatureBytes::Mpis(vec![r, s])
++            }
++            Mode::Ed25519 => SignatureBytes::Native(bytes.to_vec().into()),
++        };
++        Ok(sig)
+     }
+ }
+ 
+diff --git a/src/crypto/ed448.rs b/src/crypto/ed448.rs
+index ffe8d72..133274a 100644
+--- a/src/crypto/ed448.rs
++++ b/src/crypto/ed448.rs
+@@ -4,7 +4,7 @@ use zeroize::ZeroizeOnDrop;
+ use crate::{
+     crypto::{hash::HashAlgorithm, Signer},
+     errors::{bail, ensure, ensure_eq, format_err, Result},
+-    types::Ed448PublicParams,
++    types::{Ed448PublicParams, SignatureBytes},
+ };
+ 
+ const MIN_HASH_LEN_BITS: usize = 512;
+@@ -42,7 +42,7 @@ impl SecretKey {
+ }
+ 
+ impl Signer for SecretKey {
+-    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<Vec<Vec<u8>>> {
++    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+         let Some(digest_size) = hash.digest_size() else {
+             bail!("EdDSA signature: invalid hash algorithm: {:?}", hash);
+         };
+@@ -60,11 +60,7 @@ impl Signer for SecretKey {
+         );
+         let signature = self.secret.sign_raw(digest);
+         let bytes = signature.to_bytes();
+-
+-        let r = bytes[..57].to_vec();
+-        let s = bytes[57..].to_vec();
+-
+-        Ok(vec![r, s])
++        Ok(SignatureBytes::Native(bytes.to_vec().into()))
+     }
+ }
+ 
+diff --git a/src/crypto/ml_dsa65_ed25519.rs b/src/crypto/ml_dsa65_ed25519.rs
+new file mode 100644
+index 0000000..b5c8941
+--- /dev/null
++++ b/src/crypto/ml_dsa65_ed25519.rs
+@@ -0,0 +1,117 @@
++use ml_dsa::{KeyGen, MlDsa65};
++use rand::{CryptoRng, Rng};
++use signature::{Signer as _, Verifier};
++use zeroize::ZeroizeOnDrop;
++
++use crate::{
++    crypto::{hash::HashAlgorithm, Signer},
++    errors::{ensure, ensure_eq, Result},
++    types::{MlDsa65Ed25519PublicParams, SignatureBytes},
++};
++
++/// Secret key for ML DSA 65 with Curve25519.
++#[derive(Clone, PartialEq, derive_more::Debug)]
++pub struct SecretKey {
++    #[debug("..")]
++    pub ed25519: ed25519_dalek::SigningKey,
++    #[debug("..")]
++    pub ml_dsa_sign: Box<ml_dsa::SigningKey<MlDsa65>>,
++    #[debug("{}", hex::encode(ml_dsa_verify.encode()))]
++    pub ml_dsa_verify: Box<ml_dsa::VerifyingKey<MlDsa65>>,
++    // Store the seed, as it can't be extracted from the ml_dsa keys currently
++    #[debug("..")]
++    pub ml_dsa_seed: [u8; 32],
++}
++
++impl Eq for SecretKey {}
++
++impl ZeroizeOnDrop for SecretKey {}
++
++impl From<&SecretKey> for MlDsa65Ed25519PublicParams {
++    fn from(value: &SecretKey) -> Self {
++        Self {
++            ed25519: value.ed25519.verifying_key(),
++            ml_dsa: value.ml_dsa_verify.clone(),
++        }
++    }
++}
++
++impl SecretKey {
++    /// Generate an Ed448 `SecretKey`.
++    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
++        let ed25519 = ed25519_dalek::SigningKey::generate(&mut rng);
++        let mut ml_dsa_seed = [0u8; 32];
++        rng.fill_bytes(&mut ml_dsa_seed);
++        let ml_dsa = MlDsa65::key_gen_internal(&ml_dsa_seed.into());
++
++        SecretKey {
++            ed25519,
++            ml_dsa_sign: Box::new(ml_dsa.signing_key().clone()),
++            ml_dsa_verify: Box::new(ml_dsa.verifying_key().clone()),
++            ml_dsa_seed,
++        }
++    }
++
++    pub(crate) fn try_from_bytes(raw_ed25519: [u8; 32], ml_dsa_seed: [u8; 32]) -> Result<Self> {
++        let ed25519 = ed25519_dalek::SigningKey::from_bytes(&raw_ed25519);
++        // use the seed format
++        let keypair = MlDsa65::key_gen_internal(&ml_dsa_seed.into());
++
++        Ok(Self {
++            ed25519,
++            ml_dsa_sign: Box::new(keypair.signing_key().clone()),
++            ml_dsa_verify: Box::new(keypair.verifying_key().clone()),
++            ml_dsa_seed,
++        })
++    }
++}
++
++impl Signer for SecretKey {
++    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
++        ensure!(
++            ![
++                HashAlgorithm::Md5,
++                HashAlgorithm::Ripemd160,
++                HashAlgorithm::Sha1
++            ]
++            .contains(&hash),
++            "invalid hash algorithm"
++        );
++
++        let ed25519_sig = self.ed25519.sign(digest);
++        let mut bytes = ed25519_sig.to_bytes().to_vec();
++
++        let ml_dsa_sig = self.ml_dsa_sign.sign(digest);
++        bytes.extend_from_slice(&ml_dsa_sig.encode());
++
++        Ok(SignatureBytes::Native(bytes.into()))
++    }
++}
++
++/// Verify an EdDSA signature.
++pub fn verify(
++    ed_key: &ed25519_dalek::VerifyingKey,
++    ml_dsa_key: &ml_dsa::VerifyingKey<MlDsa65>,
++    hash: HashAlgorithm,
++    hashed: &[u8],
++    sig_bytes: &[u8],
++) -> Result<()> {
++    ensure!(
++        ![
++            HashAlgorithm::Md5,
++            HashAlgorithm::Ripemd160,
++            HashAlgorithm::Sha1
++        ]
++        .contains(&hash),
++        "invalid hash algorithm"
++    );
++    ensure_eq!(sig_bytes.len(), 64 + 3309, "invalid signature length");
++
++    let ed_sig = ed25519_dalek::Signature::try_from(&sig_bytes[..64])?;
++    ed_key.verify(hashed, &ed_sig)?;
++
++    let ml_sig = sig_bytes[64..].try_into()?;
++    ml_dsa_key.verify(hashed, &ml_sig)?;
++
++    Ok(())
++}
+diff --git a/src/crypto/ml_dsa87_ed448.rs b/src/crypto/ml_dsa87_ed448.rs
+new file mode 100644
+index 0000000..cb7258c
+--- /dev/null
++++ b/src/crypto/ml_dsa87_ed448.rs
+@@ -0,0 +1,117 @@
++use ml_dsa::{KeyGen, MlDsa87};
++use rand::{CryptoRng, Rng};
++use signature::{Signer as _, Verifier};
++use zeroize::ZeroizeOnDrop;
++
++use crate::{
++    crypto::{hash::HashAlgorithm, Signer},
++    errors::{ensure, ensure_eq, Result},
++    types::{MlDsa87Ed448PublicParams, SignatureBytes},
++};
++
++/// Secret key for ML DSA 87 with Curve448.
++#[derive(Clone, PartialEq, derive_more::Debug)]
++pub struct SecretKey {
++    /// The secret point.
++    #[debug("..")]
++    pub ed448: cx448::SigningKey,
++    #[debug("..")]
++    pub ml_dsa_sign: Box<ml_dsa::SigningKey<MlDsa87>>,
++    #[debug("{}", hex::encode(ml_dsa_verify.encode()))]
++    pub ml_dsa_verify: Box<ml_dsa::VerifyingKey<MlDsa87>>,
++    // Store the seed, as it can't be extracted from the ml_dsa keys currently
++    #[debug("..")]
++    pub ml_dsa_seed: [u8; 32],
++}
++
++impl Eq for SecretKey {}
++
++impl ZeroizeOnDrop for SecretKey {}
++
++impl From<&SecretKey> for MlDsa87Ed448PublicParams {
++    fn from(value: &SecretKey) -> Self {
++        Self {
++            ed448: value.ed448.verifying_key(),
++            ml_dsa: value.ml_dsa_verify.clone(),
++        }
++    }
++}
++
++impl SecretKey {
++    /// Generate an Ed448 `SecretKey`.
++    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
++        let ed448 = cx448::SigningKey::generate(&mut rng);
++        let mut ml_dsa_seed = [0u8; 32];
++        rng.fill_bytes(&mut ml_dsa_seed);
++        let ml_dsa = MlDsa87::key_gen_internal(&ml_dsa_seed.into());
++
++        SecretKey {
++            ed448,
++            ml_dsa_sign: Box::new(ml_dsa.signing_key().clone()),
++            ml_dsa_verify: Box::new(ml_dsa.verifying_key().clone()),
++            ml_dsa_seed,
++        }
++    }
++
++    pub(crate) fn try_from_bytes(raw_ed448: [u8; 57], ml_dsa_seed: [u8; 32]) -> Result<Self> {
++        let ed448 = cx448::SigningKey::from(cx448::SecretKey::from_slice(&raw_ed448));
++        // use the seed format
++        let keypair = MlDsa87::key_gen_internal(&ml_dsa_seed.into());
++
++        Ok(Self {
++            ed448,
++            ml_dsa_sign: Box::new(keypair.signing_key().clone()),
++            ml_dsa_verify: Box::new(keypair.verifying_key().clone()),
++            ml_dsa_seed,
++        })
++    }
++}
++
++impl Signer for SecretKey {
++    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
++        ensure!(
++            ![
++                HashAlgorithm::Md5,
++                HashAlgorithm::Ripemd160,
++                HashAlgorithm::Sha1
++            ]
++            .contains(&hash),
++            "invalid hash algorithm"
++        );
++
++        let ed448_sig = self.ed448.sign(digest);
++        let mut bytes = ed448_sig.to_bytes().to_vec();
++        let ml_dsa_sig = self.ml_dsa_sign.sign(digest);
++        bytes.extend_from_slice(&ml_dsa_sig.encode());
++
++        Ok(SignatureBytes::Native(bytes.into()))
++    }
++}
++
++/// Verify an EdDSA signature.
++pub fn verify(
++    ed_key: &cx448::VerifyingKey,
++    ml_dsa_key: &ml_dsa::VerifyingKey<MlDsa87>,
++    hash: HashAlgorithm,
++    hashed: &[u8],
++    sig_bytes: &[u8],
++) -> Result<()> {
++    ensure!(
++        ![
++            HashAlgorithm::Md5,
++            HashAlgorithm::Ripemd160,
++            HashAlgorithm::Sha1
++        ]
++        .contains(&hash),
++        "invalid hash algorithm"
++    );
++    ensure_eq!(sig_bytes.len(), 114 + 4627, "invalid signature length");
++
++    let ed_sig = cx448::Signature::try_from(&sig_bytes[..114])?;
++    ed_key.verify(hashed, &ed_sig)?;
++
++    let ml_sig = sig_bytes[114..].try_into()?;
++    ml_dsa_key.verify(hashed, &ml_sig)?;
++
++    Ok(())
++}
+diff --git a/src/crypto/public_key.rs b/src/crypto/public_key.rs
+index b969254..34501aa 100644
+--- a/src/crypto/public_key.rs
++++ b/src/crypto/public_key.rs
+@@ -37,6 +37,13 @@ pub enum PublicKeyAlgorithm {
+     /// Ed448 [RFC 9580]
+     Ed448 = 28,
+ 
++    /// ML-DSA-65+Ed25519
++    #[cfg(feature = "draft-pqc")]
++    MlDsa65Ed25519 = 30,
++    /// ML-DSA-87+Ed448
++    #[cfg(feature = "draft-pqc")]
++    MlDsa87Ed448 = 31,
++
+     /// ML-KEM-768+X25519
+     #[cfg(feature = "draft-pqc")]
+     MlKem768X25519 = 35,
+diff --git a/src/crypto/rsa.rs b/src/crypto/rsa.rs
+index 6bba69d..4659e2b 100644
+--- a/src/crypto/rsa.rs
++++ b/src/crypto/rsa.rs
+@@ -21,7 +21,7 @@ use zeroize::ZeroizeOnDrop;
+ use crate::{
+     crypto::{hash::HashAlgorithm, Decryptor, Signer},
+     errors::{format_err, unsupported_err, Result},
+-    types::{Mpi, PkeskBytes, RsaPublicParams},
++    types::{Mpi, PkeskBytes, RsaPublicParams, SignatureBytes},
+ };
+ 
+ pub(crate) const MAX_KEY_SIZE: usize = 16384;
+@@ -91,7 +91,7 @@ impl Decryptor for SecretKey {
+ 
+ impl Signer for SecretKey {
+     /// Sign using RSA, with PKCS1v15 padding.
+-    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<Vec<Vec<u8>>> {
++    fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+         let sig = match hash {
+             HashAlgorithm::None => return Err(format_err!("none")),
+             HashAlgorithm::Md5 => sign_int::<Md5>(self.0.clone(), digest),
+@@ -107,7 +107,7 @@ impl Signer for SecretKey {
+             HashAlgorithm::Other(o) => unsupported_err!("Hash algorithm {} is unsupported", o),
+         }?;
+ 
+-        Ok(vec![sig.to_vec()])
++        Ok(SignatureBytes::Mpis(vec![Mpi::from_slice(&sig.to_bytes())]))
+     }
+ }
+ 
+diff --git a/src/packet/key/public.rs b/src/packet/key/public.rs
+index 73882e1..f382586 100644
+--- a/src/packet/key/public.rs
++++ b/src/packet/key/public.rs
+@@ -485,6 +485,14 @@ pub(crate) fn encrypt<R: rand::CryptoRng + rand::Rng, K: PublicKeyTrait>(
+                 sym_alg,
+             })
+         }
++        #[cfg(feature = "draft-pqc")]
++        PublicParams::MlDsa65Ed25519(_) => {
++            bail!("ML DSA 65 ED2519 is only used for signing")
++        }
++        #[cfg(feature = "draft-pqc")]
++        PublicParams::MlDsa87Ed448(_) => {
++            bail!("ML DSA 87 ED448 is only used for signing")
++        }
+         PublicParams::Unknown { .. } => bail!("Unknown algorithm"),
+     }
+ }
+@@ -717,6 +725,22 @@ impl PublicKeyTrait for PubKeyInner {
+             PublicParams::Ed448(ref params) => {
+                 crypto::ed448::verify(&params.key, hash, hashed, sig.try_into()?)
+             }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlDsa65Ed25519(ref params) => crypto::ml_dsa65_ed25519::verify(
++                &params.ed25519,
++                &params.ml_dsa,
++                hash,
++                hashed,
++                sig.try_into()?,
++            ),
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlDsa87Ed448(ref params) => crypto::ml_dsa87_ed448::verify(
++                &params.ed448,
++                &params.ml_dsa,
++                hash,
++                hashed,
++                sig.try_into()?,
++            ),
+             PublicParams::X25519 { .. } => {
+                 bail!("X25519 can not be used for verify operations");
+             }
+diff --git a/src/packet/key/secret.rs b/src/packet/key/secret.rs
+index 6236be3..7d4e6e2 100644
+--- a/src/packet/key/secret.rs
++++ b/src/packet/key/secret.rs
+@@ -13,9 +13,9 @@ use crate::{
+     },
+     ser::Serialize,
+     types::{
+-        EddsaLegacyPublicParams, EskType, Fingerprint, KeyDetails, KeyId, KeyVersion, Mpi,
+-        Password, PkeskBytes, PlainSecretParams, PublicKeyTrait, PublicParams, SecretKeyTrait,
+-        SecretParams, SignatureBytes, Tag,
++        EddsaLegacyPublicParams, EskType, Fingerprint, KeyDetails, KeyId, KeyVersion, Password,
++        PkeskBytes, PlainSecretParams, PublicKeyTrait, PublicParams, SecretKeyTrait, SecretParams,
++        SignatureBytes, Tag,
+     },
+ };
+ 
+@@ -462,7 +462,7 @@ fn create_signature(
+     use crate::crypto::Signer;
+ 
+     debug!("unlocked key");
+-    let sig = match *priv_key {
++    match *priv_key {
+         PlainSecretParams::RSA(ref priv_key) => {
+             let PublicParams::RSA(_) = pub_params else {
+                 bail!("inconsistent key");
+@@ -504,6 +504,20 @@ fn create_signature(
+             };
+             priv_key.sign(hash, data)
+         }
++        #[cfg(feature = "draft-pqc")]
++        PlainSecretParams::MlDsa65Ed25519(ref priv_key) => {
++            let PublicParams::MlDsa65Ed25519(_) = pub_params else {
++                bail!("invalid inconsistent key");
++            };
++            priv_key.sign(hash, data)
++        }
++        #[cfg(feature = "draft-pqc")]
++        PlainSecretParams::MlDsa87Ed448(ref priv_key) => {
++            let PublicParams::MlDsa87Ed448(_) = pub_params else {
++                bail!("invalid inconsistent key");
++            };
++            priv_key.sign(hash, data)
++        }
+         PlainSecretParams::Ed448(ref priv_key) => {
+             let PublicParams::Ed448(_) = pub_params else {
+                 bail!("invalid inconsistent key");
+@@ -530,41 +544,6 @@ fn create_signature(
+         PlainSecretParams::Unknown { alg, .. } => {
+             unsupported_err!("{:?} signing", alg);
+         }
+-    }?;
+-
+-    match pub_params {
+-        PublicParams::Ed25519 { .. } => {
+-            // native format
+-            ensure_eq!(sig.len(), 2, "expect two signature parts");
+-
+-            let mut native = sig[0].clone();
+-            native.extend_from_slice(&sig[1]);
+-
+-            ensure_eq!(native.len(), 64, "expect 64 byte signature");
+-
+-            Ok(SignatureBytes::Native(native.into()))
+-        }
+-        PublicParams::Ed448 { .. } => {
+-            // native format
+-            ensure_eq!(sig.len(), 2, "expect two signature parts");
+-
+-            let mut native = sig[0].clone();
+-            native.extend_from_slice(&sig[1]);
+-
+-            ensure_eq!(native.len(), 114, "expect 114 byte signature");
+-
+-            Ok(SignatureBytes::Native(native.into()))
+-        }
+-        _ => {
+-            // MPI format:
+-            // strip leading zeros, to match parse results from MPIs
+-            let mpis = sig
+-                .iter()
+-                .map(|v| Mpi::from_slice(&v[..]))
+-                .collect::<Vec<_>>();
+-
+-            Ok(SignatureBytes::Mpis(mpis))
+-        }
+     }
+ }
+ 
+diff --git a/src/parsing_reader.rs b/src/parsing_reader.rs
+index 04aa269..d44c78f 100644
+--- a/src/parsing_reader.rs
++++ b/src/parsing_reader.rs
+@@ -60,6 +60,32 @@ pub trait BufReadParsing: BufRead + Sized {
+         Ok(arr)
+     }
+ 
++    #[cfg(feature = "draft-pqc")]
++    fn read_array_boxed<const C: usize>(&mut self) -> Result<Box<[u8; C]>> {
++        let mut arr = Box::new([0u8; C]);
++        let mut read = 0;
++
++        while read < arr.len() {
++            let buf = self.fill_buf()?;
++            if buf.is_empty() {
++                break;
++            }
++
++            let available = (arr.len() - read).min(buf.len());
++            arr[read..read + available].copy_from_slice(&buf[..available]);
++            read += available;
++            self.consume(available);
++        }
++        if read != arr.len() {
++            return Err(std::io::Error::new(
++                std::io::ErrorKind::UnexpectedEof,
++                "no more data available",
++            ));
++        }
++
++        Ok(arr)
++    }
++
+     fn take_bytes(&mut self, size: usize) -> Result<BytesMut> {
+         // Do not allocate everything upfront, only as data is actually available
+         // to avoid OOM due to buggy sizes.
+diff --git a/src/types/params/plain_secret.rs b/src/types/params/plain_secret.rs
+index c67ae03..8bcbd5d 100644
+--- a/src/types/params/plain_secret.rs
++++ b/src/types/params/plain_secret.rs
+@@ -13,7 +13,7 @@ use sha2::Sha256;
+ use zeroize::{ZeroizeOnDrop, Zeroizing};
+ 
+ #[cfg(feature = "draft-pqc")]
+-use crate::crypto::{ml_kem1024_x448, ml_kem768_x25519};
++use crate::crypto::{ml_dsa65_ed25519, ml_dsa87_ed448, ml_kem1024_x448, ml_kem768_x25519};
+ use crate::{
+     composed::PlainSessionKey,
+     crypto::{
+@@ -41,6 +41,10 @@ pub enum PlainSecretParams {
+     MlKem768X25519(ml_kem768_x25519::SecretKey),
+     #[cfg(feature = "draft-pqc")]
+     MlKem1024X448(ml_kem1024_x448::SecretKey),
++    #[cfg(feature = "draft-pqc")]
++    MlDsa65Ed25519(ml_dsa65_ed25519::SecretKey),
++    #[cfg(feature = "draft-pqc")]
++    MlDsa87Ed448(ml_dsa87_ed448::SecretKey),
+     Elgamal(elgamal::SecretKey),
+     X448(x448::SecretKey),
+     Ed448(ed448::SecretKey),
+@@ -134,12 +138,18 @@ impl PlainSecretParams {
+ 
+                 const SIZE: usize = ECCCurve::Ed25519.secret_key_length();
+                 let secret = pad_key::<SIZE>(secret.as_ref())?;
+-                let key = crate::crypto::ed25519::SecretKey::try_from_bytes(secret)?;
++                let key = crate::crypto::ed25519::SecretKey::try_from_bytes(
++                    secret,
++                    crate::crypto::ed25519::Mode::EdDSALegacy,
++                )?;
+                 Self::Ed25519Legacy(key)
+             }
+             (PublicKeyAlgorithm::Ed25519, PublicParams::Ed25519(_pub_params)) => {
+                 let secret = i.read_array::<32>()?;
+-                let key = crate::crypto::ed25519::SecretKey::try_from_bytes(secret)?;
++                let key = crate::crypto::ed25519::SecretKey::try_from_bytes(
++                    secret,
++                    crate::crypto::ed25519::Mode::Ed25519,
++                )?;
+                 Self::Ed25519(key)
+             }
+             (PublicKeyAlgorithm::Ed448, PublicParams::Ed448(_pub_params)) => {
+@@ -192,6 +202,27 @@ impl PlainSecretParams {
+                     pub_params: pub_params.clone(),
+                 }
+             }
++            #[cfg(feature = "draft-pqc")]
++            (PublicKeyAlgorithm::MlDsa65Ed25519, PublicParams::MlDsa65Ed25519(_)) => {
++                // ed25519
++                let ed = i.read_array::<32>()?;
++
++                // ML DSA
++                let ml_dsa = i.read_array::<32>()?;
++                let key = crate::crypto::ml_dsa65_ed25519::SecretKey::try_from_bytes(ed, ml_dsa)?;
++                Self::MlDsa65Ed25519(key)
++            }
++            #[cfg(feature = "draft-pqc")]
++            (PublicKeyAlgorithm::MlDsa87Ed448, PublicParams::MlDsa87Ed448(_)) => {
++                // ed448
++                let ed = i.read_array::<57>()?;
++
++                // ML DSA
++                let ml_dsa_seed = i.read_array::<32>()?;
++                let key =
++                    crate::crypto::ml_dsa87_ed448::SecretKey::try_from_bytes(ed, ml_dsa_seed)?;
++                Self::MlDsa87Ed448(key)
++            }
+ 
+             (_, _) => {
+                 bail!("invalid combination {:?} - {:?}", alg, public_params);
+@@ -674,6 +705,18 @@ impl PlainSecretParams {
+             PlainSecretParams::X448(key) => {
+                 writer.write_all(&key.secret)?;
+             }
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlDsa65Ed25519(key) => {
++                let q = key.ed25519.as_bytes();
++                writer.write_all(q)?;
++                writer.write_all(&key.ml_dsa_seed)?;
++            }
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlDsa87Ed448(key) => {
++                let q = key.ed448.as_bytes();
++                writer.write_all(q)?;
++                writer.write_all(&key.ml_dsa_seed)?;
++            }
+             PlainSecretParams::Unknown { data, .. } => {
+                 writer.write_all(data)?;
+             }
+@@ -729,6 +772,10 @@ impl PlainSecretParams {
+             PlainSecretParams::MlKem768X25519(key) => key.write_len(),
+             #[cfg(feature = "draft-pqc")]
+             PlainSecretParams::MlKem1024X448(key) => key.write_len(),
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlDsa65Ed25519(_) => 32 + 32,
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlDsa87Ed448(_) => 57 + 32,
+             PlainSecretParams::X448(_key) => 56,
+             PlainSecretParams::Unknown { data, .. } => data.len(),
+         }
+@@ -805,10 +852,16 @@ mod tests {
+                     .prop_map(PlainSecretParams::ECDH)
+                     .boxed(),
+                 PublicKeyAlgorithm::EdDSALegacy => any::<ed25519::SecretKey>()
+-                    .prop_map(PlainSecretParams::Ed25519Legacy)
++                    .prop_map(|mut key| {
++                        key.mode = ed25519::Mode::EdDSALegacy;
++                        PlainSecretParams::Ed25519Legacy(key)
++                    })
+                     .boxed(),
+                 PublicKeyAlgorithm::Ed25519 => any::<ed25519::SecretKey>()
+-                    .prop_map(PlainSecretParams::Ed25519)
++                    .prop_map(|mut key| {
++                        key.mode = ed25519::Mode::Ed25519;
++                        PlainSecretParams::Ed25519(key)
++                    })
+                     .boxed(),
+                 PublicKeyAlgorithm::X25519 => any::<x25519::SecretKey>()
+                     .prop_map(PlainSecretParams::X25519)
+@@ -831,6 +884,18 @@ mod tests {
+                         .prop_map(PlainSecretParams::MlKem1024X448)
+                         .boxed()
+                 }
++                #[cfg(feature = "draft-pqc")]
++                PublicKeyAlgorithm::MlDsa65Ed25519 => {
++                    any::<crate::crypto::ml_dsa65_ed25519::SecretKey>()
++                        .prop_map(PlainSecretParams::MlDsa65Ed25519)
++                        .boxed()
++                }
++                #[cfg(feature = "draft-pqc")]
++                PublicKeyAlgorithm::MlDsa87Ed448 => {
++                    any::<crate::crypto::ml_dsa87_ed448::SecretKey>()
++                        .prop_map(PlainSecretParams::MlDsa87Ed448)
++                        .boxed()
++                }
+                 _ => {
+                     unimplemented!("{:?}", alg)
+                 }
+diff --git a/src/types/params/public.rs b/src/types/params/public.rs
+index 14d6822..61fbbae 100644
+--- a/src/types/params/public.rs
++++ b/src/types/params/public.rs
+@@ -20,6 +20,10 @@ mod rsa;
+ mod x25519;
+ mod x448;
+ 
++#[cfg(feature = "draft-pqc")]
++mod ml_dsa65_ed25519;
++#[cfg(feature = "draft-pqc")]
++mod ml_dsa87_ed448;
+ #[cfg(feature = "draft-pqc")]
+ mod ml_kem1024_x448;
+ #[cfg(feature = "draft-pqc")]
+@@ -33,6 +37,7 @@ pub use self::{
+ };
+ #[cfg(feature = "draft-pqc")]
+ pub use self::{
++    ml_dsa65_ed25519::MlDsa65Ed25519PublicParams, ml_dsa87_ed448::MlDsa87Ed448PublicParams,
+     ml_kem1024_x448::MlKem1024X448PublicParams, ml_kem768_x25519::MlKem768X25519PublicParams,
+ };
+ use super::PlainSecretParams;
+@@ -54,6 +59,10 @@ pub enum PublicParams {
+     MlKem768X25519(MlKem768X25519PublicParams),
+     #[cfg(feature = "draft-pqc")]
+     MlKem1024X448(MlKem1024X448PublicParams),
++    #[cfg(feature = "draft-pqc")]
++    MlDsa65Ed25519(MlDsa65Ed25519PublicParams),
++    #[cfg(feature = "draft-pqc")]
++    MlDsa87Ed448(MlDsa87Ed448PublicParams),
+     Unknown {
+         #[debug("{}", hex::encode(data))]
+         data: Bytes,
+@@ -77,6 +86,10 @@ impl TryFrom<&PlainSecretParams> for PublicParams {
+             PlainSecretParams::MlKem768X25519(ref p) => Ok(Self::MlKem768X25519(p.into())),
+             #[cfg(feature = "draft-pqc")]
+             PlainSecretParams::MlKem1024X448(ref p) => Ok(Self::MlKem1024X448(p.into())),
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlDsa65Ed25519(ref p) => Ok(Self::MlDsa65Ed25519(p.into())),
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlDsa87Ed448(ref p) => Ok(Self::MlDsa87Ed448(p.into())),
+             PlainSecretParams::X448(ref p) => Ok(Self::X448(p.into())),
+             PlainSecretParams::Ed448(ref p) => Ok(Self::Ed448(p.into())),
+             PlainSecretParams::Unknown { pub_params, .. } => Ok(Self::Unknown {
+@@ -150,6 +163,16 @@ impl PublicParams {
+                 let params = MlKem1024X448PublicParams::try_from_reader(i)?;
+                 Ok(PublicParams::MlKem1024X448(params))
+             }
++            #[cfg(feature = "draft-pqc")]
++            PublicKeyAlgorithm::MlDsa65Ed25519 => {
++                let params = MlDsa65Ed25519PublicParams::try_from_reader(i)?;
++                Ok(PublicParams::MlDsa65Ed25519(params))
++            }
++            #[cfg(feature = "draft-pqc")]
++            PublicKeyAlgorithm::MlDsa87Ed448 => {
++                let params = MlDsa87Ed448PublicParams::try_from_reader(i)?;
++                Ok(PublicParams::MlDsa87Ed448(params))
++            }
+             PublicKeyAlgorithm::DiffieHellman
+             | PublicKeyAlgorithm::Private100
+             | PublicKeyAlgorithm::Private101
+@@ -185,6 +208,11 @@ impl PublicParams {
+ 
+             PublicParams::Ed448(_) => HashAlgorithm::Sha3_512,
+ 
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlDsa65Ed25519(_) => HashAlgorithm::Sha3_256,
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlDsa87Ed448(_) => HashAlgorithm::Sha3_512,
++
+             // Not actually signing capable
+             PublicParams::Elgamal(_)
+             | PublicParams::ECDH(_)
+@@ -252,6 +280,14 @@ impl Serialize for PublicParams {
+             PublicParams::X448(params) => {
+                 params.to_writer(writer)?;
+             }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlDsa65Ed25519(params) => {
++                params.to_writer(writer)?;
++            }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlDsa87Ed448(params) => {
++                params.to_writer(writer)?;
++            }
+             PublicParams::Unknown { ref data } => {
+                 writer.write_all(data)?;
+             }
+@@ -301,6 +337,14 @@ impl Serialize for PublicParams {
+             PublicParams::X448(params) => {
+                 sum += params.write_len();
+             }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlDsa65Ed25519(params) => {
++                sum += params.write_len();
++            }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlDsa87Ed448(params) => {
++                sum += params.write_len();
++            }
+             PublicParams::Unknown { ref data } => {
+                 sum += data.len();
+             }
+@@ -398,6 +442,14 @@ mod tests {
+                 PublicKeyAlgorithm::MlKem1024X448 => any::<MlKem1024X448PublicParams>()
+                     .prop_map(PublicParams::MlKem1024X448)
+                     .boxed(),
++                #[cfg(feature = "draft-pqc")]
++                PublicKeyAlgorithm::MlDsa65Ed25519 => any::<MlDsa65Ed25519PublicParams>()
++                    .prop_map(PublicParams::MlDsa65Ed25519)
++                    .boxed(),
++                #[cfg(feature = "draft-pqc")]
++                PublicKeyAlgorithm::MlDsa87Ed448 => any::<MlDsa87Ed448PublicParams>()
++                    .prop_map(PublicParams::MlDsa87Ed448)
++                    .boxed(),
+                 _ => {
+                     unimplemented!("{:?}", args)
+                 }
+diff --git a/src/types/params/public/ml_dsa65_ed25519.rs b/src/types/params/public/ml_dsa65_ed25519.rs
+new file mode 100644
+index 0000000..4889c28
+--- /dev/null
++++ b/src/types/params/public/ml_dsa65_ed25519.rs
+@@ -0,0 +1,47 @@
++use std::io::{self, BufRead};
++
++use ml_dsa::MlDsa65;
++
++use crate::{errors::Result, parsing_reader::BufReadParsing, ser::Serialize};
++
++#[derive(derive_more::Debug, PartialEq, Clone)]
++pub struct MlDsa65Ed25519PublicParams {
++    #[debug("{}", hex::encode(ed25519.as_bytes()))]
++    pub ed25519: ed25519_dalek::VerifyingKey,
++    #[debug("{}", hex::encode(ml_dsa.encode()))]
++    pub ml_dsa: Box<ml_dsa::VerifyingKey<MlDsa65>>,
++}
++
++impl Eq for MlDsa65Ed25519PublicParams {}
++
++impl MlDsa65Ed25519PublicParams {
++    /// <https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-part-for-ed2>
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        // ed25519 public key
++        let p = i.read_array::<32>()?;
++        let ed25519 = ed25519_dalek::VerifyingKey::from_bytes(&p)?;
++
++        // ML DSA key
++        let p = i.read_array_boxed::<1952>()?;
++        let mut boxed = Box::new(ml_dsa::EncodedVerifyingKey::<MlDsa65>::default());
++        boxed.copy_from_slice(&p[..]);
++        let ml_dsa = ml_dsa::VerifyingKey::decode(&boxed);
++
++        Ok(Self {
++            ed25519,
++            ml_dsa: Box::new(ml_dsa),
++        })
++    }
++}
++
++impl Serialize for MlDsa65Ed25519PublicParams {
++    fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(&self.ed25519.as_bytes()[..])?;
++        writer.write_all(&self.ml_dsa.encode()[..])?;
++        Ok(())
++    }
++
++    fn write_len(&self) -> usize {
++        32 + 1952
++    }
++}
+diff --git a/src/types/params/public/ml_dsa87_ed448.rs b/src/types/params/public/ml_dsa87_ed448.rs
+new file mode 100644
+index 0000000..c02a8a2
+--- /dev/null
++++ b/src/types/params/public/ml_dsa87_ed448.rs
+@@ -0,0 +1,44 @@
++use std::io::{self, BufRead};
++
++use ml_dsa::MlDsa87;
++
++use crate::{errors::Result, parsing_reader::BufReadParsing, ser::Serialize};
++
++#[derive(derive_more::Debug, PartialEq, Clone)]
++pub struct MlDsa87Ed448PublicParams {
++    #[debug("{}", hex::encode(ed448.as_bytes()))]
++    pub ed448: cx448::VerifyingKey,
++    #[debug("{}", hex::encode(ml_dsa.encode()))]
++    pub ml_dsa: Box<ml_dsa::VerifyingKey<MlDsa87>>,
++}
++
++impl Eq for MlDsa87Ed448PublicParams {}
++
++impl MlDsa87Ed448PublicParams {
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        // ed448 public key
++        let p = i.read_array::<57>()?;
++        let ed448 = cx448::VerifyingKey::from_bytes(&p)?;
++
++        // ML DSA key
++        let p = i.read_array::<2592>()?;
++        let ml_dsa = ml_dsa::VerifyingKey::decode(&(p.into()));
++
++        Ok(Self {
++            ed448,
++            ml_dsa: Box::new(ml_dsa),
++        })
++    }
++}
++
++impl Serialize for MlDsa87Ed448PublicParams {
++    fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(&self.ed448.as_bytes()[..])?;
++        writer.write_all(&self.ml_dsa.encode()[..])?;
++        Ok(())
++    }
++
++    fn write_len(&self) -> usize {
++        57 + 2592
++    }
++}

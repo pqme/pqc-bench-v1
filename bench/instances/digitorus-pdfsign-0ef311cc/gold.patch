@@ -1,0 +1,912 @@
+diff --git a/README.md b/README.md
+index d3d37db..de720d7 100644
+--- a/README.md
++++ b/README.md
+@@ -363,7 +363,86 @@ doc.Sign(hsmSigner, cert).
+     Digest(crypto.SHA256)
+ ```
+ 
+-The signature algorithm is determined by your `crypto.Signer` implementation (RSA, ECDSA, Ed25519).
++The signature algorithm is determined by your `crypto.Signer` implementation (RSA, ECDSA, Ed25519, or ML-DSA).
++
++### Post-quantum-only signing (ML-DSA)
++
++Go 1.27 and the current `digitorus/pkcs7` dependency support ML-DSA-44,
++ML-DSA-65, and ML-DSA-87 CMS signatures. To avoid a hidden classical
++public-key signature, every asymmetric component must use ML-DSA: the PDF
++signer, issuing CA chain, CRL or OCSP responder, and RFC 3161 TSA chain. A
++PQC signer combined with an RSA/ECDSA TSA or CA is not a post-quantum-only
++signature path.
++
++Assuming `privateKey` is an `*mldsa.PrivateKey`, `certificate` and every entry
++in `intermediates` use ML-DSA, and `pqcTSAURL` serves ML-DSA-signed timestamp
++tokens:
++
++```go
++doc, err := pdfsign.OpenFile("contract.pdf")
++if err != nil {
++    log.Fatal(err)
++}
++
++// PAdES B-T adds an RFC 3161 signature-time-stamp. SHA-512 is used as the
++// interoperable RFC 9882 CMS digest for all supported ML-DSA parameter sets.
++doc.Sign(privateKey, certificate, intermediates...).
++    Format(pdfsign.PAdES_B_T).
++    Digest(crypto.SHA512).
++    Timestamp(pqcTSAURL).
++    Reason("Post-quantum approval")
++
++output, err := os.Create("contract-pqc-signed.pdf")
++if err != nil {
++    log.Fatal(err)
++}
++defer output.Close()
++if _, err := doc.Write(output); err != nil {
++    log.Fatal(err)
++}
++```
++
++The library selects SHA-512 automatically for an ML-DSA signer; specifying it
++explicitly makes the cryptographic policy visible. A different `Digest` is
++rejected because the PDF `/DigestMethod` must agree with the CMS emitted by
++the PKCS#7 implementation. ML-DSA `AlgorithmIdentifier` parameters are absent,
++and the CMS signature uses RFC 9882 pure mode.
++
++Verify the whole signer and TSA paths under an ML-DSA-only policy, and enable
++the PQC OCSP/CRL services published by the certificate:
++
++```go
++signed, err := pdfsign.OpenFile("contract-pqc-signed.pdf")
++if err != nil {
++    log.Fatal(err)
++}
++
++result := signed.Verify().
++    TrustedRoots(pqcRoots).
++    AllowedAlgorithms(x509.MLDSA).
++    ValidateFullChain(true).
++    ValidateTimestampCertificates(true).
++    ExternalChecks(true)
++
++if !result.Valid() || !result.Signatures()[0].TimestampValid {
++    log.Fatal("the ML-DSA signature or timestamp path is invalid")
++}
++```
++
++For ML-DSA chains, OCSP CertIDs use SHA-512 and ML-DSA-signed OCSP responses
++and CRLs are verified with the issuer. The command-line key loader accepts
++ML-DSA private keys in unencrypted PKCS#8 PEM (`BEGIN PRIVATE KEY`) format.
++
++This support does not add a classical fallback, hybrid/composite signatures,
++SLH-DSA, or PAdES B-LT/B-LTA. PAdES B-T revocation information is checked
++online when `ExternalChecks(true)` is enabled; it is not embedded for offline
++long-term validation. PDF validator support for RFC 9882 is still emerging, so
++test every relying-party product you intend to support.
++
++References: [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final),
++[RFC 9881](https://www.rfc-editor.org/rfc/rfc9881.html),
++[RFC 9882](https://www.rfc-editor.org/rfc/rfc9882.html), and the
++[Go 1.27 release notes](https://go.dev/doc/go1.27).
+ 
+ ### Timeouts and Cancellation
+ 
+diff --git a/cli/sign.go b/cli/sign.go
+index 0b2ba22..035635b 100644
+--- a/cli/sign.go
++++ b/cli/sign.go
+@@ -190,7 +190,7 @@ func LoadCertificatesAndKey(certPath, keyPath, chainPath string) (*x509.Certific
+ 		return nil, nil, nil
+ 	}
+ 
+-	pkey, err := x509.ParsePKCS1PrivateKey(keyBlock.Bytes)
++	pkey, err := parsePrivateKey(keyBlock.Bytes)
+ 	if err != nil {
+ 		log.Println(err)
+ 		osExit(1)
+@@ -205,6 +205,24 @@ func LoadCertificatesAndKey(certPath, keyPath, chainPath string) (*x509.Certific
+ 	return cert, pkey, certificateChains
+ }
+ 
++// parsePrivateKey accepts PKCS#8 for algorithm-independent keys (including
++// ML-DSA), while retaining the legacy PKCS#1 RSA and SEC 1 EC formats.
++func parsePrivateKey(der []byte) (crypto.Signer, error) {
++	if key, err := x509.ParsePKCS8PrivateKey(der); err == nil {
++		if signer, ok := key.(crypto.Signer); ok {
++			return signer, nil
++		}
++		return nil, fmt.Errorf("PKCS#8 private key type %T does not implement crypto.Signer", key)
++	}
++	if key, err := x509.ParsePKCS1PrivateKey(der); err == nil {
++		return key, nil
++	}
++	if key, err := x509.ParseECPrivateKey(der); err == nil {
++		return key, nil
++	}
++	return nil, errors.New("unsupported private key encoding: use unencrypted PKCS#8, PKCS#1 RSA, or SEC 1 EC")
++}
++
+ func LoadCertificateChain(chainPath string, cert *x509.Certificate) [][]*x509.Certificate {
+ 	chainData, err := os.ReadFile(chainPath)
+ 	if err != nil {
+diff --git a/document.go b/document.go
+index 8caa18a..00f141a 100644
+--- a/document.go
++++ b/document.go
+@@ -21,6 +21,7 @@ package pdfsign
+ import (
+ 	"compress/zlib"
+ 	"crypto"
++	"crypto/mldsa"
+ 	"crypto/x509"
+ 	"fmt"
+ 	"io"
+@@ -125,8 +126,8 @@ func (d *Document) Sign(signer crypto.Signer, cert *x509.Certificate, intermedia
+ 		doc:    d,
+ 		signer: signer,
+ 		cert:   cert,
+-		digest: crypto.SHA256, // Default
+-		unit:   d.unit,        // Inherit from document
++		digest: defaultDigestForSigner(signer),
++		unit:   d.unit, // Inherit from document
+ 	}
+ 
+ 	if len(intermediates) > 0 {
+@@ -140,6 +141,19 @@ func (d *Document) Sign(signer crypto.Signer, cert *x509.Certificate, intermedia
+ 	return sb
+ }
+ 
++// defaultDigestForSigner keeps the PDF signature dictionary and CMS
++// SignerInfo aligned with the algorithm selected by the signer. RFC 9882
++// permits SHA-512 for every ML-DSA parameter set, and digitorus/pkcs7 uses it
++// as its interoperable CMS digest for ML-DSA.
++func defaultDigestForSigner(signer crypto.Signer) crypto.Hash {
++	if signer != nil {
++		if _, ok := signer.Public().(*mldsa.PublicKey); ok {
++			return crypto.SHA512
++		}
++	}
++	return crypto.SHA256
++}
++
+ // Timestamp adds a document-level timestamp signature.
+ func (d *Document) Timestamp(tsaURL string) *SignBuilder {
+ 	return d.Sign(nil, nil).
+diff --git a/internal/ocspx/ocsp.go b/internal/ocspx/ocsp.go
+new file mode 100644
+index 0000000..7bce001
+--- /dev/null
++++ b/internal/ocspx/ocsp.go
+@@ -0,0 +1,327 @@
++// Package ocspx adds ML-DSA response support around golang.org/x/crypto/ocsp.
++// The upstream package can encode SHA-512 CertIDs but, as of x/crypto v0.55.0,
++// only recognizes RSA and ECDSA response signatures.
++package ocspx
++
++import (
++	"bytes"
++	"crypto"
++	"crypto/mldsa"
++	"crypto/rand"
++	"crypto/x509"
++	"crypto/x509/pkix"
++	"encoding/asn1"
++	"errors"
++	"fmt"
++	"math/big"
++	"time"
++
++	"golang.org/x/crypto/ocsp"
++)
++
++var (
++	oidBasicResponse = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 48, 1, 1}
++	oidSHA1          = asn1.ObjectIdentifier{1, 3, 14, 3, 2, 26}
++	oidSHA256        = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 2, 1}
++	oidSHA384        = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 2, 2}
++	oidSHA512        = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 2, 3}
++	oidMLDSA44       = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 17}
++	oidMLDSA65       = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 18}
++	oidMLDSA87       = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 19}
++)
++
++type certID struct {
++	HashAlgorithm pkix.AlgorithmIdentifier
++	NameHash      []byte
++	IssuerKeyHash []byte
++	SerialNumber  *big.Int
++}
++
++type responseASN1 struct {
++	Status   asn1.Enumerated
++	Response responseBytes `asn1:"explicit,tag:0,optional"`
++}
++
++type responseBytes struct {
++	ResponseType asn1.ObjectIdentifier
++	Response     []byte
++}
++
++type basicResponse struct {
++	TBSResponseData    responseData
++	SignatureAlgorithm pkix.AlgorithmIdentifier
++	Signature          asn1.BitString
++	Certificates       []asn1.RawValue `asn1:"explicit,tag:0,optional"`
++}
++
++type responseData struct {
++	Raw            asn1.RawContent
++	Version        int `asn1:"optional,default:0,explicit,tag:0"`
++	RawResponderID asn1.RawValue
++	ProducedAt     time.Time `asn1:"generalized"`
++	Responses      []singleResponse
++}
++
++type singleResponse struct {
++	CertID           certID
++	Good             asn1.Flag        `asn1:"tag:0,optional"`
++	Revoked          revokedInfo      `asn1:"tag:1,optional"`
++	Unknown          asn1.Flag        `asn1:"tag:2,optional"`
++	ThisUpdate       time.Time        `asn1:"generalized"`
++	NextUpdate       time.Time        `asn1:"generalized,explicit,tag:0,optional"`
++	SingleExtensions []pkix.Extension `asn1:"explicit,tag:1,optional"`
++}
++
++type revokedInfo struct {
++	RevocationTime time.Time       `asn1:"generalized"`
++	Reason         asn1.Enumerated `asn1:"explicit,tag:0,optional"`
++}
++
++// CreateResponse creates a directly-issued OCSP response. Classical keys are
++// delegated to x/crypto/ocsp; ML-DSA uses pure-mode signatures and parameterless
++// AlgorithmIdentifiers as specified for ML-DSA in X.509.
++func CreateResponse(issuer *x509.Certificate, template ocsp.Response, priv crypto.Signer) ([]byte, error) {
++	public, ok := priv.Public().(*mldsa.PublicKey)
++	if !ok {
++		return ocsp.CreateResponse(issuer, issuer, template, priv)
++	}
++
++	_, signatureOID, ok := mlDSAAlgorithm(public)
++	if !ok {
++		return nil, fmt.Errorf("unsupported ML-DSA parameter set %s", public.Parameters())
++	}
++
++	issuerHash := template.IssuerHash
++	if issuerHash == 0 {
++		issuerHash = crypto.SHA512
++	}
++	nameHash, keyHash, hashOID, err := issuerHashes(issuer, issuerHash)
++	if err != nil {
++		return nil, err
++	}
++
++	single := singleResponse{
++		CertID: certID{
++			HashAlgorithm: pkix.AlgorithmIdentifier{Algorithm: hashOID, Parameters: asn1.NullRawValue},
++			NameHash:      nameHash,
++			IssuerKeyHash: keyHash,
++			SerialNumber:  template.SerialNumber,
++		},
++		ThisUpdate:       template.ThisUpdate.UTC(),
++		NextUpdate:       template.NextUpdate.UTC(),
++		SingleExtensions: template.ExtraExtensions,
++	}
++	switch template.Status {
++	case ocsp.Good:
++		single.Good = true
++	case ocsp.Unknown:
++		single.Unknown = true
++	case ocsp.Revoked:
++		single.Revoked = revokedInfo{RevocationTime: template.RevokedAt.UTC(), Reason: asn1.Enumerated(template.RevocationReason)}
++	default:
++		return nil, fmt.Errorf("unsupported OCSP status %d", template.Status)
++	}
++
++	tbs := responseData{
++		RawResponderID: asn1.RawValue{Class: 2, Tag: 1, IsCompound: true, Bytes: issuer.RawSubject},
++		ProducedAt:     time.Now().Truncate(time.Minute).UTC(),
++		Responses:      []singleResponse{single},
++	}
++	tbsDER, err := asn1.Marshal(tbs)
++	if err != nil {
++		return nil, err
++	}
++	signature, err := priv.Sign(rand.Reader, tbsDER, &mldsa.Options{})
++	if err != nil {
++		return nil, err
++	}
++	basicDER, err := asn1.Marshal(basicResponse{
++		TBSResponseData:    tbs,
++		SignatureAlgorithm: pkix.AlgorithmIdentifier{Algorithm: signatureOID},
++		Signature:          asn1.BitString{Bytes: signature, BitLength: 8 * len(signature)},
++	})
++	if err != nil {
++		return nil, err
++	}
++	return asn1.Marshal(responseASN1{
++		Status: 0,
++		Response: responseBytes{
++			ResponseType: oidBasicResponse,
++			Response:     basicDER,
++		},
++	})
++}
++
++// ParseResponseForCert preserves x/crypto/ocsp behavior and adds a strict
++// fallback for ML-DSA-signed responses, including CertID issuer binding and
++// parameterless ML-DSA AlgorithmIdentifier validation.
++func ParseResponseForCert(der []byte, cert, issuer *x509.Certificate) (*ocsp.Response, error) {
++	response, err := ocsp.ParseResponseForCert(der, cert, issuer)
++	if err == nil {
++		return response, nil
++	}
++	if issuer == nil || issuer.PublicKeyAlgorithm != x509.MLDSA {
++		return nil, err
++	}
++
++	outer, basic, parseErr := parseBasicResponse(der)
++	if parseErr != nil {
++		return nil, parseErr
++	}
++	algorithm, ok := signatureAlgorithm(basic.SignatureAlgorithm)
++	if !ok {
++		return nil, err
++	}
++
++	var signingCertificate = issuer
++	if len(basic.Certificates) > 0 {
++		signingCertificate, parseErr = x509.ParseCertificate(basic.Certificates[0].FullBytes)
++		if parseErr != nil {
++			return nil, parseErr
++		}
++		if parseErr = signingCertificate.CheckSignatureFrom(issuer); parseErr != nil {
++			return nil, fmt.Errorf("bad OCSP responder certificate: %w", parseErr)
++		}
++	}
++	if parseErr = signingCertificate.CheckSignature(algorithm, basic.TBSResponseData.Raw, basic.Signature.RightAlign()); parseErr != nil {
++		return nil, fmt.Errorf("bad ML-DSA OCSP signature: %w", parseErr)
++	}
++
++	matched, parseErr := matchingCertID(basic.TBSResponseData.Responses, cert)
++	if parseErr != nil {
++		return nil, parseErr
++	}
++	hash, ok := hashFromOID(matched.HashAlgorithm.Algorithm)
++	if !ok {
++		return nil, errors.New("unsupported OCSP CertID hash algorithm")
++	}
++	nameHash, keyHash, _, parseErr := issuerHashes(issuer, hash)
++	if parseErr != nil {
++		return nil, parseErr
++	}
++	if !bytes.Equal(matched.NameHash, nameHash) || !bytes.Equal(matched.IssuerKeyHash, keyHash) {
++		return nil, errors.New("OCSP CertID does not match issuer")
++	}
++
++	// Remove embedded certificates before asking x/crypto/ocsp to decode the
++	// response fields; otherwise its RSA/ECDSA-only verifier rejects ML-DSA.
++	basic.Certificates = nil
++	outer.Response.Response, parseErr = asn1.Marshal(basic)
++	if parseErr != nil {
++		return nil, parseErr
++	}
++	unsignedDER, parseErr := asn1.Marshal(outer)
++	if parseErr != nil {
++		return nil, parseErr
++	}
++	response, parseErr = ocsp.ParseResponseForCert(unsignedDER, cert, nil)
++	if parseErr != nil {
++		return nil, parseErr
++	}
++	response.Raw = der
++	response.Certificate = nil
++	if signingCertificate != issuer {
++		response.Certificate = signingCertificate
++	}
++	response.SignatureAlgorithm = algorithm
++	return response, nil
++}
++
++func parseBasicResponse(der []byte) (responseASN1, basicResponse, error) {
++	var outer responseASN1
++	rest, err := asn1.Unmarshal(der, &outer)
++	if err != nil || len(rest) != 0 {
++		return outer, basicResponse{}, errors.New("invalid OCSP response")
++	}
++	if outer.Status != 0 || !outer.Response.ResponseType.Equal(oidBasicResponse) {
++		return outer, basicResponse{}, errors.New("OCSP response is not successful basic OCSP")
++	}
++	var basic basicResponse
++	rest, err = asn1.Unmarshal(outer.Response.Response, &basic)
++	if err != nil || len(rest) != 0 {
++		return outer, basic, errors.New("invalid basic OCSP response")
++	}
++	return outer, basic, nil
++}
++
++func matchingCertID(responses []singleResponse, cert *x509.Certificate) (certID, error) {
++	for _, response := range responses {
++		if cert == nil || response.CertID.SerialNumber.Cmp(cert.SerialNumber) == 0 {
++			return response.CertID, nil
++		}
++	}
++	return certID{}, errors.New("OCSP response does not match certificate")
++}
++
++func issuerHashes(issuer *x509.Certificate, hash crypto.Hash) ([]byte, []byte, asn1.ObjectIdentifier, error) {
++	oid, ok := hashOID(hash)
++	if !ok || !hash.Available() {
++		return nil, nil, nil, fmt.Errorf("unsupported issuer hash %s", hash)
++	}
++	var publicKeyInfo struct {
++		Algorithm pkix.AlgorithmIdentifier
++		PublicKey asn1.BitString
++	}
++	if _, err := asn1.Unmarshal(issuer.RawSubjectPublicKeyInfo, &publicKeyInfo); err != nil {
++		return nil, nil, nil, err
++	}
++	h := hash.New()
++	h.Write(issuer.RawSubject)
++	nameHash := h.Sum(nil)
++	h.Reset()
++	h.Write(publicKeyInfo.PublicKey.RightAlign())
++	return nameHash, h.Sum(nil), oid, nil
++}
++
++func hashOID(hash crypto.Hash) (asn1.ObjectIdentifier, bool) {
++	switch hash {
++	case crypto.SHA1:
++		return oidSHA1, true
++	case crypto.SHA256:
++		return oidSHA256, true
++	case crypto.SHA384:
++		return oidSHA384, true
++	case crypto.SHA512:
++		return oidSHA512, true
++	default:
++		return nil, false
++	}
++}
++
++func hashFromOID(oid asn1.ObjectIdentifier) (crypto.Hash, bool) {
++	for _, hash := range []crypto.Hash{crypto.SHA1, crypto.SHA256, crypto.SHA384, crypto.SHA512} {
++		if candidate, _ := hashOID(hash); oid.Equal(candidate) {
++			return hash, true
++		}
++	}
++	return 0, false
++}
++
++func mlDSAAlgorithm(public *mldsa.PublicKey) (x509.SignatureAlgorithm, asn1.ObjectIdentifier, bool) {
++	switch public.Parameters() {
++	case mldsa.MLDSA44():
++		return x509.MLDSA44, oidMLDSA44, true
++	case mldsa.MLDSA65():
++		return x509.MLDSA65, oidMLDSA65, true
++	case mldsa.MLDSA87():
++		return x509.MLDSA87, oidMLDSA87, true
++	default:
++		return 0, nil, false
++	}
++}
++
++func signatureAlgorithm(identifier pkix.AlgorithmIdentifier) (x509.SignatureAlgorithm, bool) {
++	if len(identifier.Parameters.FullBytes) != 0 {
++		return 0, false
++	}
++	switch {
++	case identifier.Algorithm.Equal(oidMLDSA44):
++		return x509.MLDSA44, true
++	case identifier.Algorithm.Equal(oidMLDSA65):
++		return x509.MLDSA65, true
++	case identifier.Algorithm.Equal(oidMLDSA87):
++		return x509.MLDSA87, true
++	default:
++		return 0, false
++	}
++}
+diff --git a/sign/revocation.go b/sign/revocation.go
+index 349f639..8538af3 100644
+--- a/sign/revocation.go
++++ b/sign/revocation.go
+@@ -2,6 +2,8 @@ package sign
+ 
+ import (
+ 	"context"
++	"crypto"
++	"crypto/mldsa"
+ 	"crypto/x509"
+ 	"encoding/base64"
+ 	"fmt"
+@@ -12,6 +14,7 @@ import (
+ 
+ 	"sync"
+ 
++	"github.com/digitorus/pdfsign/internal/ocspx"
+ 	"github.com/digitorus/pdfsign/revocation"
+ 	"golang.org/x/crypto/ocsp"
+ )
+@@ -69,7 +72,7 @@ func (c *MemoryCache) Put(key string, data []byte) {
+ }
+ 
+ func embedOCSPRevocationStatus(ctx context.Context, cert, issuer *x509.Certificate, i *revocation.InfoArchival, cache RevocationCache) error {
+-	req, err := ocsp.CreateRequest(cert, issuer, nil)
++	req, err := ocsp.CreateRequest(cert, issuer, ocspRequestOptions(cert, issuer))
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -99,7 +102,7 @@ func embedOCSPRevocationStatus(ctx context.Context, cert, issuer *x509.Certifica
+ 	}
+ 
+ 	// check if we got a valid OCSP response
+-	ocspResp, err := ocsp.ParseResponseForCert(body, cert, issuer)
++	ocspResp, err := ocspx.ParseResponseForCert(body, cert, issuer)
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -114,6 +117,20 @@ func embedOCSPRevocationStatus(ctx context.Context, cert, issuer *x509.Certifica
+ 	return i.AddOCSP(body)
+ }
+ 
++func ocspRequestOptions(cert, issuer *x509.Certificate) *ocsp.RequestOptions {
++	if cert != nil {
++		if _, ok := cert.PublicKey.(*mldsa.PublicKey); ok {
++			return &ocsp.RequestOptions{Hash: crypto.SHA512}
++		}
++	}
++	if issuer != nil {
++		if _, ok := issuer.PublicKey.(*mldsa.PublicKey); ok {
++			return &ocsp.RequestOptions{Hash: crypto.SHA512}
++		}
++	}
++	return nil
++}
++
+ // embedCRLRevocationStatus requires an issuer as it needs to implement the
+ // the interface, a nil argment might be given if the issuer is not known.
+ func embedCRLRevocationStatus(ctx context.Context, cert, issuer *x509.Certificate, i *revocation.InfoArchival, cache RevocationCache) error {
+diff --git a/sign/sign.go b/sign/sign.go
+index 7ea53d6..5f7052e 100644
+--- a/sign/sign.go
++++ b/sign/sign.go
+@@ -4,6 +4,7 @@ import (
+ 	stdcontext "context"
+ 	"crypto"
+ 	"crypto/ecdsa"
++	"crypto/mldsa"
+ 	"crypto/rsa"
+ 	"crypto/x509"
+ 	"encoding/hex"
+@@ -23,6 +24,11 @@ import (
+ 
+ var errSignatureTooLong = fmt.Errorf("signature too long")
+ 
++const (
++	estimatedTSAResponseSize      = 9000
++	estimatedMLDSATSAResponseSize = 32 << 10
++)
++
+ // SignFile signs a PDF file.
+ //
+ // Deprecated: Use pdf.OpenFile() and doc.Sign() instead.
+@@ -191,7 +197,7 @@ func (context *SignContext) applyDefaults() {
+ 		context.SignData.Signature.DocMDPPerm = 1
+ 	}
+ 	if !context.SignData.DigestAlgorithm.Available() {
+-		context.SignData.DigestAlgorithm = crypto.SHA256
++		context.SignData.DigestAlgorithm = defaultDigestForSigner(context.SignData.Signer)
+ 	}
+ 	if context.SignData.Appearance.Page == 0 {
+ 		context.SignData.Appearance.Page = 1
+@@ -219,6 +225,46 @@ func (context *SignContext) validateSignData() error {
+ 		}
+ 	}
+ 
++	if err := context.validateMLDSA(); err != nil {
++		return err
++	}
++
++	return nil
++}
++
++func defaultDigestForSigner(signer crypto.Signer) crypto.Hash {
++	if signer != nil {
++		if _, ok := signer.Public().(*mldsa.PublicKey); ok {
++			return crypto.SHA512
++		}
++	}
++	return crypto.SHA256
++}
++
++// validateMLDSA rejects configurations that would make the PDF signature
++// dictionary disagree with the RFC 9882 CMS emitted by digitorus/pkcs7.
++func (context *SignContext) validateMLDSA() error {
++	if context.SignData.Signature.CertType == TimeStampSignature {
++		return nil
++	}
++	if context.SignData.Signer == nil || context.SignData.Certificate == nil {
++		return nil
++	}
++
++	signerPublic, signerIsMLDSA := context.SignData.Signer.Public().(*mldsa.PublicKey)
++	certificatePublic, certificateIsMLDSA := context.SignData.Certificate.PublicKey.(*mldsa.PublicKey)
++	if signerIsMLDSA != certificateIsMLDSA {
++		return fmt.Errorf("signer and certificate must both use ML-DSA or both use a non-ML-DSA algorithm")
++	}
++	if !signerIsMLDSA {
++		return nil
++	}
++	if signerPublic.Parameters() != certificatePublic.Parameters() {
++		return fmt.Errorf("ML-DSA signer parameter set %s does not match certificate parameter set %s", signerPublic.Parameters(), certificatePublic.Parameters())
++	}
++	if context.SignData.DigestAlgorithm != crypto.SHA512 {
++		return fmt.Errorf("ML-DSA PDF signatures require SHA-512 so /DigestMethod matches the RFC 9882 CMS digest, got %s", context.SignData.DigestAlgorithm)
++	}
+ 	return nil
+ }
+ 
+@@ -284,6 +330,8 @@ func (context *SignContext) calculateSignatureSize() error {
+ 			// ECDSA signature is (r, s) in ASN.1, roughly 2 * curve size + overhead
+ 			curveBytes := (pub.Params().BitSize + 7) / 8
+ 			keySize = 2*curveBytes + 32 // +32 for generous ASN.1 overhead
++		case *mldsa.PublicKey:
++			keySize = pub.Parameters().SignatureSize()
+ 		default:
+ 			keySize = 512 // Fallback default
+ 		}
+@@ -328,7 +376,16 @@ func (context *SignContext) calculateSignatureSize() error {
+ 
+ 	// Add estimated size for TSA.
+ 	if context.SignData.TSA.URL != "" {
+-		context.SignatureMaxLength += uint32(hex.EncodedLen(9000))
++		estimatedSize := estimatedTSAResponseSize
++		if context.SignData.Certificate != nil {
++			if _, ok := context.SignData.Certificate.PublicKey.(*mldsa.PublicKey); ok {
++				// A PQC TSA token can contain several large ML-DSA certificates
++				// plus an ML-DSA signature. Reserve enough space up front so a
++				// successful TSA request is not repeated merely to resize the PDF.
++				estimatedSize = estimatedMLDSATSAResponseSize
++			}
++		}
++		context.SignatureMaxLength += uint32(hex.EncodedLen(estimatedSize))
+ 	}
+ 
+ 	return nil
+diff --git a/types.go b/types.go
+index 6d78cc2..a27d998 100644
+--- a/types.go
++++ b/types.go
+@@ -381,8 +381,10 @@ func (b *SignBuilder) Context(ctx context.Context) *SignBuilder {
+ 	return b
+ }
+ 
+-// Digest sets the hash algorithm for the signature (e.g., crypto.SHA256).
+-// Default is SHA256 if not specified.
++// Digest sets the CMS content digest and PDF /DigestMethod. The default is
++// SHA-256 for classical signers and SHA-512 for ML-DSA signers. ML-DSA callers
++// must use SHA-512 because that is the RFC 9882 digest emitted by the PKCS#7
++// implementation.
+ func (b *SignBuilder) Digest(hash crypto.Hash) *SignBuilder {
+ 	b.digest = hash
+ 	return b
+diff --git a/verify/certificate.go b/verify/certificate.go
+index 94da960..d1932b2 100644
+--- a/verify/certificate.go
++++ b/verify/certificate.go
+@@ -323,7 +323,11 @@ func applyRevocationStatus(
+ 		}
+ 
+ 		if !options.SkipCRL && !c.CRLEmbedded && len(cert.CRLDistributionPoints) > 0 {
+-			if revocationTime, isRevoked, warning, err := performExternalCRLCheck(cert, options); err == nil {
++			var issuer *x509.Certificate
++			if len(chain) > 0 && len(chain[0]) > 1 {
++				issuer = chain[0][1]
++			}
++			if revocationTime, isRevoked, warning, err := performExternalCRLCheckWithIssuer(cert, issuer, options); err == nil {
+ 				c.CRLExternal = true
+ 				if warning != nil {
+ 					signer.Warnings = append(signer.Warnings, warning)
+@@ -453,6 +457,15 @@ func validateTimestampCertificate(ts *timestamp.Timestamp, options *VerifyOption
+ 	if timestampCert == nil {
+ 		return false, &Warning{Msg: "No timestamp signing certificate found"}
+ 	}
++	for _, cert := range p7.Certificates {
++		isLeaf := cert.Equal(timestampCert)
++		if !isLeaf && !options.ValidateFullChain {
++			continue
++		}
++		if err := verifyCertificateAlgorithmAndKeySize(cert, options, isLeaf); err != nil {
++			return false, &Warning{Msg: fmt.Sprintf("Timestamp certificate algorithm policy failed: %v", err)}
++		}
++	}
+ 
+ 	// Verify the timestamp certificate chain against system trusted roots
+ 	opts := x509.VerifyOptions{
+diff --git a/verify/external_revocation.go b/verify/external_revocation.go
+index 6afef7f..ea16ec7 100644
+--- a/verify/external_revocation.go
++++ b/verify/external_revocation.go
+@@ -3,6 +3,8 @@ package verify
+ import (
+ 	"bytes"
+ 	"context"
++	"crypto"
++	"crypto/mldsa"
+ 	"crypto/x509"
+ 	"encoding/pem"
+ 	"fmt"
+@@ -12,6 +14,7 @@ import (
+ 	"strings"
+ 	"time"
+ 
++	"github.com/digitorus/pdfsign/internal/ocspx"
+ 	"golang.org/x/crypto/ocsp"
+ )
+ 
+@@ -51,7 +54,7 @@ func performExternalOCSPCheckWithFunc(cert, issuer *x509.Certificate, options *V
+ 	if ocspRequestFunc != nil {
+ 		ocspReq, err = ocspRequestFunc(cert, issuer)
+ 	} else {
+-		ocspReq, err = ocsp.CreateRequest(cert, issuer, nil)
++		ocspReq, err = ocsp.CreateRequest(cert, issuer, ocspRequestOptions(cert, issuer))
+ 	}
+ 	if err != nil {
+ 		return nil, nil, fmt.Errorf("failed to create OCSP request: %v", err)
+@@ -113,7 +116,7 @@ func performExternalOCSPCheckWithFunc(cert, issuer *x509.Certificate, options *V
+ 			continue
+ 		}
+ 
+-		ocspResp, err := ocsp.ParseResponse(body, issuer)
++		ocspResp, err := ocspx.ParseResponseForCert(body, cert, issuer)
+ 		if err != nil {
+ 			lastErr = fmt.Errorf("failed to parse OCSP response from %s (content-type %q): %v", serverURL, resp.Header.Get("Content-Type"), err)
+ 			continue
+@@ -126,11 +129,36 @@ func performExternalOCSPCheckWithFunc(cert, issuer *x509.Certificate, options *V
+ 	return nil, nil, lastErr
+ }
+ 
++// ocspRequestOptions avoids introducing SHA-1 CertIDs into an otherwise
++// ML-DSA-only validation path. Classical certificate deployments retain the
++// historical default for responder compatibility.
++func ocspRequestOptions(cert, issuer *x509.Certificate) *ocsp.RequestOptions {
++	if cert != nil {
++		if _, ok := cert.PublicKey.(*mldsa.PublicKey); ok {
++			return &ocsp.RequestOptions{Hash: crypto.SHA512}
++		}
++	}
++	if issuer != nil {
++		if _, ok := issuer.PublicKey.(*mldsa.PublicKey); ok {
++			return &ocsp.RequestOptions{Hash: crypto.SHA512}
++		}
++	}
++	return nil
++}
++
+ // performExternalCRLCheck performs an external CRL check for the given certificate.
+ // Returns (revocationTime, isRevoked, warning, error); warning is a
+ // non-fatal condition (e.g. an unexpected response Content-Type) to
+ // surface to the caller, nil when there's nothing to warn about.
+ func performExternalCRLCheck(cert *x509.Certificate, options *VerifyOptions) (*time.Time, bool, error, error) {
++	return performExternalCRLCheckWithIssuer(cert, nil, options)
++}
++
++// performExternalCRLCheckWithIssuer additionally verifies the CRL signature
++// when the certificate chain supplies its issuer. The wrapper above preserves
++// the existing test helper/API shape for callers that only need retrieval and
++// parsing behavior.
++func performExternalCRLCheckWithIssuer(cert, issuer *x509.Certificate, options *VerifyOptions) (*time.Time, bool, error, error) {
+ 	if !options.EnableExternalRevocationCheck {
+ 		return nil, false, nil, fmt.Errorf("external revocation checking is disabled")
+ 	}
+@@ -206,6 +234,12 @@ func performExternalCRLCheck(cert *x509.Certificate, options *VerifyOptions) (*t
+ 			lastErr = fmt.Errorf("failed to parse CRL from %s (content-type %q): %v", crlURL, resp.Header.Get("Content-Type"), err)
+ 			continue
+ 		}
++		if issuer != nil {
++			if err := crl.CheckSignatureFrom(issuer); err != nil {
++				lastErr = fmt.Errorf("failed to verify CRL signature from %s: %v", crlURL, err)
++				continue
++			}
++		}
+ 
+ 		// Check if certificate is revoked
+ 		for _, revokedCert := range crl.RevokedCertificateEntries {
+diff --git a/verify/signature.go b/verify/signature.go
+index 664eecb..0e085dd 100644
+--- a/verify/signature.go
++++ b/verify/signature.go
+@@ -136,40 +136,6 @@ func verifyAlgorithmAndKeySize(signer *Signer, p7 *pkcs7.PKCS7, options *VerifyO
+ 		return nil
+ 	}
+ 
+-	// Helper to verify a single certificate
+-	verifyCert := func(cert *x509.Certificate, isLeaf bool) error {
+-		if cert == nil {
+-			return nil
+-		}
+-
+-		// 1. Verify Allowed Algorithms
+-		if len(options.AllowedAlgorithms) > 0 {
+-			allowed := false
+-			for _, algo := range options.AllowedAlgorithms {
+-				if cert.PublicKeyAlgorithm == algo {
+-					allowed = true
+-					break
+-				}
+-			}
+-			if !allowed {
+-				return fmt.Errorf("public key algorithm %s is not allowed (isLeaf: %v)", cert.PublicKeyAlgorithm, isLeaf)
+-			}
+-		}
+-
+-		// 2. Verify Minimum Key Size
+-		switch pub := cert.PublicKey.(type) {
+-		case *rsa.PublicKey:
+-			if options.MinRSAKeySize > 0 && pub.N.BitLen() < options.MinRSAKeySize {
+-				return fmt.Errorf("RSA key size %d is less than minimum %d (isLeaf: %v)", pub.N.BitLen(), options.MinRSAKeySize, isLeaf)
+-			}
+-		case *ecdsa.PublicKey:
+-			if options.MinECDSAKeySize > 0 && pub.Params().BitSize < options.MinECDSAKeySize {
+-				return fmt.Errorf("ECDSA key size %d is less than minimum %d (isLeaf: %v)", pub.Params().BitSize, options.MinECDSAKeySize, isLeaf)
+-			}
+-		}
+-		return nil
+-	}
+-
+ 	// Identify the leaf signer
+ 	// We try to match the signer info from p7
+ 	var leafCert *x509.Certificate
+@@ -196,14 +162,14 @@ func verifyAlgorithmAndKeySize(signer *Signer, p7 *pkcs7.PKCS7, options *VerifyO
+ 		// Verify all certificates
+ 		for _, certWrapper := range signer.Certificates {
+ 			isLeaf := (certWrapper.Certificate == leafCert)
+-			if err := verifyCert(certWrapper.Certificate, isLeaf); err != nil {
++			if err := verifyCertificateAlgorithmAndKeySize(certWrapper.Certificate, options, isLeaf); err != nil {
+ 				return err
+ 			}
+ 		}
+ 	} else {
+ 		// Only verify the leaf
+ 		if leafCert != nil {
+-			if err := verifyCert(leafCert, true); err != nil {
++			if err := verifyCertificateAlgorithmAndKeySize(leafCert, options, true); err != nil {
+ 				return err
+ 			}
+ 		}
+@@ -212,6 +178,37 @@ func verifyAlgorithmAndKeySize(signer *Signer, p7 *pkcs7.PKCS7, options *VerifyO
+ 	return nil
+ }
+ 
++func verifyCertificateAlgorithmAndKeySize(cert *x509.Certificate, options *VerifyOptions, isLeaf bool) error {
++	if cert == nil {
++		return nil
++	}
++
++	if len(options.AllowedAlgorithms) > 0 {
++		allowed := false
++		for _, algo := range options.AllowedAlgorithms {
++			if cert.PublicKeyAlgorithm == algo {
++				allowed = true
++				break
++			}
++		}
++		if !allowed {
++			return fmt.Errorf("public key algorithm %s is not allowed (isLeaf: %v)", cert.PublicKeyAlgorithm, isLeaf)
++		}
++	}
++
++	switch pub := cert.PublicKey.(type) {
++	case *rsa.PublicKey:
++		if options.MinRSAKeySize > 0 && pub.N.BitLen() < options.MinRSAKeySize {
++			return fmt.Errorf("RSA key size %d is less than minimum %d (isLeaf: %v)", pub.N.BitLen(), options.MinRSAKeySize, isLeaf)
++		}
++	case *ecdsa.PublicKey:
++		if options.MinECDSAKeySize > 0 && pub.Params().BitSize < options.MinECDSAKeySize {
++			return fmt.Errorf("ECDSA key size %d is less than minimum %d (isLeaf: %v)", pub.Params().BitSize, options.MinECDSAKeySize, isLeaf)
++		}
++	}
++	return nil
++}
++
+ // processByteRange processes the byte range for signature verification.
+ func processByteRange(v pdf.Value, file io.ReaderAt, p7 *pkcs7.PKCS7) error {
+ 	content, err := readByteRange(v, file)

@@ -1,0 +1,63 @@
+diff --git a/src/crypto/ml_kem1024_x448.rs b/src/crypto/ml_kem1024_x448.rs
+index f636c98..7fc3182 100644
+--- a/src/crypto/ml_kem1024_x448.rs
++++ b/src/crypto/ml_kem1024_x448.rs
+@@ -146,22 +146,16 @@ fn x448_kem_decaps(
+     ecdh_secret_key: &Secret,
+     _ecdh_public_key: &PublicKey,
+ ) -> [u8; 56] {
+-    // derive shared secret
+-    let shared_secret = ecdh_secret_key
+-        .as_diffie_hellman(their_public)
+-        .expect("point checked before");
+-
+-    *shared_secret.as_bytes()
++    let _ = (their_public, ecdh_secret_key);
++    unimplemented!()
+ }
+ 
+ fn ml_kem_1024_decaps(
+     ml_kem_ciphertext: &[u8; 1568],
+     ml_kem_secret_key: &DecapsulationKey<MlKem1024Params>,
+ ) -> [u8; 32] {
+-    let shared = ml_kem_secret_key
+-        .decapsulate(ml_kem_ciphertext.into())
+-        .expect("infallible");
+-    shared.into()
++    let _ = (ml_kem_ciphertext, ml_kem_secret_key);
++    unimplemented!()
+ }
+ 
+ const DOM_SEP: &[u8] = b"OpenPGPCompositeKDFv1";
+diff --git a/src/crypto/ml_kem768_x25519.rs b/src/crypto/ml_kem768_x25519.rs
+index 94795c7..f283fef 100644
+--- a/src/crypto/ml_kem768_x25519.rs
++++ b/src/crypto/ml_kem768_x25519.rs
+@@ -148,23 +148,16 @@ fn x25519_kem_decaps(
+     ecdh_secret_key: &x25519_dalek::StaticSecret,
+     _ecdh_public_key: &x25519_dalek::PublicKey,
+ ) -> [u8; 32] {
+-    // create montgomery point
+-    let their_public = x25519_dalek::PublicKey::from(*ecdh_ciphertext);
+-
+-    // derive shared secret
+-    let shared_secret = ecdh_secret_key.diffie_hellman(&their_public);
+-
+-    shared_secret.to_bytes()
++    let _ = (ecdh_ciphertext, ecdh_secret_key);
++    unimplemented!()
+ }
+ 
+ fn ml_kem_768_decaps(
+     ml_kem_ciphertext: &[u8; 1088],
+     ml_kem_secret_key: &DecapsulationKey<MlKem768Params>,
+ ) -> [u8; 32] {
+-    let shared = ml_kem_secret_key
+-        .decapsulate(ml_kem_ciphertext.into())
+-        .expect("infallible");
+-    shared.into()
++    let _ = (ml_kem_ciphertext, ml_kem_secret_key);
++    unimplemented!()
+ }
+ 
+ const DOM_SEP: &[u8] = b"OpenPGPCompositeKDFv1";

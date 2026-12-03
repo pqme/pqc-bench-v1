@@ -1,0 +1,17 @@
+diff --git a/tests/test_pqc_contract.py b/tests/test_pqc_contract.py
+new file mode 100644
+index 0000000..86706af
+--- /dev/null
++++ b/tests/test_pqc_contract.py
+@@ -0,0 +1,11 @@
++from asyncssh.crypto import sntrup761_available
++from asyncssh.crypto import sntrup761_pubkey_bytes, sntrup761_ciphertext_bytes
++
++
++class TestSNTRUP761Contract:
++    def test_available(self):
++        assert sntrup761_available is True
++
++    def test_size_constants(self):
++        assert sntrup761_pubkey_bytes == 1158
++        assert sntrup761_ciphertext_bytes == 1039

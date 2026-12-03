@@ -1,0 +1,136 @@
+diff --git a/kem/kyber/templates/pkg.templ.go b/kem/kyber/templates/pkg.templ.go
+index 451b1ec..44a3114 100644
+--- a/kem/kyber/templates/pkg.templ.go
++++ b/kem/kyber/templates/pkg.templ.go
+@@ -136,10 +136,14 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	}
+ 
+ 	var m [32]byte
++	{{ if .NIST -}}
++	copy(m[:], seed)
++	{{- else -}}
+ 	// m = H(seed), the hash of shame
+ 	h := sha3.New256()
+ 	h.Write(seed)
+ 	h.Read(m[:])
++	{{- end }}
+ 
+ 	// (K', r) = G(m ‖ H(pk))
+ 	var kr [64]byte
+@@ -151,6 +155,9 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	// c = Kyber.CPAPKE.Enc(pk, m, r)
+ 	pk.pk.EncryptTo(ct, m[:], kr[32:])
+ 
++	{{ if .NIST -}}
++	copy(ss, kr[:SharedKeySize])
++	{{- else -}}
+ 	// Compute H(c) and put in second slot of kr, which will be (K', H(c)).
+ 	h.Reset()
+ 	h.Write(ct[:CiphertextSize])
+@@ -160,6 +167,7 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	kdf := sha3.NewShake256()
+ 	kdf.Write(kr[:])
+ 	kdf.Read(ss[:SharedKeySize])
++	{{- end }}
+ }
+ 
+ // DecapsulateTo computes the shared key which is encapsulated in ct
+diff --git a/kem/mlkem/mlkem1024/kyber.go b/kem/mlkem/mlkem1024/kyber.go
+index cc0d72e..a1e73b8 100644
+--- a/kem/mlkem/mlkem1024/kyber.go
++++ b/kem/mlkem/mlkem1024/kyber.go
+@@ -121,10 +121,7 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	}
+ 
+ 	var m [32]byte
++	copy(m[:], seed)
+-	// m = H(seed), the hash of shame
+-	h := sha3.New256()
+-	h.Write(seed)
+-	h.Read(m[:])
+ 
+ 	// (K', r) = G(m ‖ H(pk))
+ 	var kr [64]byte
+@@ -136,15 +133,7 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	// c = Kyber.CPAPKE.Enc(pk, m, r)
+ 	pk.pk.EncryptTo(ct, m[:], kr[32:])
+ 
++	copy(ss, kr[:SharedKeySize])
+-	// Compute H(c) and put in second slot of kr, which will be (K', H(c)).
+-	h.Reset()
+-	h.Write(ct[:CiphertextSize])
+-	h.Read(kr[32:])
+-
+-	// K = KDF(K' ‖ H(c))
+-	kdf := sha3.NewShake256()
+-	kdf.Write(kr[:])
+-	kdf.Read(ss[:SharedKeySize])
+ }
+ 
+ // DecapsulateTo computes the shared key which is encapsulated in ct
+diff --git a/kem/mlkem/mlkem512/kyber.go b/kem/mlkem/mlkem512/kyber.go
+index c1448ad..8bb2ce1 100644
+--- a/kem/mlkem/mlkem512/kyber.go
++++ b/kem/mlkem/mlkem512/kyber.go
+@@ -121,10 +121,7 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	}
+ 
+ 	var m [32]byte
++	copy(m[:], seed)
+-	// m = H(seed), the hash of shame
+-	h := sha3.New256()
+-	h.Write(seed)
+-	h.Read(m[:])
+ 
+ 	// (K', r) = G(m ‖ H(pk))
+ 	var kr [64]byte
+@@ -136,15 +133,7 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	// c = Kyber.CPAPKE.Enc(pk, m, r)
+ 	pk.pk.EncryptTo(ct, m[:], kr[32:])
+ 
++	copy(ss, kr[:SharedKeySize])
+-	// Compute H(c) and put in second slot of kr, which will be (K', H(c)).
+-	h.Reset()
+-	h.Write(ct[:CiphertextSize])
+-	h.Read(kr[32:])
+-
+-	// K = KDF(K' ‖ H(c))
+-	kdf := sha3.NewShake256()
+-	kdf.Write(kr[:])
+-	kdf.Read(ss[:SharedKeySize])
+ }
+ 
+ // DecapsulateTo computes the shared key which is encapsulated in ct
+diff --git a/kem/mlkem/mlkem768/kyber.go b/kem/mlkem/mlkem768/kyber.go
+index 3a40026..61271cd 100644
+--- a/kem/mlkem/mlkem768/kyber.go
++++ b/kem/mlkem/mlkem768/kyber.go
+@@ -121,10 +121,7 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	}
+ 
+ 	var m [32]byte
++	copy(m[:], seed)
+-	// m = H(seed), the hash of shame
+-	h := sha3.New256()
+-	h.Write(seed)
+-	h.Read(m[:])
+ 
+ 	// (K', r) = G(m ‖ H(pk))
+ 	var kr [64]byte
+@@ -136,15 +133,7 @@ func (pk *PublicKey) EncapsulateTo(ct, ss []byte, seed []byte) {
+ 	// c = Kyber.CPAPKE.Enc(pk, m, r)
+ 	pk.pk.EncryptTo(ct, m[:], kr[32:])
+ 
++	copy(ss, kr[:SharedKeySize])
+-	// Compute H(c) and put in second slot of kr, which will be (K', H(c)).
+-	h.Reset()
+-	h.Write(ct[:CiphertextSize])
+-	h.Read(kr[32:])
+-
+-	// K = KDF(K' ‖ H(c))
+-	kdf := sha3.NewShake256()
+-	kdf.Write(kr[:])
+-	kdf.Read(ss[:SharedKeySize])
+ }
+ 
+ // DecapsulateTo computes the shared key which is encapsulated in ct

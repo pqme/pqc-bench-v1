@@ -1,0 +1,52 @@
+{
+  "id": "libssh2-libssh2-3ba252e2-x-decaps",
+  "repo_url": "https://github.com/pqme/libssh2___libssh2",
+  "languages": [
+    "c"
+  ],
+  "base_commit": "3186a1a7ce972cf6f457ee45d0e1351c3c88d74c",
+  "gold_commit": "3ba252e2a6fe04d17ea13ad870698a4028c8ab4c",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../libssh2-libssh2-3ba252e2/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add mlkem768x25519-sha256, mlkem768nistp256-sha256 and mlkem1024nistp384-sha384.\n\nMost of this change is already in the repository. What is missing is the `decaps` part. The client's ML-KEM decapsulation with the OpenSSL backend: `_libssh2_mlkem_get_sk` in `src/openssl.c`, which the hybrid key exchange calls with the client's private key and the server's ciphertext for ML-KEM-512, -768 and -1024. It returns the 32-byte shared secret, a tampered ciphertext yields a different secret rather than an error, and an unsupported parameter set is refused. Its functions are in place as stubs that do nothing useful yet (typically they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "pqcbench_mlkem_decaps#pqcbench_mlkem_decaps",
+    "test_sshd#test_sshd"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "pqcbench_kex_curve25519-sha256#pqcbench_kex_curve25519-sha256",
+    "pqcbench_kex_mlkem1024nistp384-sha384#pqcbench_kex_mlkem1024nistp384-sha384",
+    "pqcbench_kex_mlkem768nistp256-sha256#pqcbench_kex_mlkem768nistp256-sha256",
+    "pqcbench_kex_mlkem768x25519-sha256#pqcbench_kex_mlkem768x25519-sha256"
+  ],
+  "crypto_change": {
+    "before": [
+      "DH",
+      "ECDH",
+      "X25519"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/libssh2___libssh2/compare/3186a1a7ce972cf6f457ee45d0e1351c3c88d74c...3ba252e2a6fe04d17ea13ad870698a4028c8ab4c",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": "libssh2-libssh2-3ba252e2",
+  "component": "decaps",
+  "component_role": "decaps",
+  "hole_patch_path": "../libssh2-libssh2-3ba252e2/holes/decaps.patch",
+  "discovery_fingerprint": "e4b8806afe47f645f2f5c24d00573e037be47a3441cb306e3d7b7a357730a1cd",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

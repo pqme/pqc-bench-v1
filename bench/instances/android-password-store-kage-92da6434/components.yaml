@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      Expanding a 32-byte identity seed into an MLKEM768-X25519 key pair: `MlKem768X25519.newPrivateKey`
+      and `publicKey` in `src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt`, which the identity's
+      constructor, `new()` and `recipient()` call. The ML-KEM and X25519 keys, and the public key made
+      of the two, are those the age specification derives from the seed.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      Encrypting a file key to a hybrid recipient: `MlKem768X25519.encapsulate` and
+      `MlKem768X25519Recipient.wrapWithLabels`. It produces the encapsulated key and the
+      `mlkem768x25519` recipient stanza of the age specification for the file key, with the labels
+      that keep the recipient from being mixed with classical ones.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      Recovering the file key from a recipient stanza with a hybrid identity:
+      `MlKem768X25519.decapsulate` and `MlKem768X25519Identity.unwrapSingle`. A stanza of another
+      type is reported as not this identity's, a malformed one is refused, and one not made for this
+      identity reports that the identity is incorrect rather than returning a key.
+    hole_patch_path: holes/decaps.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The text and file encodings of hybrid keys: `encodeToString` and `decode` of
+      `MlKem768X25519Recipient` (`age1pq1...`) and `MlKem768X25519Identity`
+      (`AGE-SECRET-KEY-PQ-1...`), and `MlKem768X25519KeyFile.parse` and `write`. Keys with another
+      prefix or of the wrong size are refused.
+    hole_patch_path: holes/key-encoding.patch
+  - id: hpke
+    description: >-
+      The HPKE (RFC 9180) base mode that wraps the file key for the MLKEM768-X25519 recipient, for
+      the one cipher suite age uses (HKDF-SHA256 and ChaCha20-Poly1305): `Hpke.seal` and
+      `Hpke.open` in `src/kotlin/kage/crypto/mlkem/Hpke.kt`, called with the KEM shared secret and
+      the info string. Sealing and opening must interoperate with age's other implementations,
+      and a ciphertext that was altered is refused.
+    hole_patch_path: holes/hpke.patch

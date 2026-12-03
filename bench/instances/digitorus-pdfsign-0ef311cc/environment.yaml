@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: pdfsign-go127
+description: >-
+  Go 1.27 for digitorus/pdfsign: ML-DSA signing uses `crypto/mldsa`, added in 1.27, and
+  the RFC 9882 CMS comes from `digitorus/pkcs7`, which already supports ML-DSA at
+  base_commit. Tests via `gotestsum --junitfile pqcbench-junit-report.xml`, scoped to
+  the packages that sign, verify and check revocation: the root package (document
+  signing and the PQC tests), `cli`, `sign`, `verify`, `revocation` and `internal/ocspx`
+  (gold's OCSP encoder/parser for ML-DSA responders, which the contract pins), not the
+  form, image, font, rendering and extraction packages. `internal/testpki`, the
+  test-only PKI helper the hidden tests extend, is held out with the tests
+  (`--test-pattern '(^|/)internal/testpki/'` at ingest). It imports `internal/ocspx`,
+  so the root and `cli` test packages don't compile at base_commit and their tests
+  count as fail_to_pass. No test reaches the network (upstream removed those in
+  6be2d0b). `-count=1` disables Go's test-result cache, so the warm-up run is never
+  replayed in place of a real test run.
+base_image: golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
+setup_commands:
+  - ln -sf /usr/local/go/bin/* /usr/local/bin/
+  - go install gotest.tools/gotestsum@v1.13.0
+  - ln -sf /go/bin/* /usr/local/bin/
+build_command: go mod download
+test_command: >-
+  gotestsum --junitfile pqcbench-junit-report.xml --format testname -- -count=1
+  . ./cli ./sign ./verify ./revocation $(ls -d internal/ocspx 2>/dev/null | sed 's#^#./#')
+workdir: /workspace
+timeout_seconds: 1800
+tags:
+  - go
+  - gotestsum
+  - pdf
+  - ml-dsa

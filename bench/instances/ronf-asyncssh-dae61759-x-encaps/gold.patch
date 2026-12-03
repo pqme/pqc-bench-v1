@@ -1,0 +1,21 @@
+diff --git a/asyncssh/crypto/sntrup.py b/asyncssh/crypto/sntrup.py
+index 31e58e6..1927894 100644
+--- a/asyncssh/crypto/sntrup.py
++++ b/asyncssh/crypto/sntrup.py
+@@ -58,7 +58,15 @@ def sntrup761_keypair() -> Tuple[bytes, bytes]:
+ def sntrup761_encaps(pubkey: bytes) -> Tuple[bytes, bytes]:
+     """Generate a random secret and encrypt it with a public key"""
+ 
++    if len(pubkey) != sntrup761_pubkey_bytes:
++        raise ValueError('Invalid SNTRUP761 public key')
++
++    ciphertext = ctypes.create_string_buffer(sntrup761_ciphertext_bytes)
++    secret = ctypes.create_string_buffer(sntrup761_secret_bytes)
++
++    _sntrup761_encaps(ciphertext, secret, pubkey)
++
++    return secret.raw, ciphertext.raw
+-    raise NotImplementedError
+ 
+ 
+ def sntrup761_decaps(ciphertext: bytes, privkey: bytes) -> bytes:

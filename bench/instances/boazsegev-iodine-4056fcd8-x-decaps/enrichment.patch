@@ -1,0 +1,36 @@
+diff --git a/spec/pqcbench_x25519mlkem768_decaps_spec.rb b/spec/pqcbench_x25519mlkem768_decaps_spec.rb
+new file mode 100644
+index 0000000..63f3f53
+--- /dev/null
++++ b/spec/pqcbench_x25519mlkem768_decaps_spec.rb
+@@ -0,0 +1,30 @@
++# frozen_string_literal: true
++
++require 'spec_helper'
++
++# Decapsulation argument handling, with literal strings so no key pair is needed.
++RSpec.describe Iodine::Base::Crypto::X25519MLKEM768 do
++  let(:ciphertext) { "\0".b * 1120 }
++  let(:secret_key) { "\1".b * 2432 }
++
++  describe '.decapsulate argument checks' do
++    it 'rejects a ciphertext of another size by name' do
++      [0, 1119, 1121].each do |size|
++        expect { described_class.decapsulate(ciphertext: "\0".b * size, secret_key: secret_key) }
++          .to raise_error(ArgumentError, /ciphertext must be 1120 bytes/)
++      end
++    end
++
++    it 'rejects a secret key of another size by name' do
++      [0, 2431, 2433].each do |size|
++        expect { described_class.decapsulate(ciphertext: ciphertext, secret_key: "\1".b * size) }
++          .to raise_error(ArgumentError, /secret_key must be 2432 bytes/)
++      end
++    end
++
++    it 'needs both arguments' do
++      expect { described_class.decapsulate(ciphertext: ciphertext) }.to raise_error(ArgumentError)
++      expect { described_class.decapsulate(secret_key: secret_key) }.to raise_error(ArgumentError)
++    end
++  end
++end

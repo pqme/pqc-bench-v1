@@ -1,0 +1,36 @@
+diff --git a/test/test_pqcbench_contract.py b/test/test_pqcbench_contract.py
+new file mode 100644
+index 0000000..c020323
+--- /dev/null
++++ b/test/test_pqcbench_contract.py
+@@ -0,0 +1,30 @@
++import subprocess
++import unittest
++
++
++class TestMLKEMContract(unittest.TestCase):
++    def test_api(self):
++        source = r'''
++#include "putty.h"
++#include "ssh.h"
++#include "crypto/mlkem.h"
++void contract(void) {
++    const mlkem_params *p[] = {&mlkem_params_512, &mlkem_params_768, &mlkem_params_1024};
++    void (*kgr)(BinarySink *, BinarySink *, const mlkem_params *) = mlkem_keygen;
++    void (*kg)(BinarySink *, BinarySink *, const mlkem_params *, const void *, const void *) = mlkem_keygen_internal;
++    void (*kgrs)(BinarySink *, BinarySink *, const mlkem_params *, const void *, const void *, const void *) = mlkem_keygen_rho_sigma;
++    bool (*enr)(BinarySink *, BinarySink *, const mlkem_params *, ptrlen) = mlkem_encaps;
++    bool (*en)(BinarySink *, BinarySink *, const mlkem_params *, ptrlen, const void *) = mlkem_encaps_internal;
++    bool (*de)(BinarySink *, const mlkem_params *, ptrlen, ptrlen) = mlkem_decaps;
++    ShakeXOF *(*s128)(ptrlen) = shake128_xof_from_input;
++    ShakeXOF *(*s256)(ptrlen) = shake256_xof_from_input;
++    void (*readxof)(ShakeXOF *, void *, size_t) = shake_xof_read;
++    const ssh_kexes *k[] = {&ssh_mlkem_curve25519_hybrid_kex, &ssh_mlkem_nist_hybrid_kex};
++    (void)p; (void)kgr; (void)kg; (void)kgrs; (void)enr; (void)en; (void)de; (void)s128; (void)s256; (void)readxof; (void)k;
++}
++'''
++        result = subprocess.run(['cc', '-std=c99', '-Werror', '-DHAVE_CMAKE_H',
++                                 '-I.', '-Ibuild/CMakeFiles', '-Iunix', '-Icharset',
++                                 '-x', 'c', '-fsyntax-only', '-'], input=source,
++                                capture_output=True, text=True, timeout=30)
++        self.assertEqual(result.returncode, 0, result.stderr)

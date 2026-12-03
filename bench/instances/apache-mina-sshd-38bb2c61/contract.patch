@@ -1,0 +1,97 @@
+diff --git a/sshd-core/src/test/java/org/apache/sshd/common/kex/MlKemContractTest.java b/sshd-core/src/test/java/org/apache/sshd/common/kex/MlKemContractTest.java
+new file mode 100644
+index 00000000..0765122d
+--- /dev/null
++++ b/sshd-core/src/test/java/org/apache/sshd/common/kex/MlKemContractTest.java
+@@ -0,0 +1,91 @@
++/*
++ * Licensed to the Apache Software Foundation (ASF) under one
++ * or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information
++ * regarding copyright ownership. The ASF licenses this file
++ * to you under the Apache License, Version 2.0 (the
++ * "License"); you may not use this file except in compliance
++ * with the License. You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing,
++ * software distributed under the License is distributed on an
++ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++ * KIND, either express or implied. See the License for the
++ * specific language governing permissions and limitations
++ * under the License.
++ */
++
++package org.apache.sshd.common.kex;
++
++import java.security.Security;
++
++import org.bouncycastle.jce.provider.BouncyCastleProvider;
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.Test;
++
++import static org.junit.jupiter.api.Assertions.assertArrayEquals;
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++class MlKemContractTest {
++
++    @BeforeAll
++    static void registerBouncyCastle() {
++        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
++            Security.addProvider(new BouncyCastleProvider());
++        }
++    }
++
++    @Test
++    void names() {
++        assertEquals("mlkem768", BuiltinKEM.mlkem768.getName());
++        assertEquals("mlkem1024", BuiltinKEM.mlkem1024.getName());
++        assertEquals("mlkem768x25519-sha256", BuiltinDHFactories.mlkem768x25519.getName());
++        assertEquals("mlkem768nistp256-sha256", BuiltinDHFactories.mlkem768nistp256.getName());
++        assertEquals("mlkem1024nistp384-sha384", BuiltinDHFactories.mlkem1024nistp384.getName());
++    }
++
++    @Test
++    void supported() {
++        assertTrue(BuiltinKEM.mlkem768.isSupported());
++        assertTrue(BuiltinKEM.mlkem1024.isSupported());
++        assertTrue(BuiltinDHFactories.mlkem768x25519.isSupported());
++        assertTrue(BuiltinDHFactories.mlkem768nistp256.isSupported());
++        assertTrue(BuiltinDHFactories.mlkem1024nistp384.isSupported());
++    }
++
++    @Test
++    void keyEncapsulationWiring() throws Exception {
++        assertSame(BuiltinKEM.mlkem768, BuiltinDHFactories.mlkem768x25519.create().getKeyEncapsulation());
++        assertSame(BuiltinKEM.mlkem768, BuiltinDHFactories.mlkem768nistp256.create().getKeyEncapsulation());
++        assertSame(BuiltinKEM.mlkem1024, BuiltinDHFactories.mlkem1024nistp384.create().getKeyEncapsulation());
++    }
++
++    @Test
++    void clientServerRoundTrip() {
++        for (BuiltinKEM kem : new BuiltinKEM[] { BuiltinKEM.mlkem768, BuiltinKEM.mlkem1024 }) {
++            KeyEncapsulationMethod.Client client = kem.getClient();
++            client.init();
++            byte[] publicKey = client.getPublicKey();
++
++            KeyEncapsulationMethod.Server server = kem.getServer();
++            byte[] remainder = server.init(publicKey);
++            assertEquals(0, remainder.length);
++
++            byte[] encapsulation = server.getEncapsulation();
++            assertEquals(client.getEncapsulationLength(), encapsulation.length);
++            assertArrayEquals(server.getSecret(), client.extractSecret(encapsulation));
++        }
++    }
++
++    @Test
++    void clientRejectsWrongLength() {
++        KeyEncapsulationMethod.Client client = BuiltinKEM.mlkem768.getClient();
++        client.init();
++        assertThrows(IllegalArgumentException.class, () -> client.extractSecret(new byte[0]));
++    }
++}

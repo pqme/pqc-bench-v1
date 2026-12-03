@@ -1,0 +1,712 @@
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/AgentProtocolTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/AgentProtocolTest.kt
+index adfabc3..455589a 100644
+--- a/sshlib/src/test/kotlin/org/connectbot/sshlib/AgentProtocolTest.kt
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/AgentProtocolTest.kt
+@@ -28,6 +28,7 @@ import org.connectbot.sshlib.client.SessionBindVerifier
+ import org.connectbot.sshlib.client.SignedDataComponents
+ import org.connectbot.sshlib.client.buildAgentMessage
+ import org.connectbot.sshlib.client.isConstraintSatisfied
++import org.connectbot.sshlib.crypto.withMldsaTestProvider
+ import org.connectbot.sshlib.protocol.SshAgentIdentitiesAnswer
+ import org.connectbot.sshlib.protocol.SshAgentMessage
+ import org.connectbot.sshlib.protocol.SshAgentSignResponse
+@@ -43,8 +44,10 @@ import org.junit.jupiter.api.Assertions.assertFalse
+ import org.junit.jupiter.api.Assertions.assertNotNull
+ import org.junit.jupiter.api.Assertions.assertTrue
+ import org.junit.jupiter.api.Test
++import org.junit.jupiter.api.parallel.ResourceLock
+ import java.nio.BufferUnderflowException
+ import java.nio.ByteBuffer
++import java.security.KeyPairGenerator
+ import kotlin.test.assertFailsWith
+ 
+ class AgentProtocolTest {
+@@ -458,11 +461,12 @@ class AgentProtocolTest {
+         hostKey: ByteArray,
+         sessionId: ByteArray,
+         isForwarding: Int,
++        signature: ByteArray = byteArrayOf(1, 2, 3),
+     ): ByteArray {
+         val bind = SshAgentcSessionBind()
+         bind.setHostkey(createByteString(hostKey))
+         bind.setSessionIdentifier(createByteString(sessionId))
+-        bind.setSignature(createByteString(byteArrayOf(1, 2, 3)))
++        bind.setSignature(createByteString(signature))
+         bind.setIsForwarding(isForwarding)
+         bind._check()
+ 
+@@ -477,6 +481,26 @@ class AgentProtocolTest {
+     private val noopVerifier: SessionBindVerifier = SessionBindVerifier { _, _, _ -> true }
+     private val rejectingVerifier: SessionBindVerifier = SessionBindVerifier { _, _, _ -> false }
+ 
++    @Test
++    @ResourceLock("JCA_PROVIDERS")
++    fun `session binding verifies composite host signatures`() = withMldsaTestProvider { provider ->
++        runTest {
++            val pair = KeyPairGenerator.getInstance("MLDSA44-Ed25519-SHA512", provider).generateKeyPair()
++            val hostKey = SshSigning.encodePublicKey(pair).publicKeyBlob
++            val sessionId = byteArrayOf(1, 2, 3, 4)
++            val signature = SshSigning.signWithKeyPair("ssh-mldsa44-ed25519", pair, sessionId)
++            val agent = object : AgentProvider {
++                override suspend fun getIdentities() = AgentResult.Success(emptyList<AgentIdentity>())
++                override suspend fun signData(context: AgentSigningContext) = AgentResult.Success(null)
++            }
++            fun handler() = AgentProtocolHandler(agent, AgentSessionInfo(ByteArray(0), ByteArray(0)))
++            val valid = handler().handleRequest(buildSessionBindRequest(hostKey, sessionId, 1, signature))
++            assertEquals(6, parseAgentMessage(valid).first)
++            val invalid = handler().handleRequest(buildSessionBindRequest(hostKey, sessionId + 0, 1, signature))
++            assertEquals(5, parseAgentMessage(invalid).first)
++        }
++    }
++
+     @Test
+     fun `handler rejects peer replay of trusted initial binding`() = runTest {
+         val testProvider = object : AgentProvider {
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SessionEnvironmentIntegrationTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SessionEnvironmentIntegrationTest.kt
+index c5a7d5f..3bab3b8 100644
+--- a/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SessionEnvironmentIntegrationTest.kt
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SessionEnvironmentIntegrationTest.kt
+@@ -48,7 +48,7 @@ import kotlin.test.assertTrue
+ class SessionEnvironmentIntegrationTest {
+     companion object {
+         private fun server(internal: Boolean): GenericContainer<*> = GenericContainer(
+-            ImageFromDockerfile("openssh-env-test-9.9p2-v1", false)
++            ImageFromDockerfile("openssh-env-test-10.6p1-v1", false)
+                 .withFileFromClasspath(".", "openssh-server")
+                 .withFileFromClasspath("test_rsa.pub", "keys/rsa_unencrypted.pub"),
+         ).withExposedPorts(22)
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SkAuthIntegrationTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SkAuthIntegrationTest.kt
+index 38cc52b..8710656 100644
+--- a/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SkAuthIntegrationTest.kt
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SkAuthIntegrationTest.kt
+@@ -75,7 +75,7 @@ class SkAuthIntegrationTest {
+         private val logConsumer = Slf4jLogConsumer(logger).withPrefix("DOCKER")
+ 
+         private const val USERNAME = "testuser"
+-        private const val OPENSSH_VERSION = "9.9p2"
++        private const val OPENSSH_VERSION = "10.6p1"
+         private const val APPLICATION = "ssh:test"
+ 
+         // Reuse the shared openssh-server Dockerfile (same as other integration tests).
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SshClientIntegrationTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SshClientIntegrationTest.kt
+index ec36ea1..ac519ce 100644
+--- a/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SshClientIntegrationTest.kt
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/client/SshClientIntegrationTest.kt
+@@ -17,6 +17,7 @@
+ 
+ package org.connectbot.sshlib.client
+ 
++import io.kaitai.struct.ByteBufferKaitaiStream
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.async
+ import kotlinx.coroutines.delay
+@@ -36,8 +37,12 @@ import org.connectbot.sshlib.SessionExit
+ import org.connectbot.sshlib.SshClient
+ import org.connectbot.sshlib.SshClientConfig
+ import org.connectbot.sshlib.SshException
++import org.connectbot.sshlib.SshKeys
+ import org.connectbot.sshlib.SshSigning
+ import org.connectbot.sshlib.blocking.BlockingSshClient
++import org.connectbot.sshlib.crypto.SignatureVerifier
++import org.connectbot.sshlib.crypto.withMldsaTestProvider
++import org.connectbot.sshlib.protocol.UserauthPublickeySignatureDataAny
+ import org.connectbot.sshlib.transport.KtorTcpTransportFactory
+ import org.junit.jupiter.api.Assertions.assertEquals
+ import org.junit.jupiter.api.Assertions.assertFalse
+@@ -47,6 +52,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
+ import org.junit.jupiter.api.Assertions.fail
+ import org.junit.jupiter.api.Test
+ import org.junit.jupiter.api.assertThrows
++import org.junit.jupiter.api.parallel.ResourceLock
+ import org.junit.jupiter.params.ParameterizedTest
+ import org.junit.jupiter.params.provider.MethodSource
+ import org.slf4j.LoggerFactory
+@@ -56,8 +62,11 @@ import org.testcontainers.containers.wait.strategy.Wait
+ import org.testcontainers.images.builder.ImageFromDockerfile
+ import org.testcontainers.junit.jupiter.Container
+ import org.testcontainers.junit.jupiter.Testcontainers
++import java.security.KeyPairGenerator
+ import java.security.MessageDigest
++import java.util.Base64
+ import kotlin.test.assertIs
++import kotlin.test.assertNotNull as assertNotNullValue
+ 
+ /**
+  * Integration tests for SSH client using testcontainers with real SSH servers.
+@@ -76,7 +85,7 @@ class SshClientIntegrationTest {
+         // To test a different version, change this constant and the cached image will be rebuilt.
+         // To enable KEX/PK debug logging, set DEBUG_CFLAGS to e.g.:
+         //   "-DDEBUG_KEX -DDEBUG_KEXECDH -DDEBUG_KEXDH -DDEBUG_PK"
+-        private const val OPENSSH_VERSION = "9.9p2"
++        private const val OPENSSH_VERSION = "10.6p1"
+         private const val DEBUG_CFLAGS = ""
+ 
+         private fun opensshImageName(): String {
+@@ -161,6 +170,105 @@ class SshClientIntegrationTest {
+         override suspend fun verify(key: PublicKey): Boolean = true
+     }
+ 
++    @Test
++    @ResourceLock("JCA_PROVIDERS")
++    fun `composite private keys import and export with OpenSSH ssh-keygen`() = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance("MLDSA44-Ed25519-SHA512", provider).generateKeyPair()
++        val publicKey = SshSigning.encodePublicKey(pair)
++        val expected = "${publicKey.algorithmName} ${Base64.getEncoder().encodeToString(publicKey.publicKeyBlob)}"
++        for (password in listOf(null, "test-passphrase")) {
++            val encoded = SshKeys.encodeOpenSshPrivateKey(pair, password)
++            val base64 = Base64.getEncoder().encodeToString(encoded.toByteArray())
++            val result = opensshContainer.execInContainer(
++                "sh",
++                "-c",
++                "printf '%s' '$base64' | base64 -d > /tmp/cbssh-export-key; " +
++                    "chmod 600 /tmp/cbssh-export-key; ssh-keygen -y -P '${password.orEmpty()}' -f /tmp/cbssh-export-key",
++            )
++            assertEquals(0, result.exitCode, result.stderr)
++            assertEquals(expected, result.stdout.trim())
++        }
++        val generated = opensshContainer.execInContainer(
++            "sh",
++            "-c",
++            "ssh-keygen -q -t mldsa44-ed25519 -N 'test-passphrase' -f /tmp/cbssh-import-key && cat /tmp/cbssh-import-key",
++        )
++        assertEquals(0, generated.exitCode, generated.stderr)
++        val imported = SshKeys.decodePemPrivateKey(generated.stdout, "test-passphrase")
++        val importedPublic = SshSigning.encodePublicKey(imported)
++        val reference = opensshContainer.execInContainer("cat", "/tmp/cbssh-import-key.pub")
++        assertEquals(
++            reference.stdout.trim().split(' ').take(2).joinToString(" "),
++            "${importedPublic.algorithmName} ${Base64.getEncoder().encodeToString(importedPublic.publicKeyBlob)}",
++        )
++        val message = "Imported OpenSSH composite key".toByteArray()
++        val signature = SshSigning.signWithKeyPair(importedPublic.algorithmName, imported, message)
++        assertTrue(SignatureVerifier.verifyWithKeyType(importedPublic.publicKeyBlob, signature, message))
++    }
++
++    @Test
++    @ResourceLock("JCA_PROVIDERS")
++    fun `composite host and client signatures interoperate with OpenSSH and ML-KEM rekey`() = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance("MLDSA44-Ed25519-SHA512", provider).generateKeyPair()
++        val key = SshSigning.encodePublicKey(pair)
++        val authorized = "${key.algorithmName} ${Base64.getEncoder().encodeToString(key.publicKeyBlob)} cbssh-mldsa-test"
++        val installed = opensshContainer.execInContainer(
++            "sh",
++            "-c",
++            "printf '%s\\n' '$authorized' >> /home/$USERNAME/.ssh/authorized_keys",
++        )
++        assertEquals(0, installed.exitCode, installed.stderr)
++        runBlocking {
++            var verified = 0
++            val client = SshClient(
++                SshClientConfig {
++                    host = opensshContainer.host
++                    port = opensshContainer.getMappedPort(22)
++                    hostKeyVerifier = object : HostKeyVerifier {
++                        override suspend fun verify(key: PublicKey): Boolean {
++                            assertEquals("ssh-mldsa44-ed25519", key.type)
++                            verified++
++                            return true
++                        }
++                    }
++                    hostKeyAlgorithms = "ssh-mldsa44-ed25519"
++                    kexAlgorithms = "mlkem768x25519-sha256"
++                    rekeyBytesLimit = 16_384L
++                    rekeyIntervalMs = Long.MAX_VALUE
++                },
++            )
++            try {
++                assertIs<ConnectResult.Success>(client.connect())
++                assertEquals("ssh-mldsa44-ed25519", client.connectionInfo?.serverHostKeyAlgorithm)
++                var signed = false
++                val handler = object : AuthHandler {
++                    override suspend fun onPublicKeysNeeded(): List<AuthPublicKey> = listOf(key)
++                    override suspend fun onSignatureRequest(key: AuthPublicKey, dataToSign: ByteArray): ByteArray {
++                        signed = true
++                        val signingData = UserauthPublickeySignatureDataAny(
++                            ByteBufferKaitaiStream(dataToSign),
++                        ).apply { _read() }
++                        assertEquals("publickey-hostbound-v00@openssh.com", signingData.methodName().value())
++                        return SshSigning.signWithKeyPair(key.algorithmName, pair, dataToSign)
++                    }
++                    override suspend fun onKeyboardInteractivePrompt(name: String, instruction: String, prompts: List<KeyboardInteractiveCallback.Prompt>): List<String>? = null
++                    override suspend fun onPasswordNeeded(): String? = null
++                }
++                assertIs<AuthResult.Success>(client.authenticate(USERNAME, handler))
++                assertTrue(signed)
++                val session = assertNotNullValue(client.openSession())
++                assertTrue(session.requestExec("dd if=/dev/zero bs=1024 count=64 2>/dev/null"))
++                var received = 0
++                withTimeout(30_000) { while (true) received += (session.read() ?: break).size }
++                assertEquals(65_536, received)
++                assertTrue(verified > 1, "Composite host key must be verified again during rekey")
++                session.close()
++            } finally {
++                client.disconnect()
++            }
++        }
++    }
++
+     @Test
+     fun `should connect to OpenSSH server`() {
+         val host = opensshContainer.host
+@@ -881,7 +989,7 @@ class SshClientIntegrationTest {
+         try {
+             assertIs<ConnectResult.Success>(connection.connect())
+             assertEquals(AuthResult.Success, client.authenticatePassword(USERNAME, PASSWORD))
+-            val session = kotlin.test.assertNotNull(client.openSession())
++            val session = assertNotNullValue(client.openSession())
+             assertTrue(session.requestExec("printf 'oops\\n' >&2; exit 3"))
+             withTimeout(10_000) { connection.connectionScope.coroutineContext[Job]!!.join() }
+             assertFalse(client.isAuthenticated)
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/client/sftp/SftpClientIntegrationTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/client/sftp/SftpClientIntegrationTest.kt
+index 90385ec..58a0ee0 100644
+--- a/sshlib/src/test/kotlin/org/connectbot/sshlib/client/sftp/SftpClientIntegrationTest.kt
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/client/sftp/SftpClientIntegrationTest.kt
+@@ -57,7 +57,7 @@ class SftpClientIntegrationTest {
+         // Tarball-name format expected by wget in the test Dockerfile
+         // (`openssh-${OPENSSH_VERSION}.tar.gz`). The renovate annotation
+         // there extracts this from the github tag `V_9_9_P2`.
+-        private const val OPENSSH_VERSION = "9.9p2"
++        private const val OPENSSH_VERSION = "10.6p1"
+         private const val DEBUG_CFLAGS = ""
+ 
+         @Container
+@@ -337,13 +337,13 @@ class SftpClientIntegrationTest {
+     fun `should advertise the copy-data extension`() = runBlocking {
+         val (client, sftp) = openSftp()
+         try {
+-            // OpenSSH added "copy-data" in 9.0; the test container runs 9.9p2, so a real
++            // OpenSSH added "copy-data" in 9.0; the test container runs 10.6p1, so a real
+             // server should always advertise it here. This is the strongest signal that
+             // VERSION extension-pair parsing (SftpClientImpl.create) works against real
+             // wire bytes, not just the hand-built payloads in SftpClientImplTest.
+             assertTrue(
+                 "copy-data" in sftp.extensions,
+-                "Expected OpenSSH 9.9p2 to advertise the copy-data extension, got: ${sftp.extensions}",
++                "Expected OpenSSH 10.6p1 to advertise the copy-data extension, got: ${sftp.extensions}",
+             )
+         } finally {
+             sftp.close()
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaKeyEncodingTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaKeyEncodingTest.kt
+new file mode 100644
+index 0000000..274d866
+--- /dev/null
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaKeyEncodingTest.kt
+@@ -0,0 +1,138 @@
++/*
++ * ConnectBot SSH Library
++ * Copyright 2026 Kenny Root
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package org.connectbot.sshlib.crypto
++
++import io.kaitai.struct.ByteBufferKaitaiStream
++import org.bouncycastle.jce.provider.BouncyCastleProvider
++import org.connectbot.sshlib.SshException
++import org.connectbot.sshlib.SshKeys
++import org.connectbot.sshlib.SshSigning
++import org.connectbot.sshlib.protocol.OpensshMldsaEd25519PrivateKey
++import org.junit.jupiter.api.Test
++import org.junit.jupiter.api.parallel.ResourceLock
++import org.junit.jupiter.params.ParameterizedTest
++import org.junit.jupiter.params.provider.EnumSource
++import java.nio.ByteBuffer
++import java.security.KeyFactory
++import java.security.KeyPair
++import java.security.KeyPairGenerator
++import java.security.Signature
++import java.security.spec.PKCS8EncodedKeySpec
++import java.util.Base64
++import kotlin.test.assertContentEquals
++import kotlin.test.assertEquals
++import kotlin.test.assertFailsWith
++import kotlin.test.assertTrue
++
++@ResourceLock("JCA_PROVIDERS")
++internal class MldsaKeyEncodingTest {
++    private val message = "ML-DSA imported key test".toByteArray()
++
++    private fun assertUsable(original: KeyPair, imported: KeyPair) {
++        val expected = SshSigning.encodePublicKey(original)
++        val actual = SshSigning.encodePublicKey(imported)
++        assertEquals(expected.algorithmName, actual.algorithmName)
++        assertContentEquals(expected.publicKeyBlob, actual.publicKeyBlob)
++        val signature = SshSigning.signWithKeyPair(actual.algorithmName, imported, message)
++        assertTrue(SignatureVerifier.verify(expected.publicKeyBlob, signature, message, expected.algorithmName))
++    }
++
++    @ParameterizedTest
++    @EnumSource(MldsaAlgorithm::class)
++    fun `PKCS8 PEM preserves public and private keys with optional encryption`(parameter: MldsaAlgorithm) = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++        for (password in listOf(null, "test passphrase")) {
++            val pem = SshKeys.encodePemPrivateKey(pair, password)
++            assertEquals(password != null, PrivateKeyReader.isEncrypted(pem))
++            assertUsable(pair, SshKeys.decodePemPrivateKey(pem, password))
++            if (password == null) {
++                val der = Base64Compat.decode(pem.lines().filterNot { it.startsWith("-----") }.joinToString(""))
++                assertFailsWith<SshException> { MldsaPrivateKeys.readPem(der + 0, null) }
++                if (parameter != MldsaAlgorithm.MLDSA44_ED25519) {
++                    val reference = BouncyCastleProvider()
++                    val privateKey = KeyFactory.getInstance(parameter.jcaName, reference).generatePrivate(PKCS8EncodedKeySpec(der))
++                    val signer = Signature.getInstance(parameter.jcaName, reference)
++                    signer.initSign(privateKey)
++                    signer.update(message)
++                    val verifier = parameter.verifier(MldsaAlgorithm.decodePublicKey(pair.public).second)
++                    verifier.update(message)
++                    assertTrue(verifier.verify(signer.sign()))
++                }
++            }
++            if (password != null) {
++                assertFailsWith<SshException> { SshKeys.decodePemPrivateKey(pem, "wrong passphrase") }
++            }
++        }
++    }
++
++    @ParameterizedTest
++    @EnumSource(MldsaAlgorithm::class)
++    fun `provider PKCS8 imports with a companion SPKI public key`(parameter: MldsaAlgorithm) = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++        val privatePem = pem("PRIVATE KEY", pair.private.encoded)
++        val publicPem = pem("PUBLIC KEY", pair.public.encoded)
++        assertUsable(pair, SshKeys.decodePemPrivateKey(privatePem + publicPem))
++        assertFailsWith<SshException> { SshKeys.decodePemPrivateKey(privatePem) }
++        val other = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++        assertFailsWith<SshException> { SshKeys.decodePemPrivateKey(privatePem + pem("PUBLIC KEY", other.public.encoded)) }
++        val inconsistent = KeyPair(other.public, pair.private)
++        assertFailsWith<SshException> { SshKeys.encodePemPrivateKey(inconsistent) }
++        Unit
++    }
++
++    @Test
++    fun `composite OpenSSH keys preserve seeds with optional bcrypt encryption`() = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance("MLDSA44-Ed25519-SHA512", provider).generateKeyPair()
++        for (password in listOf(null, "test passphrase")) {
++            val encoded = SshKeys.encodeOpenSshPrivateKey(pair, password)
++            assertEquals(password != null, PrivateKeyReader.isEncrypted(encoded))
++            assertUsable(pair, SshKeys.decodePemPrivateKey(encoded, password))
++            if (password != null) assertFailsWith<SshException> { SshKeys.decodePemPrivateKey(encoded, "wrong passphrase") }
++        }
++        val other = KeyPairGenerator.getInstance("MLDSA44-Ed25519-SHA512", provider).generateKeyPair()
++        assertFailsWith<SshException> { SshKeys.encodeOpenSshPrivateKey(KeyPair(other.public, pair.private)) }
++        // The SSH ML-DSA draft does not define an OpenSSH private-key container for pure ML-DSA.
++        val pure = KeyPairGenerator.getInstance("ML-DSA-44", provider).generateKeyPair()
++        assertFailsWith<SshException> { SshKeys.encodeOpenSshPrivateKey(pure) }
++        Unit
++    }
++
++    @Test
++    fun `OpenSSH schema rejects malformed public and seed lengths`() {
++        // The generated schema rejects lengths before reading or allocating the payload.
++        for (length in listOf(0, 1343, 1345, Int.MAX_VALUE)) {
++            assertFailsWith<RuntimeException> {
++                val fields = OpensshMldsaEd25519PrivateKey(ByteBufferKaitaiStream(encodeUint32(length)))
++                fields._read()
++            }
++        }
++        for (length in listOf(0, 63, 65, Int.MAX_VALUE)) {
++            assertFailsWith<RuntimeException> {
++                val fields = OpensshMldsaEd25519PrivateKey(
++                    ByteBufferKaitaiStream(encodeSshString(ByteArray(1344)) + encodeUint32(length)),
++                )
++                fields._read()
++            }
++        }
++    }
++
++    private fun pem(label: String, data: ByteArray): String = "-----BEGIN $label-----\n" + Base64.getEncoder().encodeToString(data).chunked(64).joinToString("\n") +
++        "\n-----END $label-----\n"
++
++    private fun encodeUint32(value: Int): ByteArray = ByteBuffer.allocate(4).putInt(value).array()
++}
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithmTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithmTest.kt
+new file mode 100644
+index 0000000..2ab4247
+--- /dev/null
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithmTest.kt
+@@ -0,0 +1,261 @@
++/*
++ * ConnectBot SSH Library
++ * Copyright 2026 Kenny Root
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package org.connectbot.sshlib.crypto
++
++import io.kaitai.struct.ByteBufferKaitaiStream
++import kotlinx.coroutines.test.runTest
++import org.bouncycastle.jcajce.spec.ContextParameterSpec
++import org.bouncycastle.jce.provider.BouncyCastleProvider
++import org.connectbot.sshlib.KnownHostsVerifier
++import org.connectbot.sshlib.SshException
++import org.connectbot.sshlib.SshSigning
++import org.connectbot.sshlib.protocol.SshMldsaSignatureBlob
++import org.connectbot.sshlib.protocol.SshSignature
++import org.conscrypt.Conscrypt
++import org.junit.jupiter.api.Test
++import org.junit.jupiter.api.parallel.ResourceLock
++import org.junit.jupiter.params.ParameterizedTest
++import org.junit.jupiter.params.provider.EnumSource
++import java.nio.file.Files
++import java.security.Key
++import java.security.KeyFactory
++import java.security.KeyFactorySpi
++import java.security.KeyPairGenerator
++import java.security.MessageDigest
++import java.security.PrivateKey
++import java.security.Provider
++import java.security.PublicKey
++import java.security.Security
++import java.security.Signature
++import java.security.spec.InvalidKeySpecException
++import java.security.spec.KeySpec
++import java.security.spec.PKCS8EncodedKeySpec
++import java.security.spec.X509EncodedKeySpec
++import java.util.Base64
++import kotlin.test.assertEquals
++import kotlin.test.assertFailsWith
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++import org.connectbot.sshlib.PublicKey as SshHostKey
++
++/** These providers are test dependencies only; production operations use the installed JCA registry. */
++internal inline fun <T> withMldsaTestProvider(block: (Provider) -> T): T {
++    val provider = Conscrypt.newProviderBuilder().setName("CbsshMldsaTest").build()
++    Security.addProvider(provider)
++    try {
++        return block(provider)
++    } finally {
++        Security.removeProvider(provider.name)
++    }
++}
++
++@ResourceLock("JCA_PROVIDERS")
++internal class MldsaSignatureAlgorithmTest {
++    private val message = "SSH ML-DSA conformance test".toByteArray()
++    private val reference = BouncyCastleProvider()
++
++    @ParameterizedTest
++    @EnumSource(MldsaAlgorithm::class)
++    fun `signatures interoperate with an independent implementation`(parameter: MldsaAlgorithm) = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++        val key = SshSigning.encodePublicKey(pair)
++        assertEquals(parameter.sshName, key.algorithmName)
++        val signature = SshSigning.signWithKeyPair(parameter.sshName, pair, message)
++        assertTrue(SignatureVerifier.verify(key.publicKeyBlob, signature, message, parameter.sshName))
++        assertTrue(SignatureVerifier.verifyWithKeyType(key.publicKeyBlob, signature, message))
++        assertFalse(SignatureVerifier.verify(key.publicKeyBlob, signature, message + 1, parameter.sshName))
++        assertFalse(SignatureVerifier.verify(key.publicKeyBlob + 0, signature, message, parameter.sshName))
++        assertFalse(SignatureVerifier.verify(key.publicKeyBlob, signature + 0, message, parameter.sshName))
++        val parsed = SshSignature(ByteBufferKaitaiStream(signature)).apply { _read() }
++        val raw = (parsed.signatureBlob() as SshMldsaSignatureBlob).signature()
++        assertEquals(parameter.signatureSize, raw.size)
++
++        if (parameter == MldsaAlgorithm.MLDSA44_ED25519) {
++            val publicBytes = MldsaAlgorithm.decodePublicKey(pair.public).second
++            val representative = "CompositeAlgorithmSignatures2025".toByteArray() +
++                "COMPSIG-MLDSA44-Ed25519-SHA512".toByteArray() + byteArrayOf(0) +
++                MessageDigest.getInstance("SHA-512").digest(message)
++            val mlKey = KeyFactory.getInstance("ML-DSA-44", reference).generatePublic(
++                X509EncodedKeySpec(MldsaAlgorithm.MLDSA44.subjectPublicKeyInfo(publicBytes.copyOfRange(0, 1312))),
++            )
++            val mlVerifier = Signature.getInstance("ML-DSA-44", reference)
++            mlVerifier.initVerify(mlKey)
++            mlVerifier.setParameter(ContextParameterSpec("COMPSIG-MLDSA44-Ed25519-SHA512".toByteArray()))
++            mlVerifier.update(representative)
++            assertTrue(mlVerifier.verify(raw.copyOfRange(0, 2420)))
++            val edSpki = encodeDer {
++                sequence {
++                    sequence { objectIdentifier(byteArrayOf(0x2b, 0x65, 0x70)) }
++                    bitString(publicBytes.copyOfRange(1312, 1344))
++                }
++            }
++            val edKey = KeyFactory.getInstance("Ed25519", reference).generatePublic(X509EncodedKeySpec(edSpki))
++            val edVerifier = Signature.getInstance("Ed25519", reference)
++            edVerifier.initVerify(edKey)
++            edVerifier.update(representative)
++            assertTrue(edVerifier.verify(raw.copyOfRange(2420, 2484)))
++            for (offset in listOf(0, 2420)) {
++                val badSignature = signature.copyOf().apply { this[size - raw.size + offset] = (this[size - raw.size + offset].toInt() xor 1).toByte() }
++                assertFalse(SignatureVerifier.verify(key.publicKeyBlob, badSignature, message, parameter.sshName))
++            }
++        } else {
++            val referenceKey = KeyFactory.getInstance(parameter.jcaName, reference).generatePublic(X509EncodedKeySpec(pair.public.encoded))
++            val verifier = Signature.getInstance(parameter.jcaName, reference)
++            verifier.initVerify(referenceKey)
++            verifier.update(message)
++            assertTrue(verifier.verify(raw))
++            // Sign independently, then verify via the library (native JDK when available, Conscrypt otherwise).
++            val referencePrivate = KeyFactory.getInstance(parameter.jcaName, reference).generatePrivate(
++                PKCS8EncodedKeySpec(pair.private.encoded),
++            )
++            val signer = Signature.getInstance(parameter.jcaName, reference)
++            signer.initSign(referencePrivate)
++            signer.update(message)
++            val referenceBlob = encodeSshString(parameter.sshName.toByteArray()) + encodeSshString(signer.sign())
++            assertTrue(SignatureVerifier.verify(key.publicKeyBlob, referenceBlob, message, parameter.sshName))
++        }
++    }
++
++    @ParameterizedTest
++    @EnumSource(MldsaAlgorithm::class)
++    fun `known hosts accepts pinned ML-DSA keys`(parameter: MldsaAlgorithm) = withMldsaTestProvider { provider ->
++        runTest {
++            val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++            val key = SshSigning.encodePublicKey(pair)
++            val file = Files.createTempFile("cbssh-mldsa-known-hosts", ".txt").toFile()
++            try {
++                file.writeText("example.test ${key.algorithmName} ${Base64.getEncoder().encodeToString(key.publicKeyBlob)}\n")
++                val verifier = KnownHostsVerifier(file, "example.test")
++                assertTrue(verifier.verify(SshHostKey(key.algorithmName, key.publicKeyBlob)))
++                val other = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++                assertFalse(verifier.verify(SshHostKey(key.algorithmName, SshSigning.encodePublicKey(other).publicKeyBlob)))
++            } finally {
++                file.delete()
++            }
++        }
++    }
++
++    @ParameterizedTest
++    @EnumSource(MldsaAlgorithm::class)
++    fun `schemas reject incorrect sizes and truncated payloads`(parameter: MldsaAlgorithm) = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++        val key = SshSigning.encodePublicKey(pair)
++        val signature = SshSigning.signWithKeyPair(parameter.sshName, pair, message)
++        val prefix = encodeSshString(parameter.sshName.toByteArray())
++        for (size in listOf(0, parameter.signatureSize - 1, parameter.signatureSize + 1)) {
++            assertFailsWith<RuntimeException> {
++                SignatureVerifier.verify(key.publicKeyBlob, prefix + encodeSshString(ByteArray(size)), message, parameter.sshName)
++            }
++        }
++        for (size in listOf(0, parameter.publicKeySize - 1, parameter.publicKeySize + 1)) {
++            assertFailsWith<RuntimeException> {
++                SignatureVerifier.verify(prefix + encodeSshString(ByteArray(size)), signature, message, parameter.sshName)
++            }
++        }
++        assertFailsWith<RuntimeException> {
++            SignatureVerifier.verify(key.publicKeyBlob, signature.copyOf(signature.size - 1), message, parameter.sshName)
++        }
++        assertFalse(SignatureVerifier.verify(key.publicKeyBlob, signature, message, "ssh-ed25519"))
++    }
++
++    @Test
++    fun `pure algorithms are opt-in and composite defaults track installed providers`() {
++        val before = Security.getProviders().map { it.name }
++        withMldsaTestProvider { provider ->
++            assertTrue(MldsaAlgorithm.MLDSA44_ED25519.isAvailable(listOf(provider)))
++            assertEquals(SignatureEntry.SSH_MLDSA44_ED25519, SignatureEntry.defaults.first())
++            for (parameter in MldsaAlgorithm.entries) {
++                assertFalse(parameter.isAvailable(emptyList()))
++                if (parameter != MldsaAlgorithm.MLDSA44_ED25519) assertFalse(parameter.sshName in SignatureEntry.defaultString)
++            }
++        }
++        assertEquals(before, Security.getProviders().map { it.name })
++    }
++
++    @Test
++    fun `generic ML-DSA services support each pure parameter set without enabling composites`() = withMldsaTestProvider { provider ->
++        val generic = object : Provider("GenericMldsa", "1.0", "Generic services only") {
++            init {
++                for (type in listOf("KeyFactory", "Signature")) {
++                    put("$type.ML-DSA", provider.getService(type, "ML-DSA").className)
++                }
++            }
++        }
++        val providers = listOf<Provider>(generic)
++        assertFalse(MldsaAlgorithm.MLDSA44_ED25519.isAvailable(providers))
++        for (parameter in MldsaAlgorithm.entries.filter { it != MldsaAlgorithm.MLDSA44_ED25519 }) {
++            assertTrue(parameter.isAvailable(providers))
++            val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++            val raw = MldsaAlgorithm.decodePublicKey(pair.public).second
++            val signer = parameter.signer(pair.private, providers)
++            signer.update(message)
++            val signature = signer.sign()
++            assertEquals(parameter.signatureSize, signature.size)
++            val verifier = parameter.verifier(raw, providers)
++            verifier.update(message)
++            assertTrue(verifier.verify(signature))
++        }
++    }
++
++    @Test
++    fun `explicit unsupported host algorithms fail without affecting classical choices`() {
++        SignatureEntry.validateHostAlgorithms("ssh-ed25519,rsa-sha2-512", emptyList())
++        for (parameter in MldsaAlgorithm.entries) {
++            val failure = assertFailsWith<SshException> {
++                SignatureEntry.validateHostAlgorithms("${parameter.sshName},ssh-ed25519", emptyList())
++            }
++            assertTrue(failure.message.orEmpty().contains("unavailable"))
++        }
++    }
++
++    @Test
++    fun `provider selection skips advertised services that reject raw keys`() = withMldsaTestProvider { provider ->
++        val rejecting = RejectingMldsaProvider()
++        val providers = listOf(rejecting, provider)
++        for (parameter in MldsaAlgorithm.entries) {
++            assertFalse(parameter.isAvailable(listOf(rejecting)))
++            assertTrue(parameter.isAvailable(providers))
++            val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++            val raw = MldsaAlgorithm.decodePublicKey(pair.public).second
++            assertEquals(provider.name, parameter.verifier(raw, providers).provider.name)
++        }
++    }
++
++    @Test
++    fun `signing rejects the wrong parameter set`() = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance("ML-DSA-65", provider).generateKeyPair()
++        assertFailsWith<SshException> { SshSigning.signWithKeyPair("ssh-mldsa-44", pair, message) }
++        assertFailsWith<SshException> { SshPublicKeyEncoder.encode(pair, "ssh-mldsa-87") }
++        Unit
++    }
++}
++
++private class RejectingMldsaProvider : Provider("RejectingMldsa", 1.0, "Raw keys unavailable") {
++    init {
++        for (parameter in MldsaAlgorithm.entries) {
++            put("KeyFactory.${parameter.jcaName}", RejectingMldsaKeyFactory::class.java.name)
++        }
++    }
++}
++
++class RejectingMldsaKeyFactory : KeyFactorySpi() {
++    override fun engineGeneratePublic(keySpec: KeySpec): PublicKey = throw UnsupportedOperationException("Keystore keys only")
++    override fun engineGeneratePrivate(keySpec: KeySpec): PrivateKey = throw InvalidKeySpecException("Keystore keys only")
++    override fun <T : KeySpec> engineGetKeySpec(key: Key, keySpec: Class<T>): T = throw InvalidKeySpecException("Keystore keys only")
++    override fun engineTranslateKey(key: Key): Key = throw UnsupportedOperationException("Keystore keys only")
++}
+diff --git a/sshlib/src/test/resources/openssh-server/Dockerfile b/sshlib/src/test/resources/openssh-server/Dockerfile
+index fa055ae..2b52d77 100644
+--- a/sshlib/src/test/resources/openssh-server/Dockerfile
++++ b/sshlib/src/test/resources/openssh-server/Dockerfile
+@@ -1,7 +1,7 @@
+ FROM alpine:edge
+ 
+ # renovate: datasource=github-tags depName=openssh/openssh-portable extractVersion=^V_(?<major>\d+)_(?<minor>\d+)_P(?<patch>\d+)$ versioning=regex:^(?<major>\d+)\.(?<minor>\d+)p(?<patch>\d+)$
+-ARG OPENSSH_VERSION=9.9p2
++ARG OPENSSH_VERSION=10.6p1
+ # To enable KEX/PK debug logging, pass e.g.:
+ #   --build-arg DEBUG_CFLAGS="-DDEBUG_KEX -DDEBUG_KEXECDH -DDEBUG_KEXDH -DDEBUG_PK"
+ ARG DEBUG_CFLAGS=""

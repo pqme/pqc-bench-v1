@@ -1,0 +1,23 @@
+diff --git a/lib/hpke/src/mlkem.cpp b/lib/hpke/src/mlkem.cpp
+index 4ebe889..bb064b0 100644
+--- a/lib/hpke/src/mlkem.cpp
++++ b/lib/hpke/src/mlkem.cpp
+@@ -201,15 +201,9 @@ MLKEM::encap(const KEM::PublicKey& pkR) const
+ bytes
+ MLKEM::decap(const bytes& enc, const KEM::PrivateKey& skR) const
+ {
+-  const auto sk = dynamic_cast<const PrivateKey&>(skR);
+-
+-  auto ss = bytes(kem->length_shared_secret);
+-  const auto rv = kem->decaps(ss.data(), enc.data(), sk.expanded_sk.data());
+-  if (rv != OQS_SUCCESS) {
+-    throw std::runtime_error(std::to_string(rv)); // XXX
+-  }
+-
+-  return ss;
++  (void)enc;
++  (void)skR;
++  throw std::runtime_error("not implemented");
+ }
+ 
+ } // namespace MLS_NAMESPACE::hpke

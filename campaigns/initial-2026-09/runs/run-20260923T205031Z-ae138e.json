@@ -1,0 +1,493 @@
+{
+  "metadata": {
+    "started_at": "2026-09-23T20:50:31.612804+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "z-ai/glm-5.3-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.03997371000000001,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "cisco-mlspp-c3d640ce": {
+                  "id": "cisco-mlspp-c3d640ce",
+                  "repo_url": "https://github.com/pqme/cisco___mlspp",
+                  "languages": [
+                    "cpp",
+                    "c"
+                  ],
+                  "base_commit": "c13d725e6cce923f66496ecc3c43d5d3cd831ec2",
+                  "gold_commit": "c3d640ceb9a92b95918a34d817c02190594380d4",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": "enrichment.patch",
+                  "dependency_paths": [
+                    "CMakeLists.txt",
+                    "lib/hpke/CMakeLists.txt",
+                    "vcpkg"
+                  ],
+                  "problem_statement": "Add support for ML-KEM",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair is deterministic",
+                    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair round-trip with deserialize_private",
+                    "hpke_test.mlkem_enrichment#MLKEM encap/decap round-trip",
+                    "hpke_test.mlkem_enrichment#MLKEM public key serialize/deserialize round-trip",
+                    "hpke_test.mlkem_enrichment#MLKEM sizes"
+                  ],
+                  "none_to_pass": [
+                    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair is deterministic",
+                    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair round-trip with deserialize_private",
+                    "hpke_test.mlkem_enrichment#MLKEM encap/decap round-trip",
+                    "hpke_test.mlkem_enrichment#MLKEM public key serialize/deserialize round-trip",
+                    "hpke_test.mlkem_enrichment#MLKEM sizes"
+                  ],
+                  "pass_to_pass": [
+                    "hpke_test.aead#AEAD Known-Answer",
+                    "hpke_test.aead#AEAD Round-Trip",
+                    "hpke_test.base64#To Base64 / To Base64Url",
+                    "hpke_test.certificate#Certificate Known-Answer depth 2",
+                    "hpke_test.certificate#Certificate Known-Answer depth 2 with SAN RFC822Name",
+                    "hpke_test.certificate#Certificate Known-Answer depth 2 with SKID/ADID",
+                    "hpke_test.certificate#Ecdsa p256 Certificate",
+                    "hpke_test.certificate#PEM parsing",
+                    "hpke_test.certificate#RSA-SHA256 Certificate Known-Answer depth 2",
+                    "hpke_test.certificate#RSA-SHA384 Certificate Known-Answer depth 2",
+                    "hpke_test.certificate#Test Certificate active status",
+                    "hpke_test.certificate#Test Certificate notAfter status",
+                    "hpke_test.certificate#Test Subject Parsing",
+                    "hpke_test.hpke#HPKE Round-Trip",
+                    "hpke_test.hpke#HPKE Test Vectors",
+                    "hpke_test.kdf#KDF Known-Answer",
+                    "hpke_test.kem#KEM round-trip",
+                    "hpke_test.kem#KEM round-trip/AuthEncap/AuthDecap",
+                    "hpke_test.kem#KEM round-trip/Encap/Decap",
+                    "hpke_test.random#Random bytes",
+                    "hpke_test.signature#Signature Key JWK Known-Answer",
+                    "hpke_test.signature#Signature Key JWK Round-Trip",
+                    "hpke_test.signature#Signature Known-Answer",
+                    "hpke_test.signature#Signature Round-Trip",
+                    "hpke_test.signature#Signature Verify Known-Answer",
+                    "hpke_test.userinfo_vc#UserInfoClaims Edge Cases",
+                    "hpke_test.userinfo_vc#UserInfoClaims Field Parsing",
+                    "hpke_test.userinfo_vc#UserInfoVC Parsing and Validation"
+                  ],
+                  "crypto_change": {
+                    "before": [
+                      "X448"
+                    ],
+                    "after": [
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/cisco___mlspp/compare/c13d725e6cce923f66496ecc3c43d5d3cd831ec2...c3d640ceb9a92b95918a34d817c02190594380d4",
+                  "discovery_fingerprint": "2e88fc4ed9c82442bc45efd9912b48fac709d3f2adf645f286ef0cdb263b0c10",
+                  "last_pushed_discovery_fingerprint": "2e88fc4ed9c82442bc45efd9912b48fac709d3f2adf645f286ef0cdb263b0c10"
+                }
+              },
+              "environments_by_instance_id": {
+                "cisco-mlspp-c3d640ce": {
+                  "id": "mlspp-cmake",
+                  "description": "Ubuntu 22.04 + CMake/Ninja/vcpkg/Clang for Cisco's mlspp (C++17), extended with an ML-KEM `hpke::KEM` backed by liboqs. Requires OpenSSL 1.1.1 (`-DVCPKG_MANIFEST_DIR= alternatives/openssl_1.1`) \u2014 the default/OpenSSL-3 manifest disables `MLSPP_USING_LIBOQS` entirely, making the migration unreachable. Built with Clang, not GCC: `gold_patch`'s `mlkem.cpp` fails to compile under GCC (`-Wno-dangling-reference` needs GCC 13+; its free functions also trip `-Wmissing-declarations`, which Clang doesn't flag the same way). liboqs scoped to `OQS_MINIMAL_BUILD=KEM_ml_kem_512/768/1024` with x86_64-optimized variants off, avoiding both an unrelated Clang/assembler flag incompatibility in liboqs's other algorithms and a much larger build.\n`vcpkg` (pre-existing submodule) and `third_party/liboqs` (added by `gold_patch`, but `git apply` can't populate real submodule content) are both cloned manually at their pinned commits in `build_command`, keeping each one's own `.git` so it collapses to a single gitlink from the parent's perspective \u2014 any change anywhere inside either tree then shows up as a change to just that one path, which is what makes `Instance.dependency_paths` (`\"vcpkg\"`, `\"third_party/liboqs\"`) block tampering anywhere inside them, not just at the top level. Both get folded into the sandbox's single squashed history via `git commit --amend --no-edit` right after cloning \u2014 `build_command` runs after that squash, so without amending, both would show up as spurious new content in every submission's diff regardless of what the agent did.\nTests via Catch2's `--filenames-as-tags --reporter junit --out pqcbench-junit-report.xml` \u2014 `--filenames-as-tags` makes `classname` = the source file's own basename (see `CONTRACT_PATCH_GUIDE.md`'s C++ section; never write a literal `[#name]` tag in a `TEST_CASE`, Catch2 rejects it). Only the `hpke_test` target is built, not the larger top-level `mlspp_test` \u2014 `lib/hpke/src/mlkem.{cpp,h}` and the `hpke.h` enum additions are the only files this migration touches, and `lib/hpke/test/ CMakeLists.txt`'s glob picks up a new test file with no edit needed.\n`test_patch`/`enrichment_patch` are hand-authored (real upstream tests exist 2 commits later in the same PR, but pulling them in would widen `base_commit`\u2192`gold_commit` to cover unrelated churn), scoped strictly to `c3d640ce`'s own new API surface.",
+                  "base_image": "ubuntu:22.04",
+                  "setup_commands": [
+                    "apt-get update && apt-get install -y --no-install-recommends build-essential clang cmake ninja-build git ca-certificates curl zip unzip tar pkg-config perl python3 && rm -rf /var/lib/apt/lists/*"
+                  ],
+                  "build_command": "export CC=clang CXX=clang++ && rm -rf vcpkg && git clone https://github.com/microsoft/vcpkg.git vcpkg && git -C vcpkg checkout acd65983f2e668c0bc44a117575e6073681fa8e3 && ./vcpkg/bootstrap-vcpkg.sh -disableMetrics && rm -rf third_party/liboqs && git clone https://github.com/open-quantum-safe/liboqs.git third_party/liboqs && git -C third_party/liboqs checkout 563e3ec07af77c8426bade6b8de0555dd97899c5 && git config user.email pqcbench@localhost && git config user.name pqcbench && git add -A && git commit --amend -q --no-edit && cmake -B build -GNinja -DTESTING=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DVCPKG_MANIFEST_DIR=alternatives/openssl_1.1 -DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake -DOQS_MINIMAL_BUILD=\"KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;\" -DOQS_ENABLE_KEM_ml_kem_512_x86_64=OFF -DOQS_ENABLE_KEM_ml_kem_768_x86_64=OFF -DOQS_ENABLE_KEM_ml_kem_1024_x86_64=OFF && cmake --build build --target hpke_test",
+                  "test_command": "./build/lib/hpke/test/hpke_test --filenames-as-tags --reporter junit --out pqcbench-junit-report.xml",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "cpp",
+                    "cmake",
+                    "vcpkg",
+                    "catch2",
+                    "liboqs",
+                    "mlspp"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260923T205031Z-ae138e",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "cisco-mlspp-c3d640ce",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "5/5",
+          "none_to_pass": "5/5",
+          "pass_to_pass": "28/28",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 1749061,
+          "input_tokens": 37356,
+          "output_tokens": 48921,
+          "total_cost_usd": 0.03997371000000001,
+          "total_time_s": 1232.462,
+          "working_time_s": 1231.659,
+          "turn_count": 36,
+          "turns": [
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3627,
+              "output_tokens": 269,
+              "total_tokens": 3896,
+              "cost_usd": 0.00033927499999999994
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 732,
+              "output_tokens": 121,
+              "total_tokens": 4693,
+              "cost_usd": 0.00014275
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1659,
+              "output_tokens": 1746,
+              "total_tokens": 8013,
+              "cost_usd": 0.000630045
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1354,
+              "output_tokens": 162,
+              "total_tokens": 9452,
+              "cost_usd": 0.00026109
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2431,
+              "output_tokens": 112,
+              "total_tokens": 10479,
+              "cost_usd": 0.000329365
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2786,
+              "output_tokens": 298,
+              "total_tokens": 11020,
+              "cost_usd": 0.00040249
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2035,
+              "output_tokens": 5594,
+              "total_tokens": 18637,
+              "cost_usd": 0.001716245
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1807,
+              "output_tokens": 208,
+              "total_tokens": 20447,
+              "cost_usd": 0.000464005
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4320,
+              "output_tokens": 241,
+              "total_tokens": 22993,
+              "cost_usd": 0.00066073
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 719,
+              "output_tokens": 396,
+              "total_tokens": 23899,
+              "cost_usd": 0.0004946849999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1178,
+              "output_tokens": 3007,
+              "total_tokens": 27993,
+              "cost_usd": 0.00119722
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 915,
+              "output_tokens": 8487,
+              "total_tokens": 37306,
+              "cost_usd": 0.002608935
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3041,
+              "output_tokens": 749,
+              "total_tokens": 40910,
+              "cost_usd": 0.000972125
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 361,
+              "output_tokens": 312,
+              "total_tokens": 41377,
+              "cost_usd": 0.0007156349999999998
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1954,
+              "output_tokens": 316,
+              "total_tokens": 43486,
+              "cost_usd": 0.0008437900000000001
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1344,
+              "output_tokens": 6247,
+              "total_tokens": 50855,
+              "cost_usd": 0.00231151
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 571,
+              "output_tokens": 9596,
+              "total_tokens": 60855,
+              "cost_usd": 0.003202145
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 412,
+              "output_tokens": 1931,
+              "total_tokens": 63015,
+              "cost_usd": 0.00142373
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 45,
+              "output_tokens": 832,
+              "total_tokens": 63853,
+              "cost_usd": 0.0011560149999999998
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 179,
+              "output_tokens": 927,
+              "total_tokens": 64850,
+              "cost_usd": 0.001201335
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 159,
+              "output_tokens": 924,
+              "total_tokens": 65851,
+              "cost_usd": 0.001214445
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 158,
+              "output_tokens": 529,
+              "total_tokens": 66479,
+              "cost_usd": 0.0011309800000000002
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 311,
+              "output_tokens": 200,
+              "total_tokens": 66815,
+              "cost_usd": 0.001067885
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 599,
+              "output_tokens": 77,
+              "total_tokens": 66980,
+              "cost_usd": 0.001058735
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 843,
+              "output_tokens": 156,
+              "total_tokens": 67879,
+              "cost_usd": 0.001105425
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 121,
+              "output_tokens": 1138,
+              "total_tokens": 69099,
+              "cost_usd": 0.001311175
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 282,
+              "output_tokens": 170,
+              "total_tokens": 69316,
+              "cost_usd": 0.00109661
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 631,
+              "output_tokens": 860,
+              "total_tokens": 70355,
+              "cost_usd": 0.0012952850000000002
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 258,
+              "output_tokens": 304,
+              "total_tokens": 70706,
+              "cost_usd": 0.0011475099999999998
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 128,
+              "output_tokens": 310,
+              "total_tokens": 71094,
+              "cost_usd": 0.00114694
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 284,
+              "output_tokens": 281,
+              "total_tokens": 71477,
+              "cost_usd": 0.00115523
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 85,
+              "output_tokens": 272,
+              "total_tokens": 71781,
+              "cost_usd": 0.001145735
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 169,
+              "output_tokens": 100,
+              "total_tokens": 71949,
+              "cost_usd": 0.0011128750000000001
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 280,
+              "output_tokens": 236,
+              "total_tokens": 72452,
+              "cost_usd": 0.0011590399999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 719,
+              "output_tokens": 430,
+              "total_tokens": 73341,
+              "cost_usd": 0.0012443049999999998
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 859,
+              "output_tokens": 1383,
+              "total_tokens": 75458,
+              "cost_usd": 0.0015084150000000001
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

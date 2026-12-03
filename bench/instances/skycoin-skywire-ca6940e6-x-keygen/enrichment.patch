@@ -1,0 +1,42 @@
+diff --git a/pkg/dmsg/noise/a_own_keygen_test.go b/pkg/dmsg/noise/a_own_keygen_test.go
+new file mode 100644
+index 0000000..07fa70d
+--- /dev/null
++++ b/pkg/dmsg/noise/a_own_keygen_test.go
+@@ -0,0 +1,36 @@
++package noise
++
++import (
++	"bytes"
++	"crypto/mlkem"
++	"testing"
++
++	"github.com/stretchr/testify/require"
++)
++
++// The file name sorts first so these run before any test that opens a connection (a stubbed
++// or wrong hybrid step leaves one waiting for data that never decrypts).
++// newPQInitiator is checked against crypto/mlkem directly: whatever it returns must be a
++// working ML-KEM-768 key pair, shown by encapsulating to its public key with the standard
++// library and decapsulating with the key it holds. It does not use pqEncapsulate or
++// decapsulate, so it does not depend on them.
++func TestOwnKeygenReturnsAWorkingKeyPair(t *testing.T) {
++	k, err := newPQInitiator()
++	require.NoError(t, err)
++	require.Len(t, k.PublicKey, pqPublicKeySize)
++
++	ek, err := mlkem.NewEncapsulationKey768(k.PublicKey)
++	require.NoError(t, err)
++	want, ct := ek.Encapsulate()
++	got, err := k.dk.Decapsulate(ct)
++	require.NoError(t, err)
++	require.True(t, bytes.Equal(want, got), "the held key does not match the published key")
++}
++
++func TestOwnKeygenIsFreshEveryTime(t *testing.T) {
++	a, err := newPQInitiator()
++	require.NoError(t, err)
++	b, err := newPQInitiator()
++	require.NoError(t, err)
++	require.NotEqual(t, a.PublicKey, b.PublicKey)
++}

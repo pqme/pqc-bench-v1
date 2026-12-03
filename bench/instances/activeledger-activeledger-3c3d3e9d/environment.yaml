@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: activeledger-node24
+description: >-
+  Node 24 + npm workspaces (`@noble/post-quantum` is ESM-only and the packages build to
+  CommonJS, so it relies on Node >= 22.12's require(esm); gold raises the floor to 24).
+  The crypto tests import `packages/crypto/src` directly through ts-node, so only the
+  workspace packages that source resolves at runtime are built: `definitions` (also
+  imported by `tests/crypto.test.ts`) and `logger`. Scoped to the two `ActiveCrypto`
+  suites rather than the root `npm test` glob, which also runs the ledger, storage and
+  contract-VM suites. mocha's built-in `xunit` reporter writes JUnit XML whose
+  `classname` is the enclosing describe() title. `--timeout 20000`: the Falcon/ML-DSA
+  signature-size test signs 80 times in pure JS, past mocha's 2 s default on a loaded host.
+base_image: node:24@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+build_command: npm ci --no-audit --no-fund && npm run build:definitions && npm run build:logger
+test_command: >-
+  rm -f pqcbench-junit-report.xml;
+  ./node_modules/.bin/mocha -r ts-node/register/transpile-only --exit --timeout 20000
+  --reporter xunit --reporter-option output=pqcbench-junit-report.xml
+  $(ls tests/crypto.test.ts tests/post-quantum-*.test.ts 2>/dev/null)
+workdir: /workspace
+timeout_seconds: 1800
+tags:
+  - typescript
+  - node
+  - npm
+  - mocha

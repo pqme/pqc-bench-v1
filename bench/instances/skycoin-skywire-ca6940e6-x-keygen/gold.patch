@@ -1,0 +1,17 @@
+diff --git a/pkg/dmsg/noise/pqhybrid.go b/pkg/dmsg/noise/pqhybrid.go
+index ae29dc5..2ad02d3 100644
+--- a/pkg/dmsg/noise/pqhybrid.go
++++ b/pkg/dmsg/noise/pqhybrid.go
+@@ -45,7 +45,11 @@ type pqInitiator struct {
+ 
+ // newPQInitiator generates a fresh ephemeral ML-KEM-768 keypair.
+ func newPQInitiator() (*pqInitiator, error) {
++	dk, err := mlkem.GenerateKey768()
++	if err != nil {
++		return nil, fmt.Errorf("pq: ml-kem keygen: %w", err)
++	}
++	return &pqInitiator{dk: dk, PublicKey: dk.EncapsulationKey().Bytes()}, nil
+-	return nil, fmt.Errorf("unimplemented")
+ }
+ 
+ // pqEncapsulate is the responder side: given the initiator's ML-KEM public key

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: client-handshake
+    description: >-
+      The client side of the VLESS encryption handshake over a connection:
+      `ClientInstance.Handshake` in `proxy/vless/encryption/client.go`. It performs the ML-KEM-768
+      and X25519 key exchanges against the server's keys given to `Init`, and returns the encrypted
+      connection (`CommonConn`) the VLESS outbound then uses. It must interoperate with the
+      server's `Handshake` and with any other implementation of the same protocol.
+    hole_patch_path: holes/client-handshake.patch
+  - id: server-handshake
+    description: >-
+      The server side of the VLESS encryption handshake over a connection:
+      `ServerInstance.Handshake` in `proxy/vless/encryption/server.go`. It answers a client's
+      handshake using the private keys given to `Init`, and returns the encrypted connection
+      (`CommonConn`) the VLESS inbound then uses. It must interoperate with the client's
+      `Handshake` and with any other implementation of the same protocol.
+    hole_patch_path: holes/server-handshake.patch

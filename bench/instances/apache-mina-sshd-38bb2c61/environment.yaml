@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: mina-sshd-maven-dind
+description: >-
+  Java 17 + Maven, scoped to mina-sshd's `sshd-core` module (`-pl sshd-core -am`) — an
+  unscoped `mvn test` compiles all 15 reactor modules at once, inflating `none_to_pass`
+  with unrelated tests when `sshd-core` fails to compile at `base_commit`. Tests are
+  scoped to the key-exchange classes (`common.kex.**`, `client.kex`, `server.kex`),
+  which include KexTest (parameterized over every BuiltinDHFactories value, so the new
+  ML-KEM key exchanges appear as new test cases) and OpenSshMlKemTest, which talks to a
+  real OpenSSH server in an Alpine container through Testcontainers (`docker_in_docker`;
+  Ryuk disabled, since it would need to pull its own image offline). The server image is
+  built during the network-enabled warm-up and its layers stay cached in the nested
+  daemon, so the offline run rebuilds it from cache. The warm-up also runs one existing
+  test (DHGroupDataParseTest): Surefire only downloads its JUnit Platform provider when a
+  test actually runs, and without OpenSshMlKemTest (the contract check applies only the
+  contract) nothing else would. A new test file that doesn't compile
+  at base_commit still fails every selected test, so those count as fail_to_pass.
+  `-Dtest.jce=disable` skips a second, BC-disabled Surefire execution so its results
+  don't nondeterministically merge with the one that matters.
+base_image: maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git python3 ca-certificates curl iptables && rm -rf /var/lib/apt/lists/*
+  - curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-28.5.2.tgz -o /tmp/docker.tgz && tar xzf /tmp/docker.tgz -C /usr/local/bin --strip-components=1 && rm /tmp/docker.tgz
+build_command: mvn -q -pl sshd-core -am install -DskipTests -Drat.skip=true
+warmup_command: >-
+  TESTCONTAINERS_RYUK_DISABLED=true mvn -q -pl sshd-core test -Dtest.jce=disable
+  -Dsurefire.failIfNoSpecifiedTests=false
+  -Dtest='org/apache/sshd/common/kex/DHGroupDataParseTest,org/apache/sshd/common/kex/OpenSshMlKemTest'
+test_command: >-
+  TESTCONTAINERS_RYUK_DISABLED=true mvn -q -pl sshd-core test -Dtest.jce=disable
+  -Dsurefire.failIfNoSpecifiedTests=false
+  -Dtest='org/apache/sshd/common/kex/**/*Test,org/apache/sshd/client/kex/*Test,org/apache/sshd/server/kex/*Test'
+docker_in_docker: true
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - java
+  - maven
+  - mina-sshd
+  - testcontainers

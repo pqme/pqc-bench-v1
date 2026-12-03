@@ -1,0 +1,17 @@
+languages:
+  - cpp
+  - c
+bucket: assisted
+crypto_change:
+  before:
+    - X448
+  after:
+    - ML-KEM
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths:
+  - CMakeLists.txt
+  - lib/hpke/CMakeLists.txt
+  - vcpkg
+problem_statement: Add ML-KEM.

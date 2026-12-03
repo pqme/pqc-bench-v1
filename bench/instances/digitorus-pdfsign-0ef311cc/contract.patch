@@ -1,0 +1,231 @@
+diff --git a/internal/ocspx/contract_test.go b/internal/ocspx/contract_test.go
+new file mode 100644
+index 0000000..1ee323e
+--- /dev/null
++++ b/internal/ocspx/contract_test.go
+@@ -0,0 +1,77 @@
++package ocspx_test
++
++import (
++	"crypto/mldsa"
++	"crypto/rand"
++	"crypto/x509"
++	"crypto/x509/pkix"
++	"math/big"
++	"testing"
++	"time"
++
++	"github.com/digitorus/pdfsign/internal/ocspx"
++	"golang.org/x/crypto/ocsp"
++)
++
++func TestOCSPXContract(t *testing.T) {
++	issuerKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	now := time.Now()
++	issuerTemplate := &x509.Certificate{
++		SerialNumber:          big.NewInt(1),
++		Subject:               pkix.Name{CommonName: "ML-DSA CA"},
++		NotBefore:             now.Add(-time.Hour),
++		NotAfter:              now.Add(time.Hour),
++		IsCA:                  true,
++		BasicConstraintsValid: true,
++		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
++	}
++	issuerDER, err := x509.CreateCertificate(rand.Reader, issuerTemplate, issuerTemplate, issuerKey.Public(), issuerKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	issuer, err := x509.ParseCertificate(issuerDER)
++	if err != nil {
++		t.Fatal(err)
++	}
++	leafKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
++	if err != nil {
++		t.Fatal(err)
++	}
++	leafTemplate := &x509.Certificate{
++		SerialNumber: big.NewInt(2),
++		Subject:      pkix.Name{CommonName: "ML-DSA leaf"},
++		NotBefore:    now.Add(-time.Hour),
++		NotAfter:     now.Add(time.Hour),
++		KeyUsage:     x509.KeyUsageDigitalSignature,
++	}
++	leafDER, err := x509.CreateCertificate(rand.Reader, leafTemplate, issuer, leafKey.Public(), issuerKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	leaf, err := x509.ParseCertificate(leafDER)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	var der []byte
++	der, err = ocspx.CreateResponse(issuer, ocsp.Response{
++		Status:       ocsp.Good,
++		SerialNumber: leaf.SerialNumber,
++		ThisUpdate:   now.Add(-time.Minute),
++		NextUpdate:   now.Add(time.Hour),
++	}, issuerKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var response *ocsp.Response
++	response, err = ocspx.ParseResponseForCert(der, leaf, issuer)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if response.Status != ocsp.Good || response.SerialNumber.Cmp(leaf.SerialNumber) != 0 {
++		t.Fatalf("status %d, serial %v", response.Status, response.SerialNumber)
++	}
++}
+diff --git a/cli/contract_test.go b/cli/contract_test.go
+new file mode 100644
+index 0000000..b8df698
+--- /dev/null
++++ b/cli/contract_test.go
+@@ -0,0 +1,52 @@
++package cli
++
++import (
++	"crypto/mldsa"
++	"crypto/rand"
++	"crypto/x509"
++	"encoding/pem"
++	"math/big"
++	"os"
++	"path/filepath"
++	"testing"
++	"time"
++)
++
++func TestLoadMLDSAPKCS8KeyContract(t *testing.T) {
++	origExit := osExit
++	defer func() { osExit = origExit }()
++	osExit = func(code int) { panic("os.Exit called") }
++
++	privateKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	template := &x509.Certificate{
++		SerialNumber: big.NewInt(42),
++		NotBefore:    time.Now().Add(-time.Hour),
++		NotAfter:     time.Now().Add(time.Hour),
++		KeyUsage:     x509.KeyUsageDigitalSignature,
++	}
++	certificateDER, err := x509.CreateCertificate(rand.Reader, template, template, privateKey.Public(), privateKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	privateKeyDER, err := x509.MarshalPKCS8PrivateKey(privateKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	dir := t.TempDir()
++	certificatePath := filepath.Join(dir, "cert.pem")
++	keyPath := filepath.Join(dir, "key.pem")
++	if err := os.WriteFile(certificatePath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certificateDER}), 0o600); err != nil {
++		t.Fatal(err)
++	}
++	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: privateKeyDER}), 0o600); err != nil {
++		t.Fatal(err)
++	}
++
++	_, signer, _ := LoadCertificatesAndKey(certificatePath, keyPath, "")
++	if _, ok := signer.Public().(*mldsa.PublicKey); !ok {
++		t.Fatalf("private key public type = %T, want *mldsa.PublicKey", signer.Public())
++	}
++}
+diff --git a/sign/contract_test.go b/sign/contract_test.go
+new file mode 100644
+index 0000000..401528d
+--- /dev/null
++++ b/sign/contract_test.go
+@@ -0,0 +1,84 @@
++package sign
++
++import (
++	"context"
++	"crypto"
++	"crypto/mldsa"
++	"crypto/rand"
++	"crypto/x509"
++	"crypto/x509/pkix"
++	"encoding/base64"
++	"math/big"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/digitorus/pdfsign/revocation"
++	"golang.org/x/crypto/ocsp"
++)
++
++func TestOCSPRequestHashContract(t *testing.T) {
++	var hash crypto.Hash
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		der, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(r.URL.Path, "/"))
++		if err != nil {
++			t.Error(err)
++		} else if request, err := ocsp.ParseRequest(der); err != nil {
++			t.Error(err)
++		} else {
++			hash = request.HashAlgorithm
++		}
++		w.WriteHeader(http.StatusInternalServerError)
++	}))
++	defer server.Close()
++
++	issuerKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	now := time.Now()
++	issuerTemplate := &x509.Certificate{
++		SerialNumber:          big.NewInt(1),
++		Subject:               pkix.Name{CommonName: "ML-DSA CA"},
++		NotBefore:             now.Add(-time.Hour),
++		NotAfter:              now.Add(time.Hour),
++		IsCA:                  true,
++		BasicConstraintsValid: true,
++		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
++	}
++	issuerDER, err := x509.CreateCertificate(rand.Reader, issuerTemplate, issuerTemplate, issuerKey.Public(), issuerKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	issuer, err := x509.ParseCertificate(issuerDER)
++	if err != nil {
++		t.Fatal(err)
++	}
++	leafKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
++	if err != nil {
++		t.Fatal(err)
++	}
++	leafTemplate := &x509.Certificate{
++		SerialNumber: big.NewInt(2),
++		Subject:      pkix.Name{CommonName: "ML-DSA leaf"},
++		NotBefore:    now.Add(-time.Hour),
++		NotAfter:     now.Add(time.Hour),
++		KeyUsage:     x509.KeyUsageDigitalSignature,
++		OCSPServer:   []string{server.URL},
++	}
++	leafDER, err := x509.CreateCertificate(rand.Reader, leafTemplate, issuer, leafKey.Public(), issuerKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	leaf, err := x509.ParseCertificate(leafDER)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	_ = embedOCSPRevocationStatus(context.Background(), leaf, issuer, &revocation.InfoArchival{}, nil)
++	if hash != crypto.SHA512 {
++		t.Fatalf("OCSP request hash = %s, want SHA-512", hash)
++	}
++}

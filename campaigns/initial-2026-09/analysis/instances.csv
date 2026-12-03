@@ -1,0 +1,11 @@
+instance_id,languages,bucket,gold_files,gold_new_files,gold_hunks,gold_lines_added,gold_lines_removed,fail_to_pass,none_to_pass,pass_to_pass,split_from_upstream,upstream_gold_commit
+apache-mina-sshd-4f2ccf88,java,assisted,16,3,36,466,42,60,60,0,False,4f2ccf885292adde1d3a0d5f9abd9fb513b07688
+cisco-mlspp-c3d640ce,cpp c,assisted,3,2,3,279,0,5,5,28,False,c3d640ceb9a92b95918a34d817c02190594380d4
+golang-crypto-c96bba2c,go,assisted,1,1,1,187,0,1,1,305,False,c96bba2ced58241e913463bed27fdb1f43ef21f4
+keycloak-df76eea1,java,assisted,6,2,7,142,1,80,80,0,False,df76eea12e700415e89d9de879d7a73ce9f476dd
+mwiede-jsch-db4bf8bb,java,assisted,12,5,20,431,15,1,0,194,False,db4bf8bbfc593db318553757a9006ae7f03273e2
+ngchain-ngchain-js-8cf74468,typescript,assisted,9,0,19,258,59,16,16,0,False,8cf74468702f444ad014d9b7bbdd6ec9fb731d75
+pyca-cryptography-437507d1,rust python,assisted,16,4,24,619,0,28,28,1040,False,437507d1edc5594dd3156144877eee3895aa75ee
+ronf-asyncssh-dae61759,python,assisted,9,1,22,189,24,10,10,165,False,d7a40aabaa18f3672e6f4fcdb6ed107aef0d5b72
+rustls-rustls-092f3b56,rust,assisted,1,0,1,224,3,7,7,0,False,092f3b569a36bb5754a53cfac0009e7efcf0850d
+skycoin-skywire-ca6940e6,go,redesign,2,1,4,227,5,29,29,0,False,ca6940e6c6d6cba1425915e1c1d0030ce489b92c

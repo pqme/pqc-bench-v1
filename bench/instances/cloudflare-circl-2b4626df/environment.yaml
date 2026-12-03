@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: circl-go
+description: >-
+  Go 1.24 with gotestsum 1.13.0 for cloudflare/circl. Scoped to the crypto-related
+  packages: kem/... (Kyber, ML-KEM, schemes, hybrid, and the contract's
+  kem/mlkemcontract), pke/kyber/..., and hpke, which builds on the KEM schemes.
+  `-count=1` disables Go's test cache, so the network-enabled warm-up run is never
+  replayed in place of a real test run.
+base_image: golang:1.24-bookworm@sha256:1a6d4452c65dea36aac2e2d606b01b4a029ec90cc1ae53890540ce6173ea77ac
+setup_commands:
+  - ln -sf /usr/local/go/bin/* /usr/local/bin/
+  - go install gotest.tools/gotestsum@v1.13.0 && ln -sf /go/bin/gotestsum /usr/local/bin/gotestsum
+build_command: go mod download
+test_command: >-
+  gotestsum --junitfile pqcbench-junit-report.xml --format testname --
+  -count=1 ./kem/... ./pke/kyber/... ./hpke/...
+workdir: /workspace
+timeout_seconds: 1800
+tags: [go, circl, ml-kem, kyber]

@@ -1,0 +1,77 @@
+{
+  "id": "activeledger-activeledger-3c3d3e9d-x-keygen",
+  "repo_url": "https://github.com/pqme/activeledger___activeledger",
+  "languages": [
+    "typescript"
+  ],
+  "base_commit": "2f685d3b1682552a79e5223cd80c7728110ee3e3",
+  "gold_commit": "3c3d3e9d732765865f1813009fa7ed02d4884c23",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../activeledger-activeledger-3c3d3e9d/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add ML-DSA-65 and Falcon-512 identity key types; signing must not depend on `globalThis.crypto`.\n\nMost of this change is already in the repository. What is missing is the `keygen` part. Key generation for the post-quantum key types, the `ml-dsa-65` and `falcon-512` branch of `KeyPair.generate` in `packages/crypto/src/crypto/keypair.ts`: it generates a fresh key pair from a random seed of the scheme's seed length and stores the private and public key, each as base64 of the raw key bytes, in the key handler it returns. Its functions are in place as stubs that do nothing useful yet (they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "ActiveCrypto.KeyPair - post-quantum signatures falcon-512#generates a usable pair",
+    "ActiveCrypto.KeyPair - post-quantum signatures falcon-512#knows a public key from a private one by length alone",
+    "ActiveCrypto.KeyPair - post-quantum signatures falcon-512#rejects a signature over different data",
+    "ActiveCrypto.KeyPair - post-quantum signatures falcon-512#rejects another key's signature",
+    "ActiveCrypto.KeyPair - post-quantum signatures falcon-512#returns false rather than throwing on a malformed signature",
+    "ActiveCrypto.KeyPair - post-quantum signatures falcon-512#signs and verifies a transaction body",
+    "ActiveCrypto.KeyPair - post-quantum signatures ml-dsa-65#generates a usable pair",
+    "ActiveCrypto.KeyPair - post-quantum signatures ml-dsa-65#knows a public key from a private one by length alone",
+    "ActiveCrypto.KeyPair - post-quantum signatures ml-dsa-65#rejects a signature over different data",
+    "ActiveCrypto.KeyPair - post-quantum signatures ml-dsa-65#rejects another key's signature",
+    "ActiveCrypto.KeyPair - post-quantum signatures ml-dsa-65#returns false rather than throwing on a malformed signature",
+    "ActiveCrypto.KeyPair - post-quantum signatures ml-dsa-65#signs and verifies a transaction body",
+    "ActiveCrypto.KeyPair - post-quantum signatures#falcon-512 signature length varies, ml-dsa-65's does not",
+    "ActiveCrypto.KeyPair - post-quantum signatures#signs even when the crypto global has been replaced",
+    "own: post-quantum key generation#falcon-512 generate() gives a different pair every time",
+    "own: post-quantum key generation#falcon-512 generate() returns a matching public and private key",
+    "own: post-quantum key generation#ml-dsa-65 generate() gives a different pair every time",
+    "own: post-quantum key generation#ml-dsa-65 generate() returns a matching public and private key"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "ActiveCrypto.KeyPair - post-quantum signatures falcon-512#rejects key material of the wrong size outright",
+    "ActiveCrypto.KeyPair - post-quantum signatures ml-dsa-65#rejects key material of the wrong size outright",
+    "ActiveCrypto.KeyPair - post-quantum signatures#leaves the existing types alone",
+    "Cryptographic Test (Activecrypto)#Elliptic should sign and verify",
+    "Cryptographic Test (Activecrypto)#RSA should decrypt and match",
+    "Cryptographic Test (Activecrypto)#RSA should encrypt",
+    "Cryptographic Test (Activecrypto)#RSA should sign and verify",
+    "Cryptographic Test (Activecrypto)#Should decrypt with nested permissions",
+    "Cryptographic Test (Activecrypto)#Should encrypt with nested permissions",
+    "Cryptographic Test (Activecrypto)#generates a raw-hex private key that is always exactly 32 bytes (padding regression)",
+    "Cryptographic Test (Activecrypto)#should create a new RSA key",
+    "Cryptographic Test (Activecrypto)#should create a new elliptic key",
+    "Cryptographic Test (Activecrypto)#should create a new elliptic key compressed hex base"
+  ],
+  "crypto_change": {
+    "before": [
+      "ECDSA",
+      "RSA"
+    ],
+    "after": [
+      "ML-DSA",
+      "FN-DSA"
+    ]
+  },
+  "source_url": "https://github.com/pqme/activeledger___activeledger/compare/2f685d3b1682552a79e5223cd80c7728110ee3e3...3c3d3e9d732765865f1813009fa7ed02d4884c23",
+  "upstream_url": "https://github.com/activeledger/activeledger",
+  "split_provenance": null,
+  "parent_id": "activeledger-activeledger-3c3d3e9d",
+  "component": "keygen",
+  "component_role": "keygen",
+  "hole_patch_path": "../activeledger-activeledger-3c3d3e9d/holes/keygen.patch",
+  "discovery_fingerprint": "10ca3752f95fd23ac994cbad2e4381cfad5bcf92f13257f56e24e60d8051e33b",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

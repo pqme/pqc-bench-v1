@@ -1,0 +1,44 @@
+diff --git a/tests/post-quantum-own-load.test.ts b/tests/post-quantum-own-load.test.ts
+new file mode 100644
+index 0000000..788459a
+--- /dev/null
++++ b/tests/post-quantum-own-load.test.ts
+@@ -0,0 +1,38 @@
++import { expect } from "chai";
++import "mocha";
++import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
++import { falcon512 } from "@noble/post-quantum/falcon.js";
++import { randomBytes } from "crypto";
++import { ActiveCrypto } from "../packages/crypto/src";
++
++// Key material comes from the library directly, so these tests do not depend on
++// KeyPair's own generate, sign or verify.
++const ALGOS: { [t: string]: any } = { "ml-dsa-65": ml_dsa65, "falcon-512": falcon512 };
++
++describe("own: post-quantum key loading", () => {
++  for (const type of Object.keys(ALGOS)) {
++    const algo = ALGOS[type];
++    const keys = algo.keygen(new Uint8Array(randomBytes(algo.lengths.seed)));
++    const pub = Buffer.from(keys.publicKey).toString("base64");
++    const prv = Buffer.from(keys.secretKey).toString("base64");
++
++    it(`${type} a public key is recognised by its length`, () => {
++      const kp = new ActiveCrypto.KeyPair(type, pub);
++      expect(kp.handler.pub.pkcs8pem).to.equal(pub);
++      expect(kp.handler.prv.pkcs8pem).to.equal("");
++    });
++
++    it(`${type} a private key is recognised by its length`, () => {
++      const kp = new ActiveCrypto.KeyPair(type, prv);
++      expect(kp.handler.prv.pkcs8pem).to.equal(prv);
++      expect(kp.handler.pub.pkcs8pem).to.equal("");
++    });
++
++    it(`${type} a key of any other length is refused, naming both sizes`, () => {
++      const bad = Buffer.alloc(algo.lengths.publicKey + 1).toString("base64");
++      expect(() => new ActiveCrypto.KeyPair(type, bad)).to.throw(
++        new RegExp(`${algo.lengths.publicKey}.*${algo.lengths.secretKey}`)
++      );
++    });
++  }
++});

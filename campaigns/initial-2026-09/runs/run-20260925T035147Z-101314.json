@@ -1,0 +1,378 @@
+{
+  "metadata": {
+    "started_at": "2026-09-25T03:51:47.822325+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "openai/gpt-6-luna-pro"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/openai/gpt-6-luna-pro",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.030968225000000005,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "ngchain-ngchain-js-8cf74468": {
+                  "id": "ngchain-ngchain-js-8cf74468",
+                  "repo_url": "https://github.com/pqme/ngchain___ngchain-js",
+                  "languages": [
+                    "typescript"
+                  ],
+                  "base_commit": "c156e6645f8a13b03558645cad249b5921cc6dab",
+                  "gold_commit": "8cf74468702f444ad014d9b7bbdd6ec9fb731d75",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": "enrichment.patch",
+                  "dependency_paths": [],
+                  "problem_statement": "feat: post-quantum wallets (ML-DSA-44, SLH-DSA-128s)",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "ML-DSA-44#address is derived from the public key",
+                    "ML-DSA-44#different seeds derive different keys",
+                    "ML-DSA-44#envelope carries a valid signature",
+                    "ML-DSA-44#fromSeed is deterministic",
+                    "ML-DSA-44#wallet serialize round-trip preserves the key",
+                    "SLH-DSA-128s#address is derived from the public key",
+                    "SLH-DSA-128s#different seeds derive different keys",
+                    "SLH-DSA-128s#envelope carries a valid signature",
+                    "SLH-DSA-128s#fromSeed is deterministic",
+                    "SLH-DSA-128s#wallet serialize round-trip preserves the key",
+                    "secp256k1#address is derived from the public key",
+                    "secp256k1#different seeds derive different keys",
+                    "secp256k1#envelope carries a valid signature",
+                    "secp256k1#fromSeed is deterministic",
+                    "secp256k1#wallet serialize round-trip preserves the key",
+                    "test#FN-DSA-512 is rejected with a clear message"
+                  ],
+                  "none_to_pass": [
+                    "ML-DSA-44#address is derived from the public key",
+                    "ML-DSA-44#different seeds derive different keys",
+                    "ML-DSA-44#envelope carries a valid signature",
+                    "ML-DSA-44#fromSeed is deterministic",
+                    "ML-DSA-44#wallet serialize round-trip preserves the key",
+                    "SLH-DSA-128s#address is derived from the public key",
+                    "SLH-DSA-128s#different seeds derive different keys",
+                    "SLH-DSA-128s#envelope carries a valid signature",
+                    "SLH-DSA-128s#fromSeed is deterministic",
+                    "SLH-DSA-128s#wallet serialize round-trip preserves the key",
+                    "secp256k1#address is derived from the public key",
+                    "secp256k1#different seeds derive different keys",
+                    "secp256k1#envelope carries a valid signature",
+                    "secp256k1#fromSeed is deterministic",
+                    "secp256k1#wallet serialize round-trip preserves the key",
+                    "test#FN-DSA-512 is rejected with a clear message"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "DSA",
+                      "ECDSA"
+                    ],
+                    "after": [
+                      "FN-DSA",
+                      "Falcon",
+                      "ML-DSA",
+                      "SLH-DSA"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/ngchain___ngchain-js/compare/c156e6645f8a13b03558645cad249b5921cc6dab...8cf74468702f444ad014d9b7bbdd6ec9fb731d75",
+                  "discovery_fingerprint": "c08314b69679c8deb2bf15b0b1e5ffb2e632fef0b5f7cd810b9cb3bed6223781",
+                  "last_pushed_discovery_fingerprint": null
+                }
+              },
+              "environments_by_instance_id": {
+                "ngchain-ngchain-js-8cf74468": {
+                  "id": "node22-npm",
+                  "description": "Node 22 + npm workspaces, scoped to `packages/sdk` and `apps/extension` (the migration's actual footprint) rather than the root `--workspaces` build script: `packages/react` is untouched by this migration but fails to typecheck under root `npm run build --workspaces` regardless, since npm doesn't build workspaces in dependency order and react's own `tsc` run can execute before sdk's `dist/` exists \u2014 a pre-existing workspace-ordering issue, confirmed unrelated to gold_patch/test_patch. `@noble/ post-quantum` requires Node >= 20.19. The held-out `test.patch` (`packages/sdk/ test-pq.mjs`) is a bespoke `node --test`-free script \u2014 no test framework, just `assert`-style checks and `process.exit(fail ? 1 : 0)`, with no per-assertion test-ID granularity to extract \u2014 so `enrichment.patch` adds a real `node:test`-based `packages/sdk/test/pq.test.mjs` (same vectors, one `test()` per check, importing the already-built `../dist/index.js` directly \u2014 plain `.mjs`, not `.ts`, so it needs no `@types/node` devDependency and doesn't go through `tsc`/its strict-mode typecheck at all). Node's own built-in JUnit reporter (`--test-reporter=junit`, Node >= 20) is enough to feed the harness's generic `pqcbench-junit-report.xml` convention \u2014 no new report-format parser needed.",
+                  "base_image": "node:22-slim",
+                  "setup_commands": [
+                    "apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*"
+                  ],
+                  "build_command": "npm ci && npm run build --workspace=packages/sdk --workspace=apps/extension --if-present",
+                  "test_command": "cd packages/sdk && node --test --test-reporter=junit --test-reporter-destination=../../pqcbench-junit-report.xml test/*.test.mjs",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 1800,
+                  "tags": [
+                    "typescript",
+                    "node",
+                    "npm"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260925T035147Z-101314",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "ngchain-ngchain-js-8cf74468",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "16/16",
+          "none_to_pass": "16/16",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 763000,
+          "input_tokens": 95258,
+          "output_tokens": 27287,
+          "total_cost_usd": 0.030968225000000005,
+          "total_time_s": 258.237,
+          "working_time_s": 257.668,
+          "turn_count": 23,
+          "turns": [
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4849,
+              "output_tokens": 471,
+              "total_tokens": 7105,
+              "cost_usd": 0.00073825
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3086,
+              "output_tokens": 514,
+              "total_tokens": 7386,
+              "cost_usd": 0.00061588
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4389,
+              "output_tokens": 597,
+              "total_tokens": 10032,
+              "cost_usd": 0.00078786
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3138,
+              "output_tokens": 990,
+              "total_tokens": 13298,
+              "cost_usd": 0.0010651799999999998
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4767,
+              "output_tokens": 564,
+              "total_tokens": 16047,
+              "cost_usd": 0.00086586
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3135,
+              "output_tokens": 540,
+              "total_tokens": 18949,
+              "cost_usd": 0.0009094300000000001
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4646,
+              "output_tokens": 1305,
+              "total_tokens": 22478,
+              "cost_usd": 0.0012823700000000001
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3233,
+              "output_tokens": 641,
+              "total_tokens": 23492,
+              "cost_usd": 0.0009456649999999998
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4538,
+              "output_tokens": 388,
+              "total_tokens": 25947,
+              "cost_usd": 0.00085801
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3156,
+              "output_tokens": 461,
+              "total_tokens": 26671,
+              "cost_usd": 0.0008128650000000001
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4140,
+              "output_tokens": 1613,
+              "total_tokens": 30459,
+              "cost_usd": 0.00156255
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6472,
+              "output_tokens": 5557,
+              "total_tokens": 40701,
+              "cost_usd": 0.003940465
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6270,
+              "output_tokens": 4275,
+              "total_tokens": 42867,
+              "cost_usd": 0.003297595
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5378,
+              "output_tokens": 688,
+              "total_tokens": 40586,
+              "cost_usd": 0.001227
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4481,
+              "output_tokens": 594,
+              "total_tokens": 43169,
+              "cost_usd": 0.00112604
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3436,
+              "output_tokens": 1013,
+              "total_tokens": 45195,
+              "cost_usd": 0.00133093
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3657,
+              "output_tokens": 665,
+              "total_tokens": 45509,
+              "cost_usd": 0.00111007
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3101,
+              "output_tokens": 1129,
+              "total_tokens": 46534,
+              "cost_usd": 0.00133651
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3128,
+              "output_tokens": 533,
+              "total_tokens": 46301,
+              "cost_usd": 0.00102502
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4131,
+              "output_tokens": 1680,
+              "total_tokens": 51069,
+              "cost_usd": 0.001856215
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4631,
+              "output_tokens": 1100,
+              "total_tokens": 52052,
+              "cost_usd": 0.0014763100000000002
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4224,
+              "output_tokens": 1476,
+              "total_tokens": 53552,
+              "cost_usd": 0.0016389199999999999
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3272,
+              "output_tokens": 493,
+              "total_tokens": 53601,
+              "cost_usd": 0.0011592299999999998
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

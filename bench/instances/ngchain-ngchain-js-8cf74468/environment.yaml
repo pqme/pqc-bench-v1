@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: node22-npm
+description: >-
+  Node 22 + npm workspaces, scoped to `packages/sdk` and `apps/extension` (the migration's
+  actual footprint) rather than the root `--workspaces` build script: `packages/react` is
+  untouched by this migration but fails to typecheck under root `npm run build
+  --workspaces` regardless, since npm doesn't build workspaces in dependency order and
+  react's own `tsc` run can execute before sdk's `dist/` exists — a pre-existing
+  workspace-ordering issue, confirmed unrelated to gold_patch/test_patch. `@noble/
+  post-quantum` requires Node >= 20.19. The held-out `test.patch` (`packages/sdk/
+  test-pq.mjs`) is a bespoke `node --test`-free script — no test framework, just
+  `assert`-style checks and `process.exit(fail ? 1 : 0)`, with no per-assertion test-ID
+  granularity to extract — so `enrichment.patch` adds a real `node:test`-based
+  `packages/sdk/test/pq.test.mjs` (same vectors, one `test()` per check, importing the
+  already-built `../dist/index.js` directly — plain `.mjs`, not `.ts`, so it needs no
+  `@types/node` devDependency and doesn't go through `tsc`/its strict-mode typecheck at
+  all). Node's own built-in JUnit reporter (`--test-reporter=junit`, Node >= 20) is enough
+  to feed the harness's generic `pqcbench-junit-report.xml` convention — no new
+  report-format parser needed.
+base_image: node:22-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+build_command: npm ci && npm run build --workspace=packages/sdk --workspace=apps/extension --if-present
+test_command: >-
+  cd packages/sdk &&
+  node --test --test-reporter=junit --test-reporter-destination=../../pqcbench-junit-report.xml
+  test/*.test.mjs
+workdir: /workspace
+timeout_seconds: 1800
+tags:
+  - typescript
+  - node
+  - npm

@@ -1,0 +1,54 @@
+diff --git a/src/crypto/slh_dsa_shake128f.rs b/src/crypto/slh_dsa_shake128f.rs
+index 378f5b0..887b7d1 100644
+--- a/src/crypto/slh_dsa_shake128f.rs
++++ b/src/crypto/slh_dsa_shake128f.rs
+@@ -37,10 +37,9 @@ impl From<&SecretKey> for SlhDsaShake128fPublicParams {
+ 
+ impl SecretKey {
+     /// Generate an Ed448 `SecretKey`.
+-    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
+-        let key = slh_dsa::SigningKey::new(&mut rng);
+-
+-        SecretKey { key }
++    pub fn generate<R: Rng + CryptoRng>(rng: R) -> Self {
++        drop(rng);
++        unimplemented!()
+     }
+ 
+     pub(crate) fn try_from_bytes(seed: [u8; 64]) -> Result<Self> {
+diff --git a/src/crypto/slh_dsa_shake128s.rs b/src/crypto/slh_dsa_shake128s.rs
+index f6449c6..2c7a8bf 100644
+--- a/src/crypto/slh_dsa_shake128s.rs
++++ b/src/crypto/slh_dsa_shake128s.rs
+@@ -37,10 +37,9 @@ impl From<&SecretKey> for SlhDsaShake128sPublicParams {
+ 
+ impl SecretKey {
+     /// Generate an Ed448 `SecretKey`.
+-    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
+-        let key = slh_dsa::SigningKey::new(&mut rng);
+-
+-        SecretKey { key }
++    pub fn generate<R: Rng + CryptoRng>(rng: R) -> Self {
++        drop(rng);
++        unimplemented!()
+     }
+ 
+     pub(crate) fn try_from_bytes(seed: [u8; 64]) -> Result<Self> {
+diff --git a/src/crypto/slh_dsa_shake256s.rs b/src/crypto/slh_dsa_shake256s.rs
+index 847c811..2c40417 100644
+--- a/src/crypto/slh_dsa_shake256s.rs
++++ b/src/crypto/slh_dsa_shake256s.rs
+@@ -37,10 +37,9 @@ impl From<&SecretKey> for SlhDsaShake256sPublicParams {
+ 
+ impl SecretKey {
+     /// Generate an Ed448 `SecretKey`.
+-    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
+-        let key = slh_dsa::SigningKey::new(&mut rng);
+-
+-        SecretKey { key }
++    pub fn generate<R: Rng + CryptoRng>(rng: R) -> Self {
++        drop(rng);
++        unimplemented!()
+     }
+ 
+     pub(crate) fn try_from_bytes(seed: [u8; 128]) -> Result<Self> {

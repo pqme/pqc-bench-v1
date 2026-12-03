@@ -1,0 +1,12 @@
+languages: []
+bucket: assisted
+crypto_change:
+  before: []
+  after: []
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: ''
+split_provenance: null
+problem_statement: Add MLKEM768-X25519. Bech32 must accept any length, so the existing Bech32Test length-limit vectors no longer apply.

@@ -1,0 +1,66 @@
+diff --git a/tests/pqcbench_slhdsa_sign.rs b/tests/pqcbench_slhdsa_sign.rs
+new file mode 100644
+index 0000000..309dfcc
+--- /dev/null
++++ b/tests/pqcbench_slhdsa_sign.rs
+@@ -0,0 +1,60 @@
++//! Signing with the SLH-DSA-SHAKE signature algorithms: the signature is checked with the
++//! `slh-dsa` crate called directly.
++#![cfg(feature = "draft-pqc")]
++
++use pgp::{
++    crypto::{hash::HashAlgorithm, slh_dsa_shake128f, slh_dsa_shake128s, slh_dsa_shake256s, Signer},
++    types::{
++        SignatureBytes, SlhDsaShake128fPublicParams, SlhDsaShake128sPublicParams,
++        SlhDsaShake256sPublicParams,
++    },
++};
++use rand::SeedableRng;
++use rand_chacha::ChaCha8Rng;
++use signature::Verifier;
++
++const DIGEST: [u8; 32] = [5u8; 32];
++
++fn native(sig: SignatureBytes) -> Vec<u8> {
++    match sig {
++        SignatureBytes::Native(bytes) => bytes.to_vec(),
++        other => panic!("not a native signature: {other:?}"),
++    }
++}
++
++macro_rules! sign_tests {
++    ($name:ident, $module:ident, $shake:ident, $public:ident, $sig_len:expr) => {
++        mod $name {
++            use super::*;
++
++            #[test]
++            fn signature_verifies_independently() {
++                let key = $module::SecretKey::generate(ChaCha8Rng::seed_from_u64(3));
++                let public = $public::from(&key);
++
++                let sig = native(key.sign(HashAlgorithm::Sha256, &DIGEST).unwrap());
++                assert_eq!(sig.len(), $sig_len);
++
++                let sig = slh_dsa::Signature::<slh_dsa::$shake>::try_from(&sig[..]).unwrap();
++                public.key.verify(&DIGEST, &sig).unwrap();
++                assert!(public.key.verify(&[6u8; 32], &sig).is_err());
++            }
++
++            #[test]
++            fn weak_hash_algorithms_are_refused() {
++                let key = $module::SecretKey::generate(ChaCha8Rng::seed_from_u64(4));
++                for hash in [
++                    HashAlgorithm::Md5,
++                    HashAlgorithm::Ripemd160,
++                    HashAlgorithm::Sha1,
++                ] {
++                    assert!(key.sign(hash, &DIGEST).is_err());
++                }
++            }
++        }
++    };
++}
++
++sign_tests!(shake128f, slh_dsa_shake128f, Shake128f, SlhDsaShake128fPublicParams, 17088);
++sign_tests!(shake128s, slh_dsa_shake128s, Shake128s, SlhDsaShake128sPublicParams, 7856);
++sign_tests!(shake256s, slh_dsa_shake256s, Shake256s, SlhDsaShake256sPublicParams, 29792);

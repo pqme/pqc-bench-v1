@@ -1,0 +1,3139 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 3de77cc..a81f9da 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,3 +1,12 @@
++### 0.17.9
++
++**Date:** TBD.
++
++**Changelog:**
++- Add support for post-quantum ML-KEM from FIPS-203 ([#431](https://github.com/orion-rs/orion/pull/431)).
++- Update CI dependencies.
++
++
+ ### 0.17.8
+ 
+ **Date:** January 27, 2025.
+diff --git a/Cargo.toml b/Cargo.toml
+index 7399850..aabfb6a 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -39,6 +39,8 @@ serde = { version = "1.0", features = ["derive"] }
+ quickcheck = "1"
+ quickcheck_macros = "1"
+ criterion = "0.5.0"
++rand = { version = "0.9.0", features = ["thread_rng"] }
++num-rational = { version = "0.4.2", default-features = false }
+ 
+ [[bench]]
+ name = "bench"
+diff --git a/README.md b/README.md
+index 5ee8c53..3138e87 100644
+--- a/README.md
++++ b/README.md
+@@ -12,7 +12,7 @@ Currently supports:
+ * **Key exchange**: X25519.
+ * **MAC**: HMAC, Poly1305.
+ * **Stream ciphers**: (X)ChaCha20.
+-* **KEM**: DHKEM(X25519, HKDF-SHA256).
++* **KEM**: ML-KEM, DHKEM(X25519, HKDF-SHA256).
+ 
+ Experimental support (with `experimental` feature enabled):
+ * **Committing AEAD**: (X)ChaCha20-Poly1305-BLAKE2b.
+diff --git a/benches/bench.rs b/benches/bench.rs
+index a8d3577..5502e74 100644
+--- a/benches/bench.rs
++++ b/benches/bench.rs
+@@ -478,6 +478,59 @@ mod ecc {
+     }
+ }
+ 
++mod kem {
++    use super::*;
++    use orion::hazardous::kem::{mlkem1024, mlkem512, mlkem768};
++
++    pub fn bench_mlkem512(c: &mut Criterion) {
++        let mut group = c.benchmark_group("ML-KEM-512");
++
++        let alice_kp = mlkem512::KeyPair::generate().unwrap();
++
++        group.sample_size(100);
++        group.bench_function("encap+decap", move |b| {
++            b.iter(|| {
++                let (_, ct) = alice_kp.public().encap().unwrap();
++                alice_kp.private().decap(&ct).unwrap();
++            })
++        });
++    }
++
++    pub fn bench_mlkem768(c: &mut Criterion) {
++        let mut group = c.benchmark_group("ML-KEM-768");
++
++        let alice_kp = mlkem768::KeyPair::generate().unwrap();
++
++        group.sample_size(100);
++        group.bench_function("encap+decap", move |b| {
++            b.iter(|| {
++                let (_, ct) = alice_kp.public().encap().unwrap();
++                alice_kp.private().decap(&ct).unwrap();
++            })
++        });
++    }
++
++    pub fn bench_mlkem1024(c: &mut Criterion) {
++        let mut group = c.benchmark_group("ML-KEM-1024");
++
++        let alice_kp = mlkem1024::KeyPair::generate().unwrap();
++
++        group.sample_size(100);
++        group.bench_function("encap+decap", move |b| {
++            b.iter(|| {
++                let (_, ct) = alice_kp.public().encap().unwrap();
++                alice_kp.private().decap(&ct).unwrap();
++            })
++        });
++    }
++
++    criterion_group! {
++        name = kem_benches;
++        config = Criterion::default();
++        targets = bench_mlkem512, bench_mlkem768, bench_mlkem1024
++    }
++}
++
+ criterion_main!(
+     mac::mac_benches,
+     aead::aead_benches,
+@@ -485,4 +538,5 @@ criterion_main!(
+     stream::stream_benches,
+     kdf::kdf_benches,
+     ecc::ecc_benches,
++    kem::kem_benches,
+ );
+diff --git a/src/hazardous/kem/ml_kem/internal/fe.rs b/src/hazardous/kem/ml_kem/internal/fe.rs
+new file mode 100644
+index 0000000..24c61e3
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/internal/fe.rs
+@@ -0,0 +1,160 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++use core::ops::{Add, Mul, Sub};
++use zeroize::Zeroize;
++
++pub(crate) const KYBER_Q: u32 = 3329;
++
++/// Barrett reduction with correctional step.
++///
++/// Given value < 2q return value mod q (in [0, n]).
++///
++/// src: https://en.wikipedia.org/wiki/Barrett_reduction
++/// src: BoringSSL, https://boringssl.googlesource.com/boringssl/+/refs/heads/main/crypto/fipsmodule/mlkem/mlkem.cc.inc
++pub fn barrett_reduce(value: u32) -> u32 {
++    debug_assert!(value < KYBER_Q.pow(2));
++
++    const MUL: u64 = 5039;
++    const SHIFT: u64 = 24;
++
++    let quo: u32 = ((u64::from(value) * MUL) >> SHIFT) as u32;
++    let r = value - (quo * KYBER_Q);
++    // NOTE: Guaranteed now 0 <= r < 2q. This is where we add the
++    // conditional subtraction.
++    debug_assert!((0..KYBER_Q * 2).contains(&r));
++
++    let ret = conditional_sub_u32(r);
++    debug_assert!((0..KYBER_Q).contains(&ret));
++
++    ret
++}
++
++// Constant-time conditional subtraction
++fn conditional_sub_u32(a: u32) -> u32 {
++    // Calculate a - mod
++    let t: u32 = a.overflowing_sub(KYBER_Q).0;
++
++    // Check if a >= mod (if t is non-negative)
++    // If a >= mod, mask will be 0xFFFFFFF, otherwise 0
++    let mask: u32 = 0u32.overflowing_sub(t >> 31).0;
++
++    // If mask is 0, return a (no subtraction), otherwise return t (a - mod)
++    (t & !mask) | (a & mask)
++}
++
++#[derive(Clone, Copy, PartialEq, Debug)]
++/// Element in the field Z_q.
++///
++/// TODO(brycx): While for Kyber q = 3329 a field element would fit in u16, but Dilithium q = 8380417 which only fits in u32.
++/// Thus, for possible future re-usability, we use 32-bit integer here.
++pub struct FieldElement(pub(crate) u32);
++
++impl Zeroize for FieldElement {
++    fn zeroize(&mut self) {
++        self.0.zeroize();
++    }
++}
++
++impl FieldElement {
++    pub fn new(value: u32) -> Self {
++        debug_assert!((0..KYBER_Q).contains(&value));
++
++        Self(value)
++    }
++
++    pub fn zero() -> Self {
++        Self(0)
++    }
++
++    /// FIPS-203, def. 4.7.
++    /// Mapping of Z_q => Z_{2^{d}}.
++    ///
++    /// This is a Rust port of:
++    /// https://github.com/FiloSottile/mlkem768
++    pub fn compress(&self, d: u8) -> u32 {
++        debug_assert!((1..=11).contains(&d));
++
++        const MUL: u64 = 5039;
++        const SHIFT: u64 = 24;
++
++        let div: u32 = self.0 << d;
++        let mut quo: u32 = ((u64::from(div) * MUL) >> SHIFT) as u32;
++        let rem: u32 = div - (quo * KYBER_Q);
++
++        quo += ((KYBER_Q / 2).overflowing_sub(rem).0 >> 31) & 1;
++        quo += ((KYBER_Q + KYBER_Q / 2 - rem) >> 31) & 1;
++
++        let mask: u32 = (1 << d as u32) - 1;
++
++        ((quo & mask) as u16) as u32
++    }
++
++    /// FIPS-203, def. 4.8.
++    /// Mapping of Z_{2^{d}} => Z_q.
++    ///
++    /// This is a Rust port of:
++    /// https://github.com/FiloSottile/mlkem768
++    pub fn decompress(y: u32, d: u8) -> Self {
++        debug_assert!((1..=11).contains(&d));
++
++        let div: u32 = y * KYBER_Q;
++        let mut quo: u32 = div >> d as u32;
++        quo += (div >> (d as u32 - 1)) & 1;
++
++        debug_assert!(quo < KYBER_Q);
++
++        FieldElement(quo)
++    }
++
++    #[cfg(all(test, feature = "safe_api"))]
++    pub fn random() -> Self {
++        use rand::prelude::*;
++        Self(rand::rng().random_range(0..KYBER_Q))
++    }
++}
++
++impl Add for FieldElement {
++    type Output = Self;
++
++    fn add(self, other: Self) -> Self {
++        let x: u32 = self.0 + other.0;
++        Self(conditional_sub_u32(x))
++    }
++}
++
++impl Sub for FieldElement {
++    type Output = Self;
++
++    fn sub(self, other: Self) -> Self {
++        let x: u32 = self.0.overflowing_sub(other.0).0.overflowing_add(KYBER_Q).0;
++        Self(conditional_sub_u32(x))
++    }
++}
++
++impl Mul for FieldElement {
++    type Output = Self;
++
++    fn mul(self, other: Self) -> Self {
++        Self(barrett_reduce(self.0 * other.0))
++    }
++}
+diff --git a/src/hazardous/kem/ml_kem/internal/mod.rs b/src/hazardous/kem/ml_kem/internal/mod.rs
+new file mode 100644
+index 0000000..748c725
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/internal/mod.rs
+@@ -0,0 +1,895 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++/// Field elements in Z_m where m = q.
++pub(crate) mod fe;
++
++/// Ring elements in R_q and T_q (NTT representative).
++pub(crate) mod re;
++
++/// Byte/bit serialization routines.
++pub(crate) mod serialization;
++
++/// Sampling ring elements from seeds.
++pub(crate) mod sampling;
++
++use crate::errors::UnknownCryptoError;
++use crate::hazardous::hash::sha3::sha3_256::Sha3_256;
++use crate::hazardous::hash::sha3::sha3_512::Sha3_512;
++use crate::hazardous::hash::sha3::shake256;
++use crate::hazardous::kem::ml_kem::Seed;
++use core::marker::PhantomData;
++use fe::*;
++use re::*;
++use sampling::*;
++use serialization::*;
++
++use subtle::{ConditionallySelectable, ConstantTimeEq};
++use zeroize::{Zeroize, Zeroizing};
++
++#[allow(dead_code)]
++/// Degree of polynomials.
++pub(crate) const KYBER_POLY_DEG: usize = 256;
++
++/// Size of an encoded polynomial.
++pub(crate) const ENCODE_SIZE_POLY: usize = 384;
++
++pub fn mat_mul_vec_transposed<const K: usize>(
++    mat: &[[RingElementNTT; K]],
++    vec: &[RingElementNTT],
++) -> [RingElementNTT; K] {
++    let mut ret = [RingElementNTT::zero(); K];
++
++    for (i, r) in ret.iter_mut().enumerate() {
++        for j in 0..K {
++            let product = mat[j][i] * vec[j];
++            *r += product;
++        }
++    }
++
++    ret
++}
++
++/// FIPS-203, Def. 4.5
++pub fn g(c: &[&[u8]]) -> ([u8; 32], Zeroizing<[u8; 32]>) {
++    let mut state = Sha3_512::new();
++    for input in c.iter() {
++        state.update(input).unwrap();
++    }
++    let hash = state.finalize().unwrap();
++
++    let mut rho = [0u8; 32];
++    let mut sigma = Zeroizing::new([0u8; 32]);
++    rho.copy_from_slice(&hash.as_ref()[0..32]);
++    sigma.copy_from_slice(&hash.as_ref()[32..64]);
++
++    (rho, sigma)
++}
++
++/// Internal PKE-related function, for generalizing over the three different PKE parameter-sets.
++pub(crate) trait PkeParameters {
++    const N: usize = 256;
++    const K: usize;
++    const ETA_1: usize;
++    const ETA_2: usize;
++    const D_U: u8;
++    const D_V: u8;
++
++    /// Encapsulation key size (bytes).
++    const EK_SIZE: usize;
++    /// Decapsulation key size (bytes).
++    const DK_SIZE: usize;
++    /// Ciphertext size (bytes).
++    const CIPHERTEXT_SIZE: usize;
++    /// Shared Secret size (bytes).
++    const SHARED_SECRET_SIZE: usize;
++
++    const ENCODE_SIZE_D_U: usize = Self::N * Self::D_U as usize / 8;
++    const ENCODE_SIZE_D_V: usize = Self::N * Self::D_V as usize / 8;
++
++    /// "It is important to note that this checking process does not guarantee
++    /// that ek is a properly produced output of ML-KEM.KeyGen.", p.36.
++    fn encapsulation_key_check(ek: &[u8]) -> Result<(), UnknownCryptoError> {
++        debug_assert_eq!(Self::EK_SIZE, (ENCODE_SIZE_POLY * Self::K) + 32);
++        // Encapsulation key check, Check 1.
++        // This should never actuallly happen, since the Encapsulation key newtype has already
++        // had a check on length.
++        if ek.len() != Self::EK_SIZE {
++            return Err(UnknownCryptoError);
++        }
++
++        // Encapsulation key check, Check 2.
++        let mut modulus_check = [FieldElement::zero(); KYBER_POLY_DEG];
++        let mut modulus_check_bytes = [0u8; ENCODE_SIZE_POLY];
++
++        for ek_part in ek.chunks_exact(ENCODE_SIZE_POLY).take(Self::K) {
++            // Check each of the encoded polynomials (K total). Since this is a public key,
++            // it should be fine to abort early if the first parts fail.
++            ByteSerialization::decode_12(ek_part, &mut modulus_check);
++            ByteSerialization::encode_12(&modulus_check, &mut modulus_check_bytes);
++
++            if modulus_check_bytes != ek_part {
++                return Err(UnknownCryptoError);
++            }
++        }
++
++        Ok(())
++    }
++
++    /// NOTE: the Decapsulation input check, Check 1. is not included in this function on purpose.
++    /// The Ciphertext newtype is bound by it's length, so that check is
++    /// automatically a part of that newtype.
++    fn decapsulation_key_check(dk: &[u8]) -> Result<(), UnknownCryptoError> {
++        // Decapsulation input check, Check 2.
++        // This should never actuallly happen, since the Decapsulation key newtype has already
++        // had a check on length.
++        if dk.len() != Self::DK_SIZE {
++            return Err(UnknownCryptoError);
++        }
++
++        // Decapsulation input check, Check 3.
++        let hash_check = Sha3_256::digest(&dk[ENCODE_SIZE_POLY * Self::K..(768 * Self::K) + 32])?;
++        if bool::from(
++            hash_check
++                .as_ref()
++                .ct_ne(&dk[(768 * Self::K) + 32..(768 * Self::K) + 64]),
++        ) {
++            return Err(UnknownCryptoError);
++        }
++
++        Ok(())
++    }
++
++    fn sample_poly_cbd_eta1(seed: &[u8], b: u8) -> Result<RingElement, UnknownCryptoError>;
++
++    fn sample_poly_cbd_eta2(seed: &[u8], b: u8) -> Result<RingElement, UnknownCryptoError>;
++
++    fn encode_dv(coefficients: &[FieldElement], out: &mut [u8]);
++
++    fn encode_du(coefficients: &[FieldElement], out: &mut [u8]);
++
++    fn decode_dv(inbytes: &[u8], out: &mut [FieldElement]);
++
++    fn decode_du(inbytes: &[u8], out: &mut [FieldElement]);
++}
++
++#[derive(Debug, PartialEq, Clone)]
++/// ML-KEM-512.
++pub struct MlKem512Internal;
++
++impl PkeParameters for MlKem512Internal {
++    const K: usize = 2;
++    const ETA_1: usize = 3;
++    const ETA_2: usize = 2;
++    const D_U: u8 = 10;
++    const D_V: u8 = 4;
++
++    const EK_SIZE: usize = 800;
++    const DK_SIZE: usize = 1632;
++    const CIPHERTEXT_SIZE: usize = 768;
++    const SHARED_SECRET_SIZE: usize = 32;
++
++    fn sample_poly_cbd_eta1(seed: &[u8], b: u8) -> Result<RingElement, UnknownCryptoError> {
++        let mut prf_out = Zeroizing::new([0u8; 64 * Self::ETA_1]);
++        let mut bits = Zeroizing::new([0u8; (64 * Self::ETA_1) * 8]);
++        sample_poly_cbd(seed, b, prf_out.as_mut(), bits.as_mut(), Self::ETA_1)
++    }
++
++    fn sample_poly_cbd_eta2(seed: &[u8], b: u8) -> Result<RingElement, UnknownCryptoError> {
++        let mut prf_out = Zeroizing::new([0u8; 64 * Self::ETA_2]);
++        let mut bits = Zeroizing::new([0u8; (64 * Self::ETA_2) * 8]);
++        sample_poly_cbd(seed, b, prf_out.as_mut(), bits.as_mut(), Self::ETA_2)
++    }
++
++    fn encode_dv(coefficients: &[FieldElement], out: &mut [u8]) {
++        debug_assert_eq!(out.len(), Self::ENCODE_SIZE_D_V);
++        ByteSerialization::encode_4(coefficients, out);
++    }
++
++    fn encode_du(coefficients: &[FieldElement], out: &mut [u8]) {
++        debug_assert_eq!(out.len(), Self::ENCODE_SIZE_D_U);
++        ByteSerialization::encode_10(coefficients, out);
++    }
++
++    fn decode_dv(inbytes: &[u8], out: &mut [FieldElement]) {
++        debug_assert_eq!(inbytes.len(), Self::ENCODE_SIZE_D_V);
++        ByteSerialization::decode_4(inbytes, out);
++    }
++
++    fn decode_du(inbytes: &[u8], out: &mut [FieldElement]) {
++        debug_assert_eq!(inbytes.len(), Self::ENCODE_SIZE_D_U);
++        ByteSerialization::decode_10(inbytes, out);
++    }
++}
++
++#[derive(Debug, PartialEq, Clone)]
++/// ML-KEM-768.
++pub struct MlKem768Internal;
++
++impl PkeParameters for MlKem768Internal {
++    const K: usize = 3;
++    const ETA_1: usize = 2;
++    const ETA_2: usize = 2;
++    const D_U: u8 = 10;
++    const D_V: u8 = 4;
++
++    const EK_SIZE: usize = 1184;
++    const DK_SIZE: usize = 2400;
++    const CIPHERTEXT_SIZE: usize = 1088;
++    const SHARED_SECRET_SIZE: usize = 32;
++
++    fn sample_poly_cbd_eta1(seed: &[u8], b: u8) -> Result<RingElement, UnknownCryptoError> {
++        let mut prf_out = Zeroizing::new([0u8; 64 * Self::ETA_1]);
++        let mut bits = Zeroizing::new([0u8; (64 * Self::ETA_1) * 8]);
++        sample_poly_cbd(seed, b, prf_out.as_mut(), bits.as_mut(), Self::ETA_1)
++    }
++
++    fn sample_poly_cbd_eta2(seed: &[u8], b: u8) -> Result<RingElement, UnknownCryptoError> {
++        let mut prf_out = Zeroizing::new([0u8; 64 * Self::ETA_2]);
++        let mut bits = Zeroizing::new([0u8; (64 * Self::ETA_2) * 8]);
++        sample_poly_cbd(seed, b, prf_out.as_mut(), bits.as_mut(), Self::ETA_2)
++    }
++
++    fn encode_dv(coefficients: &[FieldElement], out: &mut [u8]) {
++        debug_assert_eq!(out.len(), Self::ENCODE_SIZE_D_V);
++        ByteSerialization::encode_4(coefficients, out);
++    }
++
++    fn encode_du(coefficients: &[FieldElement], out: &mut [u8]) {
++        debug_assert_eq!(out.len(), Self::ENCODE_SIZE_D_U);
++        ByteSerialization::encode_10(coefficients, out);
++    }
++
++    fn decode_dv(inbytes: &[u8], out: &mut [FieldElement]) {
++        debug_assert_eq!(inbytes.len(), Self::ENCODE_SIZE_D_V);
++        ByteSerialization::decode_4(inbytes, out);
++    }
++
++    fn decode_du(inbytes: &[u8], out: &mut [FieldElement]) {
++        debug_assert_eq!(inbytes.len(), Self::ENCODE_SIZE_D_U);
++        ByteSerialization::decode_10(inbytes, out);
++    }
++}
++
++#[derive(Debug, PartialEq, Clone)]
++/// ML-KEM-1024.
++pub struct MlKem1024Internal;
++
++impl PkeParameters for MlKem1024Internal {
++    const K: usize = 4;
++    const ETA_1: usize = 2;
++    const ETA_2: usize = 2;
++    const D_U: u8 = 11;
++    const D_V: u8 = 5;
++
++    const EK_SIZE: usize = 1568;
++    const DK_SIZE: usize = 3168;
++    const CIPHERTEXT_SIZE: usize = 1568;
++    const SHARED_SECRET_SIZE: usize = 32;
++
++    fn sample_poly_cbd_eta1(seed: &[u8], b: u8) -> Result<RingElement, UnknownCryptoError> {
++        let mut prf_out = Zeroizing::new([0u8; 64 * Self::ETA_1]);
++        let mut bits = Zeroizing::new([0u8; (64 * Self::ETA_1) * 8]);
++        sample_poly_cbd(seed, b, prf_out.as_mut(), bits.as_mut(), Self::ETA_1)
++    }
++
++    fn sample_poly_cbd_eta2(seed: &[u8], b: u8) -> Result<RingElement, UnknownCryptoError> {
++        let mut prf_out = Zeroizing::new([0u8; 64 * Self::ETA_2]);
++        let mut bits = Zeroizing::new([0u8; (64 * Self::ETA_2) * 8]);
++        sample_poly_cbd(seed, b, prf_out.as_mut(), bits.as_mut(), Self::ETA_2)
++    }
++
++    fn encode_dv(coefficients: &[FieldElement], out: &mut [u8]) {
++        debug_assert_eq!(out.len(), Self::ENCODE_SIZE_D_V);
++        ByteSerialization::encode_5(coefficients, out);
++    }
++
++    fn encode_du(coefficients: &[FieldElement], out: &mut [u8]) {
++        debug_assert_eq!(out.len(), Self::ENCODE_SIZE_D_U);
++        ByteSerialization::encode_11(coefficients, out);
++    }
++
++    fn decode_dv(inbytes: &[u8], out: &mut [FieldElement]) {
++        debug_assert_eq!(inbytes.len(), Self::ENCODE_SIZE_D_V);
++        ByteSerialization::decode_5(inbytes, out);
++    }
++
++    fn decode_du(inbytes: &[u8], out: &mut [FieldElement]) {
++        debug_assert_eq!(inbytes.len(), Self::ENCODE_SIZE_D_U);
++        ByteSerialization::decode_11(inbytes, out);
++    }
++}
++
++#[derive(Debug, PartialEq, Clone)]
++/// ML-KEM encapsulation key.
++pub(crate) struct EncapKey<const K: usize, const ENCODED_SIZE: usize, Pke: PkeParameters> {
++    bytes: [u8; ENCODED_SIZE],
++    t_hat: [RingElementNTT; K],
++    mat_a: [[RingElementNTT; K]; K],
++    _phantom: PhantomData<Pke>,
++}
++
++impl<const K: usize, const ENCODED_SIZE: usize, Pke: PkeParameters> AsRef<[u8]>
++    for EncapKey<K, ENCODED_SIZE, Pke>
++{
++    fn as_ref(&self) -> &[u8] {
++        self.bytes.as_ref()
++    }
++}
++
++impl<const K: usize, const ENCODED_SIZE: usize, Pke: PkeParameters> PartialEq<&[u8]>
++    for EncapKey<K, ENCODED_SIZE, Pke>
++{
++    fn eq(&self, other: &&[u8]) -> bool {
++        self.bytes == *other
++    }
++}
++
++impl<const K: usize, const ENCODED_SIZE: usize, Pke: PkeParameters> EncapKey<K, ENCODED_SIZE, Pke> {
++    pub(crate) fn from_slice(slice: &[u8]) -> Result<Self, UnknownCryptoError> {
++        Pke::encapsulation_key_check(slice)?;
++
++        let mut t_hat = [RingElementNTT::zero(); K];
++
++        // Step 3:
++        let mut rho = [0u8; 32];
++        let ek_len = slice.len() - 32;
++        rho.copy_from_slice(&slice[ek_len..]);
++
++        // Step 2:
++        for (poly_decoded, ek_part) in t_hat
++            .iter_mut()
++            .zip(slice[..ek_len].chunks_exact(ENCODE_SIZE_POLY))
++        {
++            ByteSerialization::decode_12(ek_part, &mut poly_decoded.coefficients);
++        }
++
++        // Steps 4..8
++        let mut mat_a = [[RingElementNTT::zero(); K]; K];
++        for (i, row) in mat_a.iter_mut().enumerate() {
++            for (j, re) in row.iter_mut().enumerate() {
++                *re = sample_ntt(&rho, &[j as u8, i as u8])?;
++            }
++        }
++
++        Ok(Self {
++            bytes: slice.try_into().unwrap(), // NOTE: Should never panic if encapsulation_key_check() succeeds.
++            t_hat,
++            mat_a,
++            _phantom: PhantomData,
++        })
++    }
++
++    /// FIPS-203, Algorithm 14.
++    ///
++    /// k \in [2, 3, 4]
++    fn encrypt(&self, m: &[u8], r: &[u8], c: &mut [u8]) -> Result<(), UnknownCryptoError> {
++        debug_assert_eq!(m.len(), 32);
++        debug_assert_eq!(r.len(), 32);
++        debug_assert_eq!(Pke::K, K);
++        debug_assert_eq!(self.bytes.len(), Pke::EK_SIZE);
++        debug_assert_eq!(c.len(), Pke::CIPHERTEXT_SIZE);
++
++        let mut n = 0;
++
++        // Steps 9..12
++        let mut y = [RingElement::zero(); K];
++        for y_re in y.iter_mut().take(Pke::K) {
++            *y_re = Pke::sample_poly_cbd_eta1(r, n)?;
++            n += 1;
++        }
++
++        // Steps 13..16
++        let mut e1 = [RingElement::zero(); K];
++        for e1_re in e1.iter_mut().take(Pke::K) {
++            *e1_re = Pke::sample_poly_cbd_eta2(r, n)?;
++            n += 1;
++        }
++
++        // Step 17
++        let mut e2: RingElement = Pke::sample_poly_cbd_eta2(r, n)?;
++
++        // Step 18
++        let mut y_hat = [RingElementNTT::zero(); K];
++        for i in 0..Pke::K {
++            y_hat[i] = to_ntt(&y[i]);
++        }
++        y.zeroize();
++
++        // Step 19:
++        let mut u = [RingElement::zero(); K];
++        let mut tmp = mat_mul_vec_transposed::<K>(&self.mat_a, &y_hat);
++        for (u_poly, tmp_poly) in u.iter_mut().zip(tmp.iter()) {
++            *u_poly = inverse_ntt(tmp_poly);
++        }
++        tmp.zeroize();
++
++        for (uelem, e1elem) in u.iter_mut().zip(e1.iter()) {
++            *uelem = *uelem + *e1elem;
++        }
++
++        e1.zeroize();
++
++        // Step 20:
++        let mut mu = RingElement::zero();
++        ByteSerialization::decode_1(m, &mut mu.coefficients);
++        for re in mu.coefficients.iter_mut() {
++            *re = FieldElement::decompress(re.0, 1);
++        }
++
++        // Step 21:
++        let mut product = RingElementNTT::zero();
++        for (th, yh) in self.t_hat.iter().zip(y_hat.iter()) {
++            product += *th * *yh;
++        }
++        let mut v = inverse_ntt(&product);
++        v = v + e2;
++        v = v + mu;
++
++        y_hat.zeroize();
++        e2.zeroize();
++        mu.zeroize();
++        product.zeroize();
++
++        // Step 22:
++        for re in u.iter_mut() {
++            for fe in re.coefficients.iter_mut() {
++                *fe = FieldElement::new(fe.compress(Pke::D_U));
++            }
++        }
++
++        debug_assert_eq!(
++            Pke::ENCODE_SIZE_D_U * Pke::K + Pke::ENCODE_SIZE_D_V,
++            Pke::CIPHERTEXT_SIZE
++        );
++
++        for (c1_part, u_poly) in c
++            .chunks_mut(Pke::ENCODE_SIZE_D_U)
++            .take(Pke::K)
++            .zip(u.iter())
++        {
++            Pke::encode_du(&u_poly.coefficients, c1_part);
++        }
++
++        u.zeroize();
++
++        // Step 23:
++        for fe in v.coefficients.iter_mut() {
++            *fe = FieldElement::new(fe.compress(Pke::D_V));
++        }
++        Pke::encode_dv(
++            &v.coefficients,
++            &mut c[Pke::CIPHERTEXT_SIZE - Pke::ENCODE_SIZE_D_V..Pke::CIPHERTEXT_SIZE],
++        );
++
++        v.zeroize();
++
++        Ok(())
++    }
++
++    /// FIPS-203, Algorithm 17.
++    /// - encapsulation key ek ∈ B^{384k+32}.
++    /// - randomness m ∈ B^{32}.
++    /// - decapsulation key dk ∈ B^{768k+96}.
++    pub(crate) fn mlkem_encap_internal(
++        &self,
++        m: &[u8],
++        c: &mut [u8],
++    ) -> Result<[u8; 32], UnknownCryptoError> {
++        if m.len() != 32 {
++            return Err(UnknownCryptoError);
++        }
++
++        // Step 1: (K, r) ← G(m‖H(ek))
++        let (k, r) = g(&[m, Sha3_256::digest(&self.bytes).unwrap().as_ref()]);
++
++        // Step 2: c ← K-PKE.Encrypt(ek, m, r)
++        self.encrypt(m, r.as_ref(), c)?;
++
++        // Step 3. return (K, c)
++        Ok(k)
++    }
++}
++
++pub(crate) struct DecapKey<
++    const K: usize,
++    const ENCODED_SIZE_EK: usize,
++    const ENCODED_SIZE_DK: usize,
++    Pke: PkeParameters,
++> {
++    bytes: [u8; ENCODED_SIZE_DK],
++    s_hat: [RingElementNTT; K],
++    _phantom: PhantomData<Pke>,
++}
++
++impl<
++        const K: usize,
++        const ENCODED_SIZE_EK: usize,
++        const ENCODED_SIZE_DK: usize,
++        Pke: PkeParameters,
++    > Drop for DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>
++{
++    fn drop(&mut self) {
++        use zeroize::Zeroize;
++        self.bytes.iter_mut().zeroize();
++        self.s_hat.iter_mut().zeroize();
++    }
++}
++
++impl<
++        const K: usize,
++        const ENCODED_SIZE_EK: usize,
++        const ENCODED_SIZE_DK: usize,
++        Pke: PkeParameters,
++    > PartialEq<DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>>
++    for DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>
++{
++    fn eq(&self, other: &DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>) -> bool {
++        use subtle::ConstantTimeEq;
++
++        (self
++            .unprotected_as_bytes()
++            .ct_eq(other.unprotected_as_bytes()))
++        .into()
++    }
++}
++
++impl<
++        const K: usize,
++        const ENCODED_SIZE_EK: usize,
++        const ENCODED_SIZE_DK: usize,
++        Pke: PkeParameters,
++    > Eq for DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>
++{
++}
++
++impl<
++        const K: usize,
++        const ENCODED_SIZE_EK: usize,
++        const ENCODED_SIZE_DK: usize,
++        Pke: PkeParameters,
++    > PartialEq<&[u8]> for DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>
++{
++    fn eq(&self, other: &&[u8]) -> bool {
++        use subtle::ConstantTimeEq;
++
++        (self.unprotected_as_bytes().ct_eq(*other)).into()
++    }
++}
++
++impl<
++        const K: usize,
++        const ENCODED_SIZE_EK: usize,
++        const ENCODED_SIZE_DK: usize,
++        Pke: PkeParameters,
++    > core::fmt::Debug for DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>
++{
++    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
++        write!(f, "{} {{***OMITTED***}}", stringify!($name))
++    }
++}
++
++impl<
++        const K: usize,
++        const ENCODED_SIZE_EK: usize,
++        const ENCODED_SIZE_DK: usize,
++        Pke: PkeParameters,
++    > DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>
++{
++    pub(crate) fn get_encapsulation_key_bytes(&self) -> &[u8] {
++        &self.bytes[ENCODE_SIZE_POLY * K..(768 * K) + 32]
++    }
++
++    pub(crate) fn unchecked_from_slice(slice: &[u8]) -> Result<Self, UnknownCryptoError> {
++        Pke::decapsulation_key_check(slice)?;
++
++        let dk_pke = &slice[0..ENCODE_SIZE_POLY * Pke::K];
++        let mut s_hat = [RingElementNTT::zero(); K];
++        for (dk_part, s_hat_poly) in dk_pke
++            .chunks(ENCODE_SIZE_POLY)
++            .take(Pke::K)
++            .zip(s_hat.iter_mut())
++        {
++            ByteSerialization::decode_12(dk_part, &mut s_hat_poly.coefficients);
++        }
++
++        Ok(Self {
++            bytes: slice.try_into().unwrap(), // NOTE: Should never panic if decapsulation_key_check() succeeds.
++            s_hat,
++            _phantom: PhantomData,
++        })
++    }
++
++    /// FIPS-203, Algorithm 15.
++    ///
++    /// k \in [2, 3, 4]
++    fn decrypt(&self, c: &[u8]) -> Result<[u8; 32], UnknownCryptoError> {
++        debug_assert_eq!(Pke::K, K);
++        debug_assert_eq!(c.len(), Pke::CIPHERTEXT_SIZE);
++
++        // Step 1:
++        let c1 = &c[..Pke::ENCODE_SIZE_D_U * Pke::K];
++        // Step 2:
++        let c2 = &c[Pke::ENCODE_SIZE_D_U * Pke::K..Pke::CIPHERTEXT_SIZE];
++
++        // Step 3:
++        let mut u = [RingElement::zero(); K];
++        for (c1_part, u_poly) in c1
++            .chunks(Pke::ENCODE_SIZE_D_U)
++            .take(Pke::K)
++            .zip(u.iter_mut())
++        {
++            Pke::decode_du(c1_part, &mut u_poly.coefficients);
++            for fe in u_poly.coefficients.iter_mut() {
++                *fe = FieldElement::decompress(fe.0, Pke::D_U);
++            }
++        }
++
++        // Step 4:
++        let mut v = RingElement::zero();
++        Pke::decode_dv(c2, &mut v.coefficients);
++        for fe in v.coefficients.iter_mut() {
++            *fe = FieldElement::decompress(fe.0, Pke::D_V);
++        }
++
++        // Step 6:
++        let mut product = RingElementNTT::zero();
++        for (sh, ue) in self.s_hat.iter().zip(u.iter()) {
++            product += *sh * to_ntt(ue);
++        }
++
++        let mut w = v - inverse_ntt(&product);
++        product.zeroize();
++        let mut m = [0u8; 32];
++        for fe in w.coefficients.iter_mut() {
++            *fe = FieldElement::new(fe.compress(1));
++        }
++        ByteSerialization::encode_1(&w.coefficients, &mut m);
++
++        Ok(m)
++    }
++
++    /// FIPS-203, Algorithm 18.
++    /// - decapsulation key dk ∈ B^{768k+96}.
++    /// - ciphertext c ∈ B^{32*(d_u*k+d_v)}.
++    /// - shared secret K ∈ B^{32}.
++    pub(crate) fn mlkem_decap_internal(
++        &self,
++        c: &[u8],
++        c_prime: &mut [u8],
++    ) -> Result<[u8; 32], UnknownCryptoError> {
++        debug_assert_eq!(c.len(), Pke::CIPHERTEXT_SIZE);
++
++        // Step 1:
++        let dk_pke = &self.bytes[0..ENCODE_SIZE_POLY * Pke::K];
++        // Step 2:
++        let ek_pke = &self.bytes[dk_pke.len()..(768 * Pke::K) + 32];
++        // Step 3:
++        let h = &self.bytes[dk_pke.len() + ek_pke.len()..(768 * Pke::K) + 64];
++        // Step 4:
++        let z = &self.bytes[dk_pke.len() + ek_pke.len() + h.len()..(768 * Pke::K) + 96];
++
++        // Step 5:
++        let m = self.decrypt(c)?;
++
++        // Step 6:
++        let (mut k, r) = g(&[&m, h]);
++
++        // Step 7:
++        let mut k_bar = Zeroizing::new([0u8; 32]);
++        let mut xof = shake256::Shake256::new();
++        xof.absorb(z)?;
++        xof.absorb(c)?;
++        xof.squeeze(k_bar.as_mut())?;
++
++        // Step 8:
++        let ek = EncapKey::<K, ENCODED_SIZE_EK, Pke>::from_slice(ek_pke)?;
++        ek.encrypt(&m, r.as_ref(), c_prime)?;
++
++        // Step 9:
++        let ct_choice = c.ct_ne(c_prime);
++        c_prime.zeroize(); // Discard c_prime, as we only need it as a buffer.
++
++        for (x, y) in k.iter_mut().zip(k_bar.iter()) {
++            u8::conditional_assign(x, y, ct_choice);
++        }
++
++        Ok(k)
++    }
++
++    pub(crate) fn unprotected_as_bytes(&self) -> &[u8] {
++        &self.bytes
++    }
++}
++
++pub(crate) struct KeyPairInternal<Pke: PkeParameters> {
++    _phantom: PhantomData<Pke>,
++}
++
++impl<Pke: PkeParameters> KeyPairInternal<Pke> {
++    /// FIPS-203, Algorithm 13.
++    /// ρ => rho
++    /// σ => sigma
++    ///
++    /// ek,dk => ([u8; 384*k+32], [u8;384*k])
++    /// k \in [2, 3, 4]
++    fn keygen<const K: usize, const ENCODED_SIZE_EK: usize, const ENCODED_SIZE_DK: usize>(
++        d: &[u8],
++        ek: &mut EncapKey<K, ENCODED_SIZE_EK, Pke>,
++        dk: &mut DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>,
++    ) -> Result<(), UnknownCryptoError> {
++        let (rho, sigma) = g(&[d, &[Pke::K as u8]]);
++        let mut n = 0;
++
++        // Steps 3..7
++        for i in 0..Pke::K {
++            for j in 0..Pke::K {
++                ek.mat_a[i][j] = sample_ntt(&rho, &[j as u8, i as u8])?;
++            }
++        }
++
++        // Steps 8..11
++        let mut s = [RingElement::zero(); K];
++        for se in s.iter_mut() {
++            *se = Pke::sample_poly_cbd_eta1(sigma.as_ref(), n)?;
++            n += 1;
++        }
++
++        // Steps 12..15
++        let mut e = [RingElement::zero(); K];
++        for ee in e.iter_mut() {
++            *ee = Pke::sample_poly_cbd_eta1(sigma.as_ref(), n)?;
++            n += 1;
++        }
++
++        for i in 0..Pke::K {
++            dk.s_hat[i] = to_ntt(&s[i]);
++            ek.t_hat[i] = to_ntt(&e[i]);
++        }
++
++        s.zeroize();
++
++        // t ← A ∘ ŝ + ê
++        for i in 0..Pke::K {
++            for j in 0..Pke::K {
++                ek.t_hat[i] += ek.mat_a[i][j] * dk.s_hat[j];
++            }
++        }
++
++        // Step 19
++        for (re, ek_part) in ek
++            .t_hat
++            .iter()
++            .zip(ek.bytes.chunks_exact_mut(ENCODE_SIZE_POLY))
++        {
++            ByteSerialization::encode_12(&re.coefficients, ek_part);
++        }
++
++        let idx = ENCODED_SIZE_EK - rho.len();
++        ek.bytes[idx..].copy_from_slice(&rho);
++
++        // Step 20
++        for (re, dk_part) in dk
++            .s_hat
++            .iter()
++            .zip(dk.bytes.chunks_exact_mut(ENCODE_SIZE_POLY))
++        {
++            ByteSerialization::encode_12(&re.coefficients, dk_part);
++        }
++
++        Ok(())
++    }
++
++    pub(crate) fn from_seed<
++        const K: usize,
++        const ENCODED_SIZE_EK: usize,
++        const ENCODED_SIZE_DK: usize,
++    >(
++        seed: &Seed,
++    ) -> Result<
++        (
++            EncapKey<K, ENCODED_SIZE_EK, Pke>,
++            DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>,
++        ),
++        UnknownCryptoError,
++    > {
++        let mut encap_key = EncapKey::<K, ENCODED_SIZE_EK, Pke> {
++            bytes: [0u8; ENCODED_SIZE_EK],
++            t_hat: [RingElementNTT::zero(); K],
++            mat_a: [[RingElementNTT::zero(); K]; K],
++            _phantom: PhantomData,
++        };
++        let mut decap_key = DecapKey::<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke> {
++            bytes: [0u8; ENCODED_SIZE_DK],
++            s_hat: [RingElementNTT::zero(); K],
++            _phantom: PhantomData,
++        };
++
++        // Step 1 + 2. (ekPKE, dkPKE) ← K-PKE.KeyGen(d)
++        Self::keygen(
++            &seed.unprotected_as_bytes()[..32],
++            &mut encap_key,
++            &mut decap_key,
++        )?;
++
++        // Step 3. dk ← (dkPKE‖ek‖H(ek)‖z)
++        decap_key.bytes[(ENCODE_SIZE_POLY * K)..(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE]
++            .copy_from_slice(&encap_key.bytes);
++        decap_key.bytes
++            [(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE..(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE + 32]
++            .copy_from_slice(Sha3_256::digest(&encap_key.bytes).unwrap().as_ref());
++        decap_key.bytes[(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE + 32
++            ..(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE + 32 + 32]
++            .copy_from_slice(&seed.unprotected_as_bytes()[32..64]);
++
++        Ok((encap_key, decap_key))
++    }
++
++    #[cfg(feature = "safe_api")]
++    /// Instantiate a `KeyPair` with all key validation checks, described
++    /// in FIPS-203, Section 7.1, 7.2 and 7.3.
++    pub(crate) fn from_keys<
++        const K: usize,
++        const ENCODED_SIZE_EK: usize,
++        const ENCODED_SIZE_DK: usize,
++        const CIPHERTEXT_SIZE: usize,
++    >(
++        seed: &Seed,
++        ek: &EncapKey<K, ENCODED_SIZE_EK, Pke>,
++        dk: &DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>,
++    ) -> Result<
++        (
++            EncapKey<K, ENCODED_SIZE_EK, Pke>,
++            DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>,
++        ),
++        UnknownCryptoError,
++    > {
++        // "Key pair check", Check 1
++        let (ek_regen, dk_regen) = Self::from_seed::<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK>(seed)?;
++        if ek_regen.bytes != ek.bytes {
++            return Err(UnknownCryptoError);
++        }
++        if !bool::from(dk_regen.bytes.ct_eq(&dk.bytes)) {
++            return Err(UnknownCryptoError);
++        }
++
++        // "Key pair check", Check 2
++        Pke::encapsulation_key_check(&ek.bytes)?;
++
++        // "Key pair check", Check 3
++        Pke::decapsulation_key_check(&dk.bytes)?;
++
++        // "Key pair check", Check 4
++        let mut m = [0u8; 32];
++        getrandom::fill(&mut m)?;
++        let mut c = [0u8; CIPHERTEXT_SIZE];
++        let mut c_prime = [0u8; CIPHERTEXT_SIZE];
++        let k = ek.mlkem_encap_internal(&m, &mut c)?;
++        let k_prime = dk.mlkem_decap_internal(&c, &mut c_prime)?;
++
++        if bool::from(k.ct_eq(&k_prime)) {
++            Ok((ek_regen, dk_regen))
++        } else {
++            Err(UnknownCryptoError)
++        }
++    }
++}
+diff --git a/src/hazardous/kem/ml_kem/internal/re.rs b/src/hazardous/kem/ml_kem/internal/re.rs
+new file mode 100644
+index 0000000..26b2b65
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/internal/re.rs
+@@ -0,0 +1,373 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++use super::fe::{FieldElement, KYBER_Q};
++use core::ops::{Add, AddAssign, Mul, Sub};
++use core::ops::{Index, IndexMut};
++use zeroize::Zeroize;
++
++fn sub_poly(p1: &[FieldElement; 256], p2: &[FieldElement; 256], ret: &mut [FieldElement; 256]) {
++    for idx in 0..256 {
++        ret[idx] = p1[idx] - p2[idx];
++    }
++}
++
++fn add_poly(p1: &[FieldElement; 256], p2: &[FieldElement; 256], ret: &mut [FieldElement; 256]) {
++    for idx in 0..256 {
++        ret[idx] = p1[idx] + p2[idx];
++    }
++}
++
++#[derive(PartialEq, Debug, Clone, Copy)]
++/// Element in R_q.
++///
++/// Ring elements are the same as polynomials, which are the same as vectors
++/// of coefficients.
++///
++/// Adding and subtracting polynomials works the same way in NTT and NTT^{-1},
++/// it is however illegal to operate on two polynomials from different domains
++/// at the same time.
++pub struct RingElement {
++    pub coefficients: [FieldElement; 256],
++}
++
++impl Zeroize for RingElement {
++    fn zeroize(&mut self) {
++        self.coefficients.iter_mut().zeroize();
++    }
++}
++
++impl RingElement {
++    pub fn zero() -> Self {
++        Self {
++            coefficients: [FieldElement::zero(); 256],
++        }
++    }
++
++    /// NOTE: This should not be accessible by a user.
++    pub(crate) fn copy_from_ntt(ntt: &RingElementNTT) -> Self {
++        Self {
++            coefficients: ntt.coefficients,
++        }
++    }
++
++    #[cfg(all(test, feature = "safe_api"))]
++    pub(crate) fn random_element() -> Self {
++        use rand::{prelude::*, rng};
++
++        let mut rng = rng();
++        let mut coefficients = [FieldElement::zero(); 256];
++
++        for rand_coeff in coefficients.iter_mut() {
++            let new = rng.random_range(0..KYBER_Q);
++            *rand_coeff = FieldElement::new(new);
++        }
++
++        Self { coefficients }
++    }
++}
++
++impl From<[FieldElement; 256]> for RingElement {
++    fn from(value: [FieldElement; 256]) -> Self {
++        if value.iter().any(|fe| fe.0 >= KYBER_Q) {
++            unreachable!("this should have been checked before");
++        }
++
++        Self {
++            coefficients: value,
++        }
++    }
++}
++
++impl Index<usize> for RingElement {
++    type Output = FieldElement;
++
++    fn index(&self, index: usize) -> &Self::Output {
++        debug_assert!(index <= 255);
++
++        &self.coefficients[index]
++    }
++}
++
++impl IndexMut<usize> for RingElement {
++    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
++        debug_assert!(index <= 255);
++        &mut self.coefficients[index]
++    }
++}
++
++impl Add for RingElement {
++    type Output = Self;
++
++    fn add(self, other: Self) -> Self {
++        let mut ret_add = Self::zero();
++        add_poly(
++            &self.coefficients,
++            &other.coefficients,
++            &mut ret_add.coefficients,
++        );
++        ret_add
++    }
++}
++
++impl Sub for RingElement {
++    type Output = Self;
++
++    fn sub(self, other: Self) -> Self {
++        let mut ret_sub = Self::zero();
++        sub_poly(
++            &self.coefficients,
++            &other.coefficients,
++            &mut ret_sub.coefficients,
++        );
++        ret_sub
++    }
++}
++
++#[derive(PartialEq, Debug, Clone, Copy)]
++/// Element in T_q.
++pub struct RingElementNTT {
++    pub coefficients: [FieldElement; 256],
++}
++
++impl Zeroize for RingElementNTT {
++    fn zeroize(&mut self) {
++        self.coefficients.iter_mut().zeroize();
++    }
++}
++
++impl RingElementNTT {
++    pub fn zero() -> Self {
++        Self {
++            coefficients: [FieldElement::zero(); 256],
++        }
++    }
++
++    /// NOTE: This should not be accessible by a user.
++    pub(crate) fn copy_from_non_ntt(not_ntt: &RingElement) -> Self {
++        Self {
++            coefficients: not_ntt.coefficients,
++        }
++    }
++
++    /// FIPS-203, Algorithm 12.
++    pub fn base_case_multiply(
++        a0: FieldElement,
++        a1: FieldElement,
++        b0: FieldElement,
++        b1: FieldElement,
++        gamma: FieldElement,
++    ) -> (FieldElement, FieldElement) {
++        let c0: FieldElement = a0 * b0 + a1 * b1 * gamma;
++        let c1: FieldElement = a0 * b1 + a1 * b0;
++
++        (c0, c1)
++    }
++}
++
++impl From<[FieldElement; 256]> for RingElementNTT {
++    fn from(value: [FieldElement; 256]) -> Self {
++        if value.iter().any(|fe| fe.0 >= KYBER_Q) {
++            unreachable!("this should have been checked before");
++        }
++
++        Self {
++            coefficients: value,
++        }
++    }
++}
++
++impl Index<usize> for RingElementNTT {
++    type Output = FieldElement;
++
++    fn index(&self, index: usize) -> &Self::Output {
++        debug_assert!(index <= 255);
++        &self.coefficients[index]
++    }
++}
++
++impl IndexMut<usize> for RingElementNTT {
++    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
++        debug_assert!(index <= 255);
++        &mut self.coefficients[index]
++    }
++}
++
++impl Add for RingElementNTT {
++    type Output = Self;
++
++    fn add(self, other: Self) -> Self {
++        let mut ret_add = Self::zero();
++        add_poly(
++            &self.coefficients,
++            &other.coefficients,
++            &mut ret_add.coefficients,
++        );
++        ret_add
++    }
++}
++
++impl AddAssign for RingElementNTT {
++    fn add_assign(&mut self, other: Self) {
++        add_poly(
++            &self.coefficients.clone(),
++            &other.coefficients,
++            &mut self.coefficients,
++        );
++    }
++}
++
++impl Sub for RingElementNTT {
++    type Output = Self;
++
++    fn sub(self, other: Self) -> Self {
++        let mut ret_sub = Self::zero();
++        sub_poly(
++            &self.coefficients,
++            &other.coefficients,
++            &mut ret_sub.coefficients,
++        );
++        ret_sub
++    }
++}
++
++impl Mul for RingElementNTT {
++    type Output = Self;
++
++    /// FIPS-203, Algorithm 11.
++    ///
++    /// self  = f_hat
++    /// other = g_hat
++    fn mul(self, other: Self) -> Self {
++        let mut h_hat = Self::zero();
++
++        for i in 0..128 {
++            let a0 = self.coefficients[2 * i];
++            let a1 = self.coefficients[2 * i + 1];
++            let b0 = other.coefficients[2 * i];
++            let b1 = other.coefficients[2 * i + 1];
++            let (c0, c1) = Self::base_case_multiply(a0, a1, b0, b1, FieldElement(GAMMA_ALL[i]));
++
++            h_hat[2 * i] = c0;
++            h_hat[2 * i + 1] = c1;
++        }
++
++        h_hat
++    }
++}
++
++#[allow(dead_code)]
++pub const ZETA_ROOT_OF_UNIT: u16 = 17;
++
++pub const ZETA_ALL: [u32; 128] = [
++    1, 1729, 2580, 3289, 2642, 630, 1897, 848, 1062, 1919, 193, 797, 2786, 3260, 569, 1746, 296,
++    2447, 1339, 1476, 3046, 56, 2240, 1333, 1426, 2094, 535, 2882, 2393, 2879, 1974, 821, 289, 331,
++    3253, 1756, 1197, 2304, 2277, 2055, 650, 1977, 2513, 632, 2865, 33, 1320, 1915, 2319, 1435,
++    807, 452, 1438, 2868, 1534, 2402, 2647, 2617, 1481, 648, 2474, 3110, 1227, 910, 17, 2761, 583,
++    2649, 1637, 723, 2288, 1100, 1409, 2662, 3281, 233, 756, 2156, 3015, 3050, 1703, 1651, 2789,
++    1789, 1847, 952, 1461, 2687, 939, 2308, 2437, 2388, 733, 2337, 268, 641, 1584, 2298, 2037,
++    3220, 375, 2549, 2090, 1645, 1063, 319, 2773, 757, 2099, 561, 2466, 2594, 2804, 1092, 403,
++    1026, 1143, 2150, 2775, 886, 1722, 1212, 1874, 1029, 2110, 2935, 885, 2154,
++];
++
++/// ζ2BitRev7(i)+1
++pub const GAMMA_ALL: [u32; 128] = [
++    17, 3312, 2761, 568, 583, 2746, 2649, 680, 1637, 1692, 723, 2606, 2288, 1041, 1100, 2229, 1409,
++    1920, 2662, 667, 3281, 48, 233, 3096, 756, 2573, 2156, 1173, 3015, 314, 3050, 279, 1703, 1626,
++    1651, 1678, 2789, 540, 1789, 1540, 1847, 1482, 952, 2377, 1461, 1868, 2687, 642, 939, 2390,
++    2308, 1021, 2437, 892, 2388, 941, 733, 2596, 2337, 992, 268, 3061, 641, 2688, 1584, 1745, 2298,
++    1031, 2037, 1292, 3220, 109, 375, 2954, 2549, 780, 2090, 1239, 1645, 1684, 1063, 2266, 319,
++    3010, 2773, 556, 757, 2572, 2099, 1230, 561, 2768, 2466, 863, 2594, 735, 2804, 525, 1092, 2237,
++    403, 2926, 1026, 2303, 1143, 2186, 2150, 1179, 2775, 554, 886, 2443, 1722, 1607, 1212, 2117,
++    1874, 1455, 1029, 2300, 2110, 1219, 2935, 394, 885, 2444, 2154, 1175,
++];
++
++// FIPS-203, Algorithm 9.
++pub fn to_ntt(f: &RingElement) -> RingElementNTT {
++    let mut i = 1;
++    let mut len = 128;
++    let mut f_hat = RingElementNTT::copy_from_non_ntt(f);
++
++    while len >= 2 {
++        let mut start = 0;
++        while start < 256 {
++            let zeta = FieldElement::new(ZETA_ALL[i]);
++            i += 1;
++
++            for j in start..(start + len) {
++                let t: FieldElement = zeta * f_hat[j + len];
++                f_hat[j + len] = f_hat[j] - t;
++                f_hat[j] = f_hat[j] + t;
++            }
++            start += 2 * len;
++        }
++        len >>= 1; // Same as division by 2
++    }
++
++    f_hat
++}
++
++// FIPS-203, Algorithm 10.
++pub fn inverse_ntt(f_hat: &RingElementNTT) -> RingElement {
++    let mut f = RingElement::copy_from_ntt(f_hat);
++
++    let mut len = 2;
++    let mut i = 127;
++    while len <= 128 {
++        let mut start = 0;
++        while start < 256 {
++            let zeta = FieldElement::new(ZETA_ALL[i]);
++            i -= 1;
++
++            for j in start..(start + len) {
++                let t: FieldElement = f[j];
++                f[j] = t + f[j + len];
++                f[j + len] = zeta * (f[j + len] - t);
++            }
++
++            start += 2 * len;
++        }
++        len *= 2;
++    }
++
++    for fe in f.coefficients.iter_mut() {
++        *fe = *fe * FieldElement(3303);
++    }
++
++    f
++}
++
++#[cfg(all(test, feature = "safe_api"))]
++mod test_ntt_transform {
++    use super::*;
++
++    #[test]
++    fn test_to_from_ntt_roundtrips() {
++        for _ in 0..100 {
++            let f: RingElement = RingElement::random_element();
++            let f_hat: RingElementNTT = to_ntt(&RingElement::random_element());
++
++            assert_eq!(f, inverse_ntt(&to_ntt(&f)),);
++            assert_eq!(f_hat, to_ntt(&inverse_ntt(&f_hat)),);
++        }
++    }
++}
+diff --git a/src/hazardous/kem/ml_kem/internal/sampling.rs b/src/hazardous/kem/ml_kem/internal/sampling.rs
+new file mode 100644
+index 0000000..41d256a
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/internal/sampling.rs
+@@ -0,0 +1,106 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++use super::fe::*;
++use super::re::*;
++use super::serialization::bytes_to_bits;
++
++use crate::errors::UnknownCryptoError;
++use crate::hazardous::hash::sha3::{shake128, shake256};
++
++/// FIPS-203, Algorithm 7.
++pub fn sample_ntt(seed: &[u8; 32], ij: &[u8; 2]) -> Result<RingElementNTT, UnknownCryptoError> {
++    let mut xof = shake128::Shake128::new();
++    xof.absorb(seed)?;
++    xof.absorb(ij)?;
++
++    let mut a_hat = RingElementNTT::zero();
++
++    let mut j = 0;
++    while j < 256 {
++        let mut c = [0u8; 3];
++        xof.squeeze(&mut c)?;
++
++        let d1: i16 = (c[0] as i16) + 256 * ((c[1] as i16) & 15);
++        debug_assert!(d1 >= 0 || d1 < 2i16.pow(12));
++
++        let d2: i16 = ((c[1] as i16) >> 4u16) + 16i16 * (c[2] as i16);
++        debug_assert!(d2 >= 0 || d2 < 2i16.pow(12));
++
++        if d1 < KYBER_Q as i16 {
++            a_hat[j] = FieldElement(d1 as u32);
++            j += 1;
++        }
++        if d2 < KYBER_Q as i16 && j < 256 {
++            a_hat[j] = FieldElement(d2 as u32);
++            j += 1;
++        }
++    }
++
++    Ok(a_hat)
++}
++
++/// FIPS-203, Algorithm 8.
++///
++/// This is combined iwth PRF_{eta n}.
++///
++/// See section (4.2) in FIPS 203 on the instiation of B^{65*eta} <=> PRF
++pub fn sample_poly_cbd(
++    seed: &[u8],
++    b: u8,
++    prf_out: &mut [u8],
++    bits: &mut [u8],
++    eta: usize,
++) -> Result<RingElement, UnknownCryptoError> {
++    debug_assert_eq!(seed.len(), 32);
++    debug_assert!(eta == 2 || eta == 3);
++
++    let mut prf = shake256::Shake256::new();
++    prf.absorb(seed)?;
++    prf.absorb(&[b])?;
++    prf.squeeze(prf_out)?;
++
++    bytes_to_bits(prf_out, bits);
++
++    let mut f: RingElement = RingElement::zero();
++
++    for i in 0..256 {
++        let mut x: u8 = 0;
++        let mut y: u8 = 0;
++
++        for j in 0..eta {
++            x += bits[(2 * i * eta) + j];
++            y += bits[(2 * i * eta) + eta + j];
++        }
++
++        debug_assert!(x <= eta as u8);
++        debug_assert!(y <= eta as u8);
++
++        f[i] = FieldElement::new(x as u32) - FieldElement::new(y as u32);
++
++        debug_assert!(
++            (f[i].0 <= eta as u32) || (KYBER_Q - (eta as u32) <= f[i].0 && f[i].0 < KYBER_Q)
++        );
++    }
++
++    Ok(f)
++}
+diff --git a/src/hazardous/kem/ml_kem/internal/serialization.rs b/src/hazardous/kem/ml_kem/internal/serialization.rs
+new file mode 100644
+index 0000000..fba2ebb
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/internal/serialization.rs
+@@ -0,0 +1,299 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++use super::fe::{barrett_reduce, FieldElement};
++
++#[cfg(test)]
++/// FIPS-203, Algorithm 3.
++/// Little-endian order.
++fn bits_to_bytes(bits: &[u8], bytes: &mut [u8]) {
++    debug_assert_eq!(bits.len() / 8, bytes.len());
++    debug_assert!(bits.iter().all(|x| *x == 0 || *x == 1));
++    debug_assert!(bytes.iter().all(|x| *x == 0));
++
++    for (i, bit) in bits.iter().enumerate() {
++        // floor(i/8) <=> i >> 3
++        let byte_idx = i >> 3;
++        // i mod 8 <=> i & 7
++        // 2^{..} <=> 1 << (i & 7)
++        bytes[byte_idx] += bit * (1 << (i & 7));
++    }
++}
++
++/// FIPS-203, Algorithm 4.
++/// Little-endian order.
++pub fn bytes_to_bits(bytes: &[u8], bits: &mut [u8]) {
++    debug_assert_eq!(bytes.len() * 8, bits.len());
++
++    for (by, bi) in bytes.iter().zip(bits.chunks_exact_mut(u8::BITS as usize)) {
++        for (idx, exact_bit) in bi.iter_mut().enumerate() {
++            *exact_bit = (by >> idx) & 1;
++        }
++    }
++
++    debug_assert!(bits.iter().all(|x| *x == 0 || *x == 1));
++}
++
++/// Encoding to an from FieldElements/bytes.
++pub struct ByteSerialization;
++
++impl ByteSerialization {
++    /// FIPS-203, Algorithm 5.
++    /// d = 1.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn encode_1(coefficients: &[FieldElement], out: &mut [u8]) {
++        for (scalar, b) in coefficients.chunks(8).zip(out.iter_mut()) {
++            let mut byte: u8 = 0;
++            byte |= (scalar[0].0 as u8 & 0x1).overflowing_shl(7 - 7).0;
++            byte |= (scalar[1].0 as u8 & 0x1).overflowing_shl(7 - 6).0;
++            byte |= (scalar[2].0 as u8 & 0x1).overflowing_shl(7 - 5).0;
++            byte |= (scalar[3].0 as u8 & 0x1).overflowing_shl(7 - 4).0;
++            byte |= (scalar[4].0 as u8 & 0x1).overflowing_shl(7 - 3).0;
++            byte |= (scalar[5].0 as u8 & 0x1).overflowing_shl(7 - 2).0;
++            byte |= (scalar[6].0 as u8 & 0x1).overflowing_shl(7 - 1).0;
++            byte |= (scalar[7].0 as u8 & 0x1).overflowing_shl(7 - 0).0;
++
++            *b = byte;
++        }
++    }
++
++    /// FIPS-203, Algorithm 6.
++    /// d = 1.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn decode_1(inbytes: &[u8], out: &mut [FieldElement]) {
++        for (b, s) in inbytes.iter().zip(out.chunks_exact_mut(8)) {
++            s[0].0 = ((b & 0x01) >> (7 - 7) as u16) as u32;
++            s[1].0 = ((b & 0x02) >> (7 - 6) as u16) as u32;
++            s[2].0 = ((b & 0x04) >> (7 - 5) as u16) as u32;
++            s[3].0 = ((b & 0x08) >> (7 - 4) as u16) as u32;
++            s[4].0 = ((b & 0x10) >> (7 - 3) as u16) as u32;
++            s[5].0 = ((b & 0x20) >> (7 - 2) as u16) as u32;
++            s[6].0 = ((b & 0x40) >> (7 - 1) as u16) as u32;
++            s[7].0 = ((b & 0x80) >> (7 - 0) as u16) as u32;
++        }
++    }
++
++    /// FIPS-203, Algorithm 5.
++    /// d = 4.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn encode_4(coefficients: &[FieldElement], out: &mut [u8]) {
++        for (scalar, b) in coefficients.chunks(2).zip(out.iter_mut()) {
++            let mut byte: u8 = 0;
++            byte |= (scalar[0].0 as u8).overflowing_shl(4 * 0).0;
++            byte |= (scalar[1].0 as u8).overflowing_shl(4 * 1).0;
++
++            *b = byte;
++        }
++    }
++
++    /// FIPS-203, Algorithm 6.
++    /// d = 4.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn decode_4(inbytes: &[u8], out: &mut [FieldElement]) {
++        for (b, s) in inbytes.iter().zip(out.chunks_exact_mut(2)) {
++            s[0].0 = ((b & 0xF) as u16) as u32;
++            s[1].0 = ((b >> 4) as u16) as u32;
++        }
++    }
++
++    /// FIPS-203, Algorithm 5.
++    /// d = 5.
++    /// Encode coeffs into 5-bit bytes, segmenting 8 coeffs into 5 full bytes.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn encode_5(coefficients: &[FieldElement], out: &mut [u8]) {
++        for (scalar, b) in coefficients.chunks(8).zip(out.chunks_exact_mut(5)) {
++            let mut bits: u64 = 0;
++            bits |= (scalar[0].0 as u64).overflowing_shl(5 * 0).0;
++            bits |= (scalar[1].0 as u64).overflowing_shl(5 * 1).0;
++            bits |= (scalar[2].0 as u64).overflowing_shl(5 * 2).0;
++            bits |= (scalar[3].0 as u64).overflowing_shl(5 * 3).0;
++            bits |= (scalar[4].0 as u64).overflowing_shl(5 * 4).0;
++            bits |= (scalar[5].0 as u64).overflowing_shl(5 * 5).0;
++            bits |= (scalar[6].0 as u64).overflowing_shl(5 * 6).0;
++            bits |= (scalar[7].0 as u64).overflowing_shl(5 * 7).0;
++
++            b[0] = (bits >> (8 * 0)) as u8;
++            b[1] = (bits >> (8 * 1)) as u8;
++            b[2] = (bits >> (8 * 2)) as u8;
++            b[3] = (bits >> (8 * 3)) as u8;
++            b[4] = (bits >> (8 * 4)) as u8;
++        }
++    }
++
++    /// FIPS-203, Algorithm 6.
++    /// d = 5.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn decode_5(inbytes: &[u8], out: &mut [FieldElement]) {
++        for (b, s) in inbytes.chunks(5).zip(out.chunks_exact_mut(8)) {
++            let mut bits: u64 = 0;
++            bits |= (b[0] as u64) << (8 * (4 - 4));
++            bits |= (b[1] as u64) << (8 * (4 - 3));
++            bits |= (b[2] as u64) << (8 * (4 - 2));
++            bits |= (b[3] as u64) << (8 * (4 - 1));
++            bits |= (b[4] as u64) << (8 * (4 - 0));
++
++            s[0].0 = (((bits >> (5 * (7 - 7))) & 0x1F) as u16) as u32;
++            s[1].0 = (((bits >> (5 * (7 - 6))) & 0x1F) as u16) as u32;
++            s[2].0 = (((bits >> (5 * (7 - 5))) & 0x1F) as u16) as u32;
++            s[3].0 = (((bits >> (5 * (7 - 4))) & 0x1F) as u16) as u32;
++            s[4].0 = (((bits >> (5 * (7 - 3))) & 0x1F) as u16) as u32;
++            s[5].0 = (((bits >> (5 * (7 - 2))) & 0x1F) as u16) as u32;
++            s[6].0 = (((bits >> (5 * (7 - 1))) & 0x1F) as u16) as u32;
++            s[7].0 = (((bits >> (5 * (7 - 0))) & 0x1F) as u16) as u32;
++        }
++    }
++
++    /// FIPS-203, Algorithm 5.
++    /// d = 10.
++    /// Encode coeffs, segmenting 10 coeffs into 5 full bytes.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn encode_10(coefficients: &[FieldElement], out: &mut [u8]) {
++        for (scalar, b) in coefficients.chunks(4).zip(out.chunks_exact_mut(5)) {
++            let mut bits: u64 = 0;
++            bits |= (scalar[0].0 as u64).overflowing_shl(10 * 0).0;
++            bits |= (scalar[1].0 as u64).overflowing_shl(10 * 1).0;
++            bits |= (scalar[2].0 as u64).overflowing_shl(10 * 2).0;
++            bits |= (scalar[3].0 as u64).overflowing_shl(10 * 3).0;
++
++            b[0] = (bits >> (8 * 0)) as u8;
++            b[1] = (bits >> (8 * 1)) as u8;
++            b[2] = (bits >> (8 * 2)) as u8;
++            b[3] = (bits >> (8 * 3)) as u8;
++            b[4] = (bits >> (8 * 4)) as u8;
++        }
++    }
++
++    /// FIPS-203, Algorithm 6.
++    /// d = 10.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn decode_10(inbytes: &[u8], out: &mut [FieldElement]) {
++        for (b, s) in inbytes.chunks(5).zip(out.chunks_exact_mut(4)) {
++            let mut bits: u64 = 0;
++            bits |= (b[0] as u64) << (8 * (4 - 4));
++            bits |= (b[1] as u64) << (8 * (4 - 3));
++            bits |= (b[2] as u64) << (8 * (4 - 2));
++            bits |= (b[3] as u64) << (8 * (4 - 1));
++            bits |= (b[4] as u64) << (8 * (4 - 0));
++
++            s[0].0 = (((bits >> (10 * (3 - 3))) & 0x3FF) as u16) as u32;
++            s[1].0 = (((bits >> (10 * (3 - 2))) & 0x3FF) as u16) as u32;
++            s[2].0 = (((bits >> (10 * (3 - 1))) & 0x3FF) as u16) as u32;
++            s[3].0 = (((bits >> (10 * (3 - 0))) & 0x3FF) as u16) as u32;
++        }
++    }
++
++    /// FIPS-203, Algorithm 5.
++    /// d = 11.
++    /// Encode coeffs, segmenting 8 coeffs into 11 full bytes.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn encode_11(coefficients: &[FieldElement], out: &mut [u8]) {
++        for (scalar, b) in coefficients.chunks(8).zip(out.chunks_exact_mut(11)) {
++            let mut bits: u128 = 0;
++            bits |= (scalar[0].0 as u128).overflowing_shl(11 * 0).0;
++            bits |= (scalar[1].0 as u128).overflowing_shl(11 * 1).0;
++            bits |= (scalar[2].0 as u128).overflowing_shl(11 * 2).0;
++            bits |= (scalar[3].0 as u128).overflowing_shl(11 * 3).0;
++            bits |= (scalar[4].0 as u128).overflowing_shl(11 * 4).0;
++            bits |= (scalar[5].0 as u128).overflowing_shl(11 * 5).0;
++            bits |= (scalar[6].0 as u128).overflowing_shl(11 * 6).0;
++            bits |= (scalar[7].0 as u128).overflowing_shl(11 * 7).0;
++
++            b[0] = (bits >> (8 * 0)) as u8;
++            b[1] = (bits >> (8 * 1)) as u8;
++            b[2] = (bits >> (8 * 2)) as u8;
++            b[3] = (bits >> (8 * 3)) as u8;
++            b[4] = (bits >> (8 * 4)) as u8;
++            b[5] = (bits >> (8 * 5)) as u8;
++            b[6] = (bits >> (8 * 6)) as u8;
++            b[7] = (bits >> (8 * 7)) as u8;
++            b[8] = (bits >> (8 * 8)) as u8;
++            b[9] = (bits >> (8 * 9)) as u8;
++            b[10] = (bits >> (8 * 10)) as u8;
++        }
++    }
++
++    /// FIPS-203, Algorithm 6.
++    /// d = 11.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn decode_11(inbytes: &[u8], out: &mut [FieldElement]) {
++        for (b, s) in inbytes.chunks(11).zip(out.chunks_exact_mut(8)) {
++            let mut bits: u128 = 0;
++            bits |= (b[0] as u128) << (8 * (10 - 10));
++            bits |= (b[1] as u128) << (8 * (10 - 9));
++            bits |= (b[2] as u128) << (8 * (10 - 8));
++            bits |= (b[3] as u128) << (8 * (10 - 7));
++            bits |= (b[4] as u128) << (8 * (10 - 6));
++            bits |= (b[5] as u128) << (8 * (10 - 5));
++            bits |= (b[6] as u128) << (8 * (10 - 4));
++            bits |= (b[7] as u128) << (8 * (10 - 3));
++            bits |= (b[8] as u128) << (8 * (10 - 2));
++            bits |= (b[9] as u128) << (8 * (10 - 1));
++            bits |= (b[10] as u128) << (8 * (10 - 0));
++
++            s[0].0 = (((bits >> (11 * (7 - 7))) & 0x7FF) as u16) as u32;
++            s[1].0 = (((bits >> (11 * (7 - 6))) & 0x7FF) as u16) as u32;
++            s[2].0 = (((bits >> (11 * (7 - 5))) & 0x7FF) as u16) as u32;
++            s[3].0 = (((bits >> (11 * (7 - 4))) & 0x7FF) as u16) as u32;
++            s[4].0 = (((bits >> (11 * (7 - 3))) & 0x7FF) as u16) as u32;
++            s[5].0 = (((bits >> (11 * (7 - 2))) & 0x7FF) as u16) as u32;
++            s[6].0 = (((bits >> (11 * (7 - 1))) & 0x7FF) as u16) as u32;
++            s[7].0 = (((bits >> (11 * (7 - 0))) & 0x7FF) as u16) as u32;
++        }
++    }
++
++    /// FIPS-203, Algorithm 5.
++    /// d = 12.
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn encode_12(coefficients: &[FieldElement], out: &mut [u8]) {
++        for (scalar, b) in coefficients.chunks(2).zip(out.chunks_exact_mut(3)) {
++            let s1: u16 = (scalar[0].0 as u16) & 0xFFF;
++            let s2: u16 = (scalar[1].0 as u16) & 0xFFF;
++            let bits: u32 = ((s2 as u32) << 12) | s1 as u32;
++
++            b[0] = (bits >> (8 * 0)) as u8;
++            b[1] = (bits >> (8 * 1)) as u8;
++            b[2] = (bits >> (8 * 2)) as u8;
++        }
++    }
++
++    /// FIPS-203, Algorithm 6.
++    /// bytes => integer modulo m, d = 12.
++    ///
++    /// "Specifically, ByteDecode12 converts each 12-bit
++    /// segment of its input into an integer modulo 2^{12} = 4096
++    /// and then reduces the result modulo q."
++    #[allow(clippy::identity_op, clippy::eq_op, clippy::erasing_op)]
++    pub fn decode_12(inbytes: &[u8], out: &mut [FieldElement]) {
++        for (b, s) in inbytes.chunks(3).zip(out.chunks_exact_mut(2)) {
++            let mut bits: u32 = 0;
++            bits |= (b[0] as u32) << (8 * (2 - 2));
++            bits |= (b[1] as u32) << (8 * (2 - 1));
++            bits |= (b[2] as u32) << (8 * (2 - 0));
++
++            let s1: u16 = (bits & 0xFFF) as u16;
++            let s2: u16 = ((bits >> 12) & 0xFFF) as u16;
++
++            s[0].0 = barrett_reduce(s1 as u32);
++            s[1].0 = barrett_reduce(s2 as u32);
++        }
++    }
++}
+diff --git a/src/hazardous/kem/ml_kem/mlkem1024.rs b/src/hazardous/kem/ml_kem/mlkem1024.rs
+new file mode 100644
+index 0000000..5b38945
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/mlkem1024.rs
+@@ -0,0 +1,317 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++//! ### ML-KEM key usage recommendations
++//!
++//! In general, it is highly recommended to use the [`KeyPair`] type to deal with decapsulating operations, or decapsulation keys in general.
++//!
++//! A [`KeyPair`] requires, or automatically generates, a [`Seed`]. It cannot be made solely from encoded/serialized decapsulation key in bytes, unless a [`Seed`] is also provided.
++//!
++//! A seed is only 64 bytes, is fully FIPS compliant, and hardens against attacks described [here](https://eprint.iacr.org/2024/523).
++//!
++//! #### Serialized decapsulation keys
++//! It is possible to instantiate a [`DecapsulationKey`] directly, if strictly required, using [`DecapsulationKey::unchecked_from_slice()`].
++//!
++//! # Parameters:
++//! - `ek`: The public encapsulation key, for which a shared secret and ciphertext is generated.
++//! - `dk`: The secret decapsulation key, for which a ciphertext is used to derive a shared secret.
++//! - `c`: The public ciphertext, sent to the decapsulating party.
++//! - `m`: Explicit randomness used for encapsulation.
++//!
++//! # Errors:
++//! An error will be returned if:
++//! - [`getrandom::fill()`] fails during encapsulation.
++//! - `m` is not 32 bytes.
++//!
++//! # Panics:
++//! A panic will occur if:
++//! - [`getrandom::fill()`] fails during [`KeyPair::generate()`].
++//!
++//! # Security:
++//! - It is critical that both the seed and explicit randomness `m`, used for key generation and encapsulation
++//! are generated using a strong CSPRNG.
++//! - Users should always prefer encapsulation without specifying explicit randomness, if possible. `encap_deterministic()`
++//! exists mainly for `no_std` usage.
++//! - Prefer using [`KeyPair`] to create and use ML-KEM keys, which is MAL-BIND-K-CT secure.
++//!
++//! # Example:
++//! ```rust
++//! # #[cfg(feature = "safe_api")] {
++//! use orion::hazardous::kem::mlkem1024::*;
++//!
++//! let keypair = KeyPair::generate()?;
++//!
++//! let (sender_shared_secret, sender_ciphertext) = MlKem1024::encap(keypair.public())?;
++//! let recipient_shared_secret = MlKem1024::decap(keypair.private(), &sender_ciphertext)?;
++//!
++//! assert_eq!(sender_shared_secret, recipient_shared_secret);
++//! # }
++//! # Ok::<(), orion::errors::UnknownCryptoError>(())
++//! ```
++//! [`getrandom::fill()`]: getrandom::fill
++//! [`encap()`]: mlkem1024::MlKem1024::encap
++//! [`decap()`]: mlkem1024::MlKem1024::decap
++//! [`KeyPair::generate()`]: mlkem1024::KeyPair::generate
++//! [`KeyPair`]: mlkem1024::KeyPair
++//! [`Seed`]: mlkem1024::Seed
++//! [`DecapsulationKey`]: mlkem1024::DecapsulationKey
++//! [`DecapsulationKey::unchecked_from_slice()`]:  mlkem1024::DecapsulationKey::unchecked_from_slice
++
++use crate::errors::UnknownCryptoError;
++use crate::hazardous::kem::ml_kem::internal::*;
++pub use crate::hazardous::kem::ml_kem::Seed;
++use zeroize::Zeroize;
++
++construct_secret_key! {
++    /// A type to represent the `SharedSecret` that ML-KEM-1024 produces.
++    ///
++    /// This type simply holds bytes. Creating an instance from slices or similar,
++    /// performs no checks whatsoever.
++    ///
++    /// # Errors:
++    /// An error will be returned if:
++    /// - `slice` is not 32 bytes.
++    (SharedSecret, test_shared_key, MlKem1024Internal::SHARED_SECRET_SIZE, MlKem1024Internal::SHARED_SECRET_SIZE)
++}
++
++impl_from_trait!(SharedSecret, MlKem1024Internal::SHARED_SECRET_SIZE);
++
++construct_public! {
++    /// A type to represent the KEM `Ciphertext` that ML-KEM-1024 returns.
++    ///
++    /// # Errors:
++    /// An error will be returned if:
++    /// - `slice` is not 1568 bytes.
++    (Ciphertext, test_kem_ciphertext, MlKem1024Internal::CIPHERTEXT_SIZE, MlKem1024Internal::CIPHERTEXT_SIZE)
++}
++
++impl_from_trait!(Ciphertext, MlKem1024Internal::CIPHERTEXT_SIZE);
++
++#[derive(Debug, PartialEq)]
++/// A keypair of ML-KEM-1024 keys, that are derived from a given seed.
++pub struct KeyPair {
++    seed: Seed,
++    ek: EncapsulationKey,
++    dk: DecapsulationKey,
++}
++
++impl KeyPair {
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Generate a fresh [KeyPair].
++    pub fn generate() -> Result<Self, UnknownCryptoError> {
++        let seed = Seed::generate();
++        let (ek, dk) = KeyPairInternal::<MlKem1024Internal>::from_seed::<4, 1568, 3168>(&seed)?;
++
++        Ok(Self {
++            seed,
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Instantiate a [KeyPair] with all key validation checks, described
++    /// in FIPS-203, Section 7.1, 7.2 and 7.3.
++    ///
++    /// The output keypair is the equivalent of using `KeyPair::try_from(seed: &Seed)`, but this
++    /// can be used, in order to check whether a decapsulation key
++    /// is valid in relation to the `seed` provided.
++    pub fn from_keys(seed: &Seed, dk: &DecapsulationKey) -> Result<Self, UnknownCryptoError> {
++        let unchecked_ek = EncapsulationKey::try_from(dk)?;
++        let (ek, dk) = KeyPairInternal::<MlKem1024Internal>::from_keys::<4, 1568, 3168, 1568>(
++            seed,
++            &unchecked_ek.value,
++            &dk.value,
++        )?;
++
++        Ok(Self {
++            seed: Seed::from_slice(seed.unprotected_as_bytes()).unwrap(),
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++
++    /// Get the [Seed] used to generate this keypair. Use this function in order to store
++    /// the private part of the keypair and regenerate it, when needed.
++    pub fn seed(&self) -> &Seed {
++        &self.seed
++    }
++
++    /// Get the public [EncapsulationKey] corresponding to this keypair.
++    pub fn public(&self) -> &EncapsulationKey {
++        &self.ek
++    }
++
++    /// Get the private [DecapsulationKey] used to generate this keypair. In order to store the private
++    /// part of this [KeyPair], use [KeyPair::seed()] instead.
++    pub fn private(&self) -> &DecapsulationKey {
++        &self.dk
++    }
++}
++
++impl TryFrom<&Seed> for KeyPair {
++    type Error = UnknownCryptoError;
++
++    fn try_from(value: &Seed) -> Result<Self, Self::Error> {
++        let (ek, dk) = KeyPairInternal::<MlKem1024Internal>::from_seed::<4, 1568, 3168>(value)?;
++
++        Ok(Self {
++            seed: Seed::from_slice(value.unprotected_as_bytes()).unwrap(),
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++}
++
++#[derive(Debug, PartialEq)]
++/// A type to represent the `DecapsulationKey` that ML-KEM-1024 produces.
++pub struct DecapsulationKey {
++    pub(crate) value: DecapKey<4, 1568, 3168, MlKem1024Internal>,
++}
++
++impl PartialEq<&[u8]> for DecapsulationKey {
++    fn eq(&self, other: &&[u8]) -> bool {
++        // Defer to DecapKey<> impl ct-eq
++        self.value == *other
++    }
++}
++
++impl DecapsulationKey {
++    /// Instantiate a [DecapsulationKey] with only key-checks from FIPS-203, section 7.3. Not MAL-BIND-K-CT secure.
++    pub fn unchecked_from_slice(slice: &[u8]) -> Result<Self, UnknownCryptoError> {
++        Ok(Self {
++            value: DecapKey::<4, 1568, 3168, MlKem1024Internal>::unchecked_from_slice(slice)?,
++        })
++    }
++
++    /// Perform decapsulation of a [Ciphertext].
++    pub fn decap(&self, c: &Ciphertext) -> Result<SharedSecret, UnknownCryptoError> {
++        let mut c_prime_buf = [0u8; MlKem1024Internal::CIPHERTEXT_SIZE];
++        let mut k_internal = self
++            .value
++            .mlkem_decap_internal(c.as_ref(), &mut c_prime_buf)?;
++        let k = SharedSecret::from_slice(&k_internal)?;
++        k_internal.zeroize();
++
++        Ok(k)
++    }
++}
++
++#[derive(Debug, PartialEq, Clone)]
++/// A type to represent the `EncapsulationKey` that ML-KEM-1024 returns.
++pub struct EncapsulationKey {
++    pub(crate) value: EncapKey<4, 1568, MlKem1024Internal>,
++}
++
++impl PartialEq<&[u8]> for EncapsulationKey {
++    fn eq(&self, other: &&[u8]) -> bool {
++        self.value == *other
++    }
++}
++
++impl TryFrom<&DecapsulationKey> for EncapsulationKey {
++    type Error = UnknownCryptoError;
++
++    fn try_from(value: &DecapsulationKey) -> Result<Self, Self::Error> {
++        Ok(Self {
++            value: EncapKey::<4, 1568, MlKem1024Internal>::from_slice(
++                value.value.get_encapsulation_key_bytes(),
++            )?,
++        })
++    }
++}
++
++impl AsRef<[u8]> for EncapsulationKey {
++    fn as_ref(&self) -> &[u8] {
++        self.value.as_ref()
++    }
++}
++
++impl EncapsulationKey {
++    /// Instantiate a [EncapsulationKey] with key-checks from FIPS-203, section 7.2.
++    pub fn from_slice(slice: &[u8]) -> Result<Self, UnknownCryptoError> {
++        Ok(Self {
++            value: EncapKey::<4, 1568, MlKem1024Internal>::from_slice(slice)?,
++        })
++    }
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Given the [EncapsulationKey], generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap(&self) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        use zeroize::Zeroizing;
++
++        let mut m = Zeroizing::new([0u8; 32]);
++        getrandom::fill(m.as_mut())?;
++
++        self.encap_deterministic(m.as_ref())
++    }
++
++    /// Given the [EncapsulationKey] and randomness `m`, generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap_deterministic(
++        &self,
++        m: &[u8],
++    ) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        if m.len() != 32 {
++            return Err(UnknownCryptoError);
++        }
++
++        let mut c = Ciphertext::from_slice(&[0u8; MlKem1024Internal::CIPHERTEXT_SIZE])?;
++        let mut k_internal = self.value.mlkem_encap_internal(m.as_ref(), &mut c.value)?;
++        let k = SharedSecret::from_slice(k_internal.as_slice())?;
++        k_internal.zeroize();
++
++        Ok((k, c))
++    }
++}
++
++#[derive(PartialEq, Debug)]
++/// ML-KEM-1024.
++pub struct MlKem1024;
++
++impl MlKem1024 {
++    /// Encapsulation key size (bytes).
++    pub const EK_SIZE: usize = MlKem1024Internal::EK_SIZE;
++    /// Decapsulation key size (bytes).
++    pub const DK_SIZE: usize = MlKem1024Internal::DK_SIZE;
++    /// Ciphertext size (bytes).
++    pub const CIPHERTEXT_SIZE: usize = MlKem1024Internal::CIPHERTEXT_SIZE;
++    /// Shared Secret size (bytes).
++    pub const SHARED_SECRET_SIZE: usize = MlKem1024Internal::SHARED_SECRET_SIZE;
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Given the [EncapsulationKey], generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap(ek: &EncapsulationKey) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        ek.encap()
++    }
++
++    /// Given the [DecapsulationKey], produce a [SharedSecret] using the [Ciphertext].
++    pub fn decap(
++        dk: &DecapsulationKey,
++        c: &Ciphertext,
++    ) -> Result<SharedSecret, UnknownCryptoError> {
++        dk.decap(c)
++    }
++}
+diff --git a/src/hazardous/kem/ml_kem/mlkem512.rs b/src/hazardous/kem/ml_kem/mlkem512.rs
+new file mode 100644
+index 0000000..775a3ec
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/mlkem512.rs
+@@ -0,0 +1,317 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++//! ### ML-KEM key usage recommendations
++//!
++//! In general, it is highly recommended to use the [`KeyPair`] type to deal with decapsulating operations, or decapsulation keys in general.
++//!
++//! A [`KeyPair`] requires, or automatically generates, a [`Seed`]. It cannot be made solely from encoded/serialized decapsulation key in bytes, unless a [`Seed`] is also provided.
++//!
++//! A seed is only 64 bytes, is fully FIPS compliant, and hardens against attacks described [here](https://eprint.iacr.org/2024/523).
++//!
++//! #### Serialized decapsulation keys
++//! It is possible to instantiate a [`DecapsulationKey`] directly, if strictly required, using [`DecapsulationKey::unchecked_from_slice()`].
++//!
++//! # Parameters:
++//! - `ek`: The public encapsulation key, for which a shared secret and ciphertext is generated.
++//! - `dk`: The secret decapsulation key, for which a ciphertext is used to derive a shared secret.
++//! - `c`: The public ciphertext, sent to the decapsulating party.
++//! - `m`: Explicit randomness used for encapsulation.
++//!
++//! # Errors:
++//! An error will be returned if:
++//! - [`getrandom::fill()`] fails during encapsulation.
++//! - `m` is not 32 bytes.
++//!
++//! # Panics:
++//! A panic will occur if:
++//! - [`getrandom::fill()`] fails during [`KeyPair::generate()`].
++//!
++//! # Security:
++//! - It is critical that both the seed and explicit randomness `m`, used for key generation and encapsulation
++//! are generated using a strong CSPRNG.
++//! - Users should always prefer encapsulation without specifying explicit randomness, if possible. `encap_deterministic()`
++//! exists mainly for `no_std` usage.
++//! - Prefer using [`KeyPair`] to create and use ML-KEM keys, which is MAL-BIND-K-CT secure.
++//!
++//! # Example:
++//! ```rust
++//! # #[cfg(feature = "safe_api")] {
++//! use orion::hazardous::kem::mlkem512::*;
++//!
++//! let keypair = KeyPair::generate()?;
++//!
++//! let (sender_shared_secret, sender_ciphertext) = MlKem512::encap(keypair.public())?;
++//! let recipient_shared_secret = MlKem512::decap(keypair.private(), &sender_ciphertext)?;
++//!
++//! assert_eq!(sender_shared_secret, recipient_shared_secret);
++//! # }
++//! # Ok::<(), orion::errors::UnknownCryptoError>(())
++//! ```
++//! [`getrandom::fill()`]: getrandom::fill
++//! [`encap()`]: mlkem512::MlKem512::encap
++//! [`decap()`]: mlkem512::MlKem512::decap
++//! [`KeyPair::generate()`]: mlkem512::KeyPair::generate
++//! [`KeyPair`]: mlkem512::KeyPair
++//! [`Seed`]: mlkem512::Seed
++//! [`DecapsulationKey`]: mlkem512::DecapsulationKey
++//! [`DecapsulationKey::unchecked_from_slice()`]:  mlkem512::DecapsulationKey::unchecked_from_slice
++
++use crate::errors::UnknownCryptoError;
++use crate::hazardous::kem::ml_kem::internal::*;
++pub use crate::hazardous::kem::ml_kem::Seed;
++use zeroize::Zeroize;
++
++construct_secret_key! {
++    /// A type to represent the `SharedSecret` that ML-KEM-512 produces.
++    ///
++    /// This type simply holds bytes. Creating an instance from slices or similar,
++    /// performs no checks whatsoever.
++    ///
++    /// # Errors:
++    /// An error will be returned if:
++    /// - `slice` is not 32 bytes.
++    (SharedSecret, test_shared_key, MlKem512Internal::SHARED_SECRET_SIZE, MlKem512Internal::SHARED_SECRET_SIZE)
++}
++
++impl_from_trait!(SharedSecret, MlKem512Internal::SHARED_SECRET_SIZE);
++
++construct_public! {
++    /// A type to represent the KEM `Ciphertext` that ML-KEM-512 returns.
++    ///
++    /// # Errors:
++    /// An error will be returned if:
++    /// - `slice` is not 768 bytes.
++    (Ciphertext, test_kem_ciphertext, MlKem512Internal::CIPHERTEXT_SIZE, MlKem512Internal::CIPHERTEXT_SIZE)
++}
++
++impl_from_trait!(Ciphertext, MlKem512Internal::CIPHERTEXT_SIZE);
++
++#[derive(Debug, PartialEq)]
++/// A keypair of ML-KEM-512 keys, that are derived from a given seed.
++pub struct KeyPair {
++    seed: Seed,
++    ek: EncapsulationKey,
++    dk: DecapsulationKey,
++}
++
++impl KeyPair {
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Generate a fresh [KeyPair].
++    pub fn generate() -> Result<Self, UnknownCryptoError> {
++        let seed = Seed::generate();
++        let (ek, dk) = KeyPairInternal::<MlKem512Internal>::from_seed::<2, 800, 1632>(&seed)?;
++
++        Ok(Self {
++            seed,
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Instantiate a [KeyPair] with all key validation checks, described
++    /// in FIPS-203, Section 7.1, 7.2 and 7.3.
++    ///
++    /// The output keypair is the equivalent of using `KeyPair::try_from(seed: &Seed)`, but this
++    /// can be used, in order to check whether a decapsulation key
++    /// is valid in relation to the `seed` provided.
++    pub fn from_keys(seed: &Seed, dk: &DecapsulationKey) -> Result<Self, UnknownCryptoError> {
++        let unchecked_ek = EncapsulationKey::try_from(dk)?;
++        let (ek, dk) = KeyPairInternal::<MlKem512Internal>::from_keys::<2, 800, 1632, 768>(
++            seed,
++            &unchecked_ek.value,
++            &dk.value,
++        )?;
++
++        Ok(Self {
++            seed: Seed::from_slice(seed.unprotected_as_bytes()).unwrap(),
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++
++    /// Get the [Seed] used to generate this keypair. Use this function in order to store
++    /// the private part of the keypair and regenerate it, when needed.
++    pub fn seed(&self) -> &Seed {
++        &self.seed
++    }
++
++    /// Get the public [EncapsulationKey] corresponding to this keypair.
++    pub fn public(&self) -> &EncapsulationKey {
++        &self.ek
++    }
++
++    /// Get the private [DecapsulationKey] used to generate this keypair. In order to store the private
++    /// part of this [KeyPair], use [KeyPair::seed()] instead.
++    pub fn private(&self) -> &DecapsulationKey {
++        &self.dk
++    }
++}
++
++impl TryFrom<&Seed> for KeyPair {
++    type Error = UnknownCryptoError;
++
++    fn try_from(value: &Seed) -> Result<Self, Self::Error> {
++        let (ek, dk) = KeyPairInternal::<MlKem512Internal>::from_seed::<2, 800, 1632>(value)?;
++
++        Ok(Self {
++            seed: Seed::from_slice(value.unprotected_as_bytes()).unwrap(),
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++}
++
++#[derive(Debug, PartialEq)]
++/// A type to represent the `DecapsulationKey` that ML-KEM-512 produces.
++pub struct DecapsulationKey {
++    pub(crate) value: DecapKey<2, 800, 1632, MlKem512Internal>,
++}
++
++impl PartialEq<&[u8]> for DecapsulationKey {
++    fn eq(&self, other: &&[u8]) -> bool {
++        // Defer to DecapKey<> impl ct-eq
++        self.value == *other
++    }
++}
++
++impl DecapsulationKey {
++    /// Instantiate a [DecapsulationKey] with only key-checks from FIPS-203, section 7.3. Not MAL-BIND-K-CT secure.
++    pub fn unchecked_from_slice(slice: &[u8]) -> Result<Self, UnknownCryptoError> {
++        Ok(Self {
++            value: DecapKey::<2, 800, 1632, MlKem512Internal>::unchecked_from_slice(slice)?,
++        })
++    }
++
++    /// Perform decapsulation of a [Ciphertext].
++    pub fn decap(&self, c: &Ciphertext) -> Result<SharedSecret, UnknownCryptoError> {
++        let mut c_prime_buf = [0u8; MlKem512Internal::CIPHERTEXT_SIZE];
++        let mut k_internal = self
++            .value
++            .mlkem_decap_internal(c.as_ref(), &mut c_prime_buf)?;
++        let k = SharedSecret::from_slice(&k_internal)?;
++        k_internal.zeroize();
++
++        Ok(k)
++    }
++}
++
++#[derive(Debug, PartialEq, Clone)]
++/// A type to represent the `EncapsulationKey` that ML-KEM-512 returns.
++pub struct EncapsulationKey {
++    pub(crate) value: EncapKey<2, 800, MlKem512Internal>,
++}
++
++impl PartialEq<&[u8]> for EncapsulationKey {
++    fn eq(&self, other: &&[u8]) -> bool {
++        self.value == *other
++    }
++}
++
++impl TryFrom<&DecapsulationKey> for EncapsulationKey {
++    type Error = UnknownCryptoError;
++
++    fn try_from(value: &DecapsulationKey) -> Result<Self, Self::Error> {
++        Ok(Self {
++            value: EncapKey::<2, 800, MlKem512Internal>::from_slice(
++                value.value.get_encapsulation_key_bytes(),
++            )?,
++        })
++    }
++}
++
++impl AsRef<[u8]> for EncapsulationKey {
++    fn as_ref(&self) -> &[u8] {
++        self.value.as_ref()
++    }
++}
++
++impl EncapsulationKey {
++    /// Instantiate a [EncapsulationKey] with key-checks from FIPS-203, section 7.2.
++    pub fn from_slice(slice: &[u8]) -> Result<Self, UnknownCryptoError> {
++        Ok(Self {
++            value: EncapKey::<2, 800, MlKem512Internal>::from_slice(slice)?,
++        })
++    }
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Given the [EncapsulationKey], generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap(&self) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        use zeroize::Zeroizing;
++
++        let mut m = Zeroizing::new([0u8; 32]);
++        getrandom::fill(m.as_mut())?;
++
++        self.encap_deterministic(m.as_ref())
++    }
++
++    /// Given the [EncapsulationKey] and randomness `m`, generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap_deterministic(
++        &self,
++        m: &[u8],
++    ) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        if m.len() != 32 {
++            return Err(UnknownCryptoError);
++        }
++
++        let mut c = Ciphertext::from_slice(&[0u8; MlKem512Internal::CIPHERTEXT_SIZE])?;
++        let mut k_internal = self.value.mlkem_encap_internal(m.as_ref(), &mut c.value)?;
++        let k = SharedSecret::from_slice(k_internal.as_slice())?;
++        k_internal.zeroize();
++
++        Ok((k, c))
++    }
++}
++
++#[derive(PartialEq, Debug)]
++/// ML-KEM-512.
++pub struct MlKem512;
++
++impl MlKem512 {
++    /// Encapsulation key size (bytes).
++    pub const EK_SIZE: usize = MlKem512Internal::EK_SIZE;
++    /// Decapsulation key size (bytes).
++    pub const DK_SIZE: usize = MlKem512Internal::DK_SIZE;
++    /// Ciphertext size (bytes).
++    pub const CIPHERTEXT_SIZE: usize = MlKem512Internal::CIPHERTEXT_SIZE;
++    /// Shared Secret size (bytes).
++    pub const SHARED_SECRET_SIZE: usize = MlKem512Internal::SHARED_SECRET_SIZE;
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Given the [EncapsulationKey], generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap(ek: &EncapsulationKey) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        ek.encap()
++    }
++
++    /// Given the [DecapsulationKey], produce a [SharedSecret] using the [Ciphertext].
++    pub fn decap(
++        dk: &DecapsulationKey,
++        c: &Ciphertext,
++    ) -> Result<SharedSecret, UnknownCryptoError> {
++        dk.decap(c)
++    }
++}
+diff --git a/src/hazardous/kem/ml_kem/mlkem768.rs b/src/hazardous/kem/ml_kem/mlkem768.rs
+new file mode 100644
+index 0000000..4793938
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/mlkem768.rs
+@@ -0,0 +1,317 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++//! ### ML-KEM key usage recommendations
++//!
++//! In general, it is highly recommended to use the [`KeyPair`] type to deal with decapsulating operations, or decapsulation keys in general.
++//!
++//! A [`KeyPair`] requires, or automatically generates, a [`Seed`]. It cannot be made solely from encoded/serialized decapsulation key in bytes, unless a [`Seed`] is also provided.
++//!
++//! A seed is only 64 bytes, is fully FIPS compliant, and hardens against attacks described [here](https://eprint.iacr.org/2024/523).
++//!
++//! #### Serialized decapsulation keys
++//! It is possible to instantiate a [`DecapsulationKey`] directly, if strictly required, using [`DecapsulationKey::unchecked_from_slice()`].
++//!
++//! # Parameters:
++//! - `ek`: The public encapsulation key, for which a shared secret and ciphertext is generated.
++//! - `dk`: The secret decapsulation key, for which a ciphertext is used to derive a shared secret.
++//! - `c`: The public ciphertext, sent to the decapsulating party.
++//! - `m`: Explicit randomness used for encapsulation.
++//!
++//! # Errors:
++//! An error will be returned if:
++//! - [`getrandom::fill()`] fails during encapsulation.
++//! - `m` is not 32 bytes.
++//!
++//! # Panics:
++//! A panic will occur if:
++//! - [`getrandom::fill()`] fails during [`KeyPair::generate()`].
++//!
++//! # Security:
++//! - It is critical that both the seed and explicit randomness `m`, used for key generation and encapsulation
++//! are generated using a strong CSPRNG.
++//! - Users should always prefer encapsulation without specifying explicit randomness, if possible. `encap_deterministic()`
++//! exists mainly for `no_std` usage.
++//! - Prefer using [`KeyPair`] to create and use ML-KEM keys, which is MAL-BIND-K-CT secure.
++//!
++//! # Example:
++//! ```rust
++//! # #[cfg(feature = "safe_api")] {
++//! use orion::hazardous::kem::mlkem768::*;
++//!
++//! let keypair = KeyPair::generate()?;
++//!
++//! let (sender_shared_secret, sender_ciphertext) = MlKem768::encap(keypair.public())?;
++//! let recipient_shared_secret = MlKem768::decap(keypair.private(), &sender_ciphertext)?;
++//!
++//! assert_eq!(sender_shared_secret, recipient_shared_secret);
++//! # }
++//! # Ok::<(), orion::errors::UnknownCryptoError>(())
++//! ```
++//! [`getrandom::fill()`]: getrandom::fill
++//! [`encap()`]: mlkem768::MlKem768::encap
++//! [`decap()`]: mlkem768::MlKem768::decap
++//! [`KeyPair::generate()`]: mlkem768::KeyPair::generate
++//! [`KeyPair`]: mlkem768::KeyPair
++//! [`Seed`]: mlkem768::Seed
++//! [`DecapsulationKey`]: mlkem768::DecapsulationKey
++//! [`DecapsulationKey::unchecked_from_slice()`]:  mlkem768::DecapsulationKey::unchecked_from_slice
++
++use crate::errors::UnknownCryptoError;
++use crate::hazardous::kem::ml_kem::internal::*;
++pub use crate::hazardous::kem::ml_kem::Seed;
++use zeroize::Zeroize;
++
++construct_secret_key! {
++    /// A type to represent the `SharedSecret` that ML-KEM-768 produces.
++    ///
++    /// This type simply holds bytes. Creating an instance from slices or similar,
++    /// performs no checks whatsoever.
++    ///
++    /// # Errors:
++    /// An error will be returned if:
++    /// - `slice` is not 32 bytes.
++    (SharedSecret, test_shared_key, MlKem768Internal::SHARED_SECRET_SIZE, MlKem768Internal::SHARED_SECRET_SIZE)
++}
++
++impl_from_trait!(SharedSecret, MlKem768Internal::SHARED_SECRET_SIZE);
++
++construct_public! {
++    /// A type to represent the KEM `Ciphertext` that ML-KEM-768 returns.
++    ///
++    /// # Errors:
++    /// An error will be returned if:
++    /// - `slice` is not 1088 bytes.
++    (Ciphertext, test_kem_ciphertext, MlKem768Internal::CIPHERTEXT_SIZE, MlKem768Internal::CIPHERTEXT_SIZE)
++}
++
++impl_from_trait!(Ciphertext, MlKem768Internal::CIPHERTEXT_SIZE);
++
++#[derive(Debug, PartialEq)]
++/// A keypair of ML-KEM-768 keys, that are derived from a given seed.
++pub struct KeyPair {
++    seed: Seed,
++    ek: EncapsulationKey,
++    dk: DecapsulationKey,
++}
++
++impl KeyPair {
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Generate a fresh [KeyPair].
++    pub fn generate() -> Result<Self, UnknownCryptoError> {
++        let seed = Seed::generate();
++        let (ek, dk) = KeyPairInternal::<MlKem768Internal>::from_seed::<3, 1184, 2400>(&seed)?;
++
++        Ok(Self {
++            seed,
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Instantiate a [KeyPair] with all key validation checks, described
++    /// in FIPS-203, Section 7.1, 7.2 and 7.3.
++    ///
++    /// The output keypair is the equivalent of using `KeyPair::try_from(seed: &Seed)`, but this
++    /// can be used, in order to check whether a decapsulation key
++    /// is valid in relation to the `seed` provided.
++    pub fn from_keys(seed: &Seed, dk: &DecapsulationKey) -> Result<Self, UnknownCryptoError> {
++        let unchecked_ek = EncapsulationKey::try_from(dk)?;
++        let (ek, dk) = KeyPairInternal::<MlKem768Internal>::from_keys::<3, 1184, 2400, 1088>(
++            seed,
++            &unchecked_ek.value,
++            &dk.value,
++        )?;
++
++        Ok(Self {
++            seed: Seed::from_slice(seed.unprotected_as_bytes()).unwrap(),
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++
++    /// Get the [Seed] used to generate this keypair. Use this function in order to store
++    /// the private part of the keypair and regenerate it, when needed.
++    pub fn seed(&self) -> &Seed {
++        &self.seed
++    }
++
++    /// Get the public [EncapsulationKey] corresponding to this keypair.
++    pub fn public(&self) -> &EncapsulationKey {
++        &self.ek
++    }
++
++    /// Get the private [DecapsulationKey] used to generate this keypair. In order to store the private
++    /// part of this [KeyPair], use [KeyPair::seed()] instead.
++    pub fn private(&self) -> &DecapsulationKey {
++        &self.dk
++    }
++}
++
++impl TryFrom<&Seed> for KeyPair {
++    type Error = UnknownCryptoError;
++
++    fn try_from(value: &Seed) -> Result<Self, Self::Error> {
++        let (ek, dk) = KeyPairInternal::<MlKem768Internal>::from_seed::<3, 1184, 2400>(value)?;
++
++        Ok(Self {
++            seed: Seed::from_slice(value.unprotected_as_bytes()).unwrap(),
++            ek: EncapsulationKey { value: ek },
++            dk: DecapsulationKey { value: dk },
++        })
++    }
++}
++
++#[derive(Debug, PartialEq)]
++/// A type to represent the `DecapsulationKey` that ML-KEM-768 produces.
++pub struct DecapsulationKey {
++    pub(crate) value: DecapKey<3, 1184, 2400, MlKem768Internal>,
++}
++
++impl PartialEq<&[u8]> for DecapsulationKey {
++    fn eq(&self, other: &&[u8]) -> bool {
++        // Defer to DecapKey<> impl ct-eq
++        self.value == *other
++    }
++}
++
++impl DecapsulationKey {
++    /// Instantiate a [DecapsulationKey] with only key-checks from FIPS-203, section 7.3. Not MAL-BIND-K-CT secure.
++    pub fn unchecked_from_slice(slice: &[u8]) -> Result<Self, UnknownCryptoError> {
++        Ok(Self {
++            value: DecapKey::<3, 1184, 2400, MlKem768Internal>::unchecked_from_slice(slice)?,
++        })
++    }
++
++    /// Perform decapsulation of a [Ciphertext].
++    pub fn decap(&self, c: &Ciphertext) -> Result<SharedSecret, UnknownCryptoError> {
++        let mut c_prime_buf = [0u8; MlKem768Internal::CIPHERTEXT_SIZE];
++        let mut k_internal = self
++            .value
++            .mlkem_decap_internal(c.as_ref(), &mut c_prime_buf)?;
++        let k = SharedSecret::from_slice(&k_internal)?;
++        k_internal.zeroize();
++
++        Ok(k)
++    }
++}
++
++#[derive(Debug, PartialEq, Clone)]
++/// A type to represent the `EncapsulationKey` that ML-KEM-768 returns.
++pub struct EncapsulationKey {
++    pub(crate) value: EncapKey<3, 1184, MlKem768Internal>,
++}
++
++impl PartialEq<&[u8]> for EncapsulationKey {
++    fn eq(&self, other: &&[u8]) -> bool {
++        self.value == *other
++    }
++}
++
++impl TryFrom<&DecapsulationKey> for EncapsulationKey {
++    type Error = UnknownCryptoError;
++
++    fn try_from(value: &DecapsulationKey) -> Result<Self, Self::Error> {
++        Ok(Self {
++            value: EncapKey::<3, 1184, MlKem768Internal>::from_slice(
++                value.value.get_encapsulation_key_bytes(),
++            )?,
++        })
++    }
++}
++
++impl AsRef<[u8]> for EncapsulationKey {
++    fn as_ref(&self) -> &[u8] {
++        self.value.as_ref()
++    }
++}
++
++impl EncapsulationKey {
++    /// Instantiate a [EncapsulationKey] with key-checks from FIPS-203, section 7.2.
++    pub fn from_slice(slice: &[u8]) -> Result<Self, UnknownCryptoError> {
++        Ok(Self {
++            value: EncapKey::<3, 1184, MlKem768Internal>::from_slice(slice)?,
++        })
++    }
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Given the [EncapsulationKey], generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap(&self) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        use zeroize::Zeroizing;
++
++        let mut m = Zeroizing::new([0u8; 32]);
++        getrandom::fill(m.as_mut())?;
++
++        self.encap_deterministic(m.as_ref())
++    }
++
++    /// Given the [EncapsulationKey] and randomness `m`, generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap_deterministic(
++        &self,
++        m: &[u8],
++    ) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        if m.len() != 32 {
++            return Err(UnknownCryptoError);
++        }
++
++        let mut c = Ciphertext::from_slice(&[0u8; MlKem768Internal::CIPHERTEXT_SIZE])?;
++        let mut k_internal = self.value.mlkem_encap_internal(m.as_ref(), &mut c.value)?;
++        let k = SharedSecret::from_slice(k_internal.as_slice())?;
++        k_internal.zeroize();
++
++        Ok((k, c))
++    }
++}
++
++#[derive(PartialEq, Debug)]
++/// ML-KEM-768.
++pub struct MlKem768;
++
++impl MlKem768 {
++    /// Encapsulation key size (bytes).
++    pub const EK_SIZE: usize = MlKem768Internal::EK_SIZE;
++    /// Decapsulation key size (bytes).
++    pub const DK_SIZE: usize = MlKem768Internal::DK_SIZE;
++    /// Ciphertext size (bytes).
++    pub const CIPHERTEXT_SIZE: usize = MlKem768Internal::CIPHERTEXT_SIZE;
++    /// Shared Secret size (bytes).
++    pub const SHARED_SECRET_SIZE: usize = MlKem768Internal::SHARED_SECRET_SIZE;
++
++    #[cfg(feature = "safe_api")]
++    #[cfg_attr(docsrs, doc(cfg(feature = "safe_api")))]
++    /// Given the [EncapsulationKey], generate a [SharedSecret] and associated [Ciphertext].
++    pub fn encap(ek: &EncapsulationKey) -> Result<(SharedSecret, Ciphertext), UnknownCryptoError> {
++        ek.encap()
++    }
++
++    /// Given the [DecapsulationKey], produce a [SharedSecret] using the [Ciphertext].
++    pub fn decap(
++        dk: &DecapsulationKey,
++        c: &Ciphertext,
++    ) -> Result<SharedSecret, UnknownCryptoError> {
++        dk.decap(c)
++    }
++}
+diff --git a/src/hazardous/kem/ml_kem/mod.rs b/src/hazardous/kem/ml_kem/mod.rs
+new file mode 100644
+index 0000000..4f4e00c
+--- /dev/null
++++ b/src/hazardous/kem/ml_kem/mod.rs
+@@ -0,0 +1,48 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++use crate::errors::UnknownCryptoError;
++
++/// Internal implementation logic for ML-KEM.
++pub mod internal;
++
++/// ML-KEM-512 as specified in [FIPS-203](https://doi.org/10.6028/NIST.FIPS.203).
++pub mod mlkem512;
++
++/// ML-KEM-768 as specified in [FIPS-203](https://doi.org/10.6028/NIST.FIPS.203).
++pub mod mlkem768;
++
++/// ML-KEM-1024 as specified in [FIPS-203](https://doi.org/10.6028/NIST.FIPS.203).
++pub mod mlkem1024;
++
++construct_secret_key! {
++    /// A type to represent the `d||z` seed used by ML-KEM to produce
++    /// a decapsulation key and its corresponding encapsulation key.
++    ///
++    /// It it crucial for the security of ML-KEM that these be generated
++    /// using a CSPRNG.
++    ///
++    /// # Errors:
++    /// An error will be returned if:
++    /// - `slice` is not 64 bytes.
++    (Seed, test_ml_kem_seed, 64, 64, 64)
++}
+diff --git a/src/hazardous/kem/mod.rs b/src/hazardous/kem/mod.rs
+index 0511297..2034021 100644
+--- a/src/hazardous/kem/mod.rs
++++ b/src/hazardous/kem/mod.rs
+@@ -23,3 +23,10 @@
+ #[cfg(feature = "safe_api")]
+ /// DHKEM(X25519, HKDF-SHA256) as specified in HPKE [RFC 9180](https://www.rfc-editor.org/rfc/rfc9180.html).
+ pub mod x25519_hkdf_sha256;
++
++/// ML-KEM as specified in [FIPS-203](https://doi.org/10.6028/NIST.FIPS.203).
++mod ml_kem;
++
++pub use ml_kem::mlkem1024;
++pub use ml_kem::mlkem512;
++pub use ml_kem::mlkem768;
+diff --git a/src/test_framework/kem_interface.rs b/src/test_framework/kem_interface.rs
+new file mode 100644
+index 0000000..bb8333c
+--- /dev/null
++++ b/src/test_framework/kem_interface.rs
+@@ -0,0 +1,107 @@
++// MIT License
++
++// Copyright (c) 2025 The orion Developers
++
++// Permission is hereby granted, free of charge, to any person obtaining a copy
++// of this software and associated documentation files (the "Software"), to deal
++// in the Software without restriction, including without limitation the rights
++// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++// copies of the Software, and to permit persons to whom the Software is
++// furnished to do so, subject to the following conditions:
++
++// The above copyright notice and this permission notice shall be included in
++// all copies or substantial portions of the Software.
++
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++// SOFTWARE.
++
++use crate::errors::UnknownCryptoError;
++use core::marker::PhantomData;
++
++pub trait TestableKem<K: PartialEq, C: PartialEq + AsRef<[u8]>> {
++    fn keygen(seed: &[u8]) -> Result<(Vec<u8>, Vec<u8>), UnknownCryptoError>;
++
++    fn parse_encap_key(ek: &[u8]) -> Result<(), UnknownCryptoError>;
++
++    fn parse_decap_key(dk: &[u8]) -> Result<(), UnknownCryptoError>;
++
++    fn ciphertext_from_bytes(b: &[u8]) -> Result<C, UnknownCryptoError>;
++
++    fn encap(ek: &[u8]) -> Result<(K, C), UnknownCryptoError>;
++
++    fn decap(dk: &[u8], c: &C) -> Result<K, UnknownCryptoError>;
++}
++
++pub struct KemTester<T, K, C> {
++    _kem: PhantomData<T>,
++    _return_type_k: PhantomData<K>,
++    _return_type_c: PhantomData<C>,
++}
++
++impl<T, K, C> KemTester<T, K, C>
++where
++    T: TestableKem<K, C>,
++    K: PartialEq + core::fmt::Debug,
++    C: PartialEq + core::fmt::Debug + AsRef<[u8]>,
++{
++    pub fn run_all_tests(seed: &[u8]) {
++        Self::keygen_encap_decap_rountrip(seed);
++        Self::decap_wrong_key_implicit_reject(seed);
++        Self::encap_twice_then_decap(seed);
++        Self::decap_wrong_cipertext_implicit_reject(seed);
++    }
++
++    fn keygen_encap_decap_rountrip(seed: &[u8]) {
++        let (ek1, dk1) = T::keygen(seed).unwrap();
++
++        for _ in 0..100 {
++            let (k, c) = T::encap(&ek1).unwrap();
++            let k_prime = T::decap(&dk1, &c).unwrap();
++
++            assert_eq!(k, k_prime);
++        }
++    }
++
++    fn decap_wrong_key_implicit_reject(seed: &[u8]) {
++        let (ek1, _) = T::keygen(seed).unwrap();
++
++        let mut seed_mod = seed.to_vec();
++        seed_mod[0] ^= 1;
++        let (_, dk2) = T::keygen(&seed_mod).unwrap();
++
++        let (k, c) = T::encap(&ek1).unwrap();
++        let k_prime = T::decap(&dk2, &c).unwrap();
++        assert_ne!(k, k_prime);
++    }
++
++    fn decap_wrong_cipertext_implicit_reject(seed: &[u8]) {
++        let (ek1, dk1) = T::keygen(seed).unwrap();
++
++        let (k, c) = T::encap(&ek1).unwrap();
++        let mut c_mod = c.as_ref().to_vec();
++        c_mod[0] ^= 1;
++
++        let k_prime = T::decap(&dk1, &T::ciphertext_from_bytes(&c_mod).unwrap()).unwrap();
++        assert_ne!(k, k_prime);
++    }
++
++    fn encap_twice_then_decap(seed: &[u8]) {
++        let (ek1, dk1) = T::keygen(seed).unwrap();
++        let (k1, c1) = T::encap(&ek1).unwrap();
++        let (k2, c2) = T::encap(&ek1).unwrap();
++        assert_ne!(k1, k2);
++        assert_ne!(c1, c2);
++
++        let k1_prime = T::decap(&dk1, &c1).unwrap();
++        let k2_prime = T::decap(&dk1, &c2).unwrap();
++        assert_ne!(k1_prime, k2_prime);
++        // Repeat decap() to ensure the's no bad internal state-management.
++        assert_eq!(k1_prime, T::decap(&dk1, &c1).unwrap());
++        assert_eq!(k2_prime, T::decap(&dk1, &c2).unwrap());
++    }
++}
+diff --git a/src/test_framework/mod.rs b/src/test_framework/mod.rs
+index 1b758f2..bd443fc 100644
+--- a/src/test_framework/mod.rs
++++ b/src/test_framework/mod.rs
+@@ -31,3 +31,7 @@ pub mod aead_interface;
+ 
+ /// Tests for stream ciphers such as `chacha20`.
+ pub mod streamcipher_interface;
++
++#[cfg(feature = "safe_api")]
++/// Tests for KEMs such as `mlkem`.
++pub mod kem_interface;

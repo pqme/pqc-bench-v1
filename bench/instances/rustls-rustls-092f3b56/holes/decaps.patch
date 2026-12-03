@@ -1,0 +1,27 @@
+diff --git a/rustls-post-quantum/src/lib.rs b/rustls-post-quantum/src/lib.rs
+index 9453c43..9bb4d02 100644
+--- a/rustls-post-quantum/src/lib.rs
++++ b/rustls-post-quantum/src/lib.rs
+@@ -133,21 +133,7 @@ struct Active {
+ 
+ impl ActiveKeyExchange for Active {
+     fn complete(self: Box<Self>, peer_pub_key: &[u8]) -> Result<SharedSecret, Error> {
+-        let ciphertext = match ReceivedCiphertext::new(peer_pub_key) {
+-            Some(ct) => ct,
+-            None => {
+-                return Err(INVALID_KEY_SHARE);
+-            }
+-        };
+-
+-        let combined = CombinedSecret::combine(
+-            self.x25519
+-                .complete(ciphertext.x25519)?,
+-            self.decap_key
+-                .decapsulate(ciphertext.kyber.into())
+-                .map_err(|_| INVALID_KEY_SHARE)?,
+-        );
+-        Ok(SharedSecret::from(&combined.0[..]))
++        Err(Error::General("unimplemented".into()))
+     }
+ 
+     fn pub_key(&self) -> &[u8] {

@@ -1,0 +1,15 @@
+diff --git a/infra/conf/transport_internet.go b/infra/conf/transport_internet.go
+index b384193..6a8bf0c 100644
+--- a/infra/conf/transport_internet.go
++++ b/infra/conf/transport_internet.go
+@@ -655,7 +655,9 @@ func (c *REALITYConfig) Build() (proto.Message, error) {
+ 		if _, err = hex.Decode(config.ShortId, []byte(c.ShortId)); err != nil {
+ 			return nil, errors.New(`invalid "shortId": `, c.ShortId)
+ 		}
++		if config.Mldsa65Verify, err = base64.RawURLEncoding.DecodeString(c.Mldsa65Verify); err != nil || len(config.Mldsa65Verify) != 1952 {
++			return nil, errors.New(`invalid "mldsa65Verify": `, c.Mldsa65Verify)
++		}
+-		return nil, errors.New("unimplemented")
+ 		if c.SpiderX == "" {
+ 			c.SpiderX = "/"
+ 		}

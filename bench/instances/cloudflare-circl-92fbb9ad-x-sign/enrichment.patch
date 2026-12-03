@@ -1,0 +1,54 @@
+diff --git a/sign/slhdsa/pqcbench_sign_test.go b/sign/slhdsa/pqcbench_sign_test.go
+new file mode 100644
+index 0000000..df9f4a5
+--- /dev/null
++++ b/sign/slhdsa/pqcbench_sign_test.go
+@@ -0,0 +1,48 @@
++package slhdsa
++
++import (
++	"bytes"
++	"fmt"
++	"testing"
++)
++
++// TestPqcbenchSignOnly checks the signatures of the NIST ACVP signature generation vectors byte
++// for byte. Unlike TestACVP/Sign it does not verify what it signed.
++func TestPqcbenchSignOnly(t *testing.T) {
++	inputs := new(acvpSigGenPrompt)
++	readVector(t, "testdata/sigGen_prompt.json.zip", inputs)
++	outputs := new(acvpSigGenResult)
++	readVector(t, "testdata/sigGen_results.json.zip", outputs)
++
++	for gi, group := range inputs.TestGroups {
++		t.Run(fmt.Sprintf("TgID_%v", group.TgID), func(t *testing.T) {
++			t.Parallel()
++
++			id, err := ParamIDByName(group.ParameterSet)
++			if err != nil {
++				t.Fatal(err)
++			}
++			params := id.params()
++
++			for ti, in := range group.Tests {
++				sk := &PrivateKey{ParamID: id}
++				if err := sk.UnmarshalBinary(in.Sk); err != nil {
++					t.Fatalf("TcID %v: %v", in.TcID, err)
++				}
++
++				addRand := sk.publicKey.seed
++				if !group.Deterministic {
++					addRand = in.AddRand
++				}
++
++				got, err := slhSignInternal(params, sk, in.Msg, addRand)
++				if err != nil {
++					t.Fatalf("TcID %v: %v", in.TcID, err)
++				}
++				if want := outputs.TestGroups[gi].Tests[ti].Signature; !bytes.Equal(got, want) {
++					t.Fatalf("TcID %v: the signature differs from the ACVP one", in.TcID)
++				}
++			}
++		})
++	}
++}

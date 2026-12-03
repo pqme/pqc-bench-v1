@@ -1,0 +1,17 @@
+diff --git a/asyncssh/crypto/pq.py b/asyncssh/crypto/pq.py
+index 4537319..a0e2329 100644
+--- a/asyncssh/crypto/pq.py
++++ b/asyncssh/crypto/pq.py
+@@ -71,11 +71,7 @@ class PQDH:
+     def keypair(self) -> Tuple[bytes, bytes]:
+         """Make a new key pair"""
+ 
+-        pubkey = ctypes.create_string_buffer(self.pubkey_bytes)
+-        privkey = ctypes.create_string_buffer(self.privkey_bytes)
+-        self._keypair(pubkey, privkey)
+-
+-        return pubkey.raw, privkey.raw
++        raise NotImplementedError
+ 
+     def encaps(self, pubkey: bytes) -> Tuple[bytes, bytes]:
+         """Generate a random secret and encrypt it with a public key"""

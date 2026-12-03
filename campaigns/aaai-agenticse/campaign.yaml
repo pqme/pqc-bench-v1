@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../schemas/campaign.schema.json
+description: 'Paired study for AAAI AgenticSE: 29 NIST-family PQC adoption tasks (ML-KEM, ML-DSA, SLH-DSA,
+  and draft-era Kyber and Falcon) from real upstream changes, with react x {z-ai/glm-5.3-flash, openai/gpt-6.2-sol},
+  one trial per task and model. Graded offline after a trusted, network-enabled preparation of the starting
+  tree; per-test outcomes record passed, failed and absent tests. Note: run-20261119T200712Z-dd0359 (gpt-6.2-sol)
+  recorded the pinned $5 cap but was limited to .env''s $2 by a bug fixed in 838a666; its costliest task
+  was $0.68, so no task reached either cap and the results are unaffected. glm''s round is carried over
+  from nist-parents-2026-11 (run-20261119T135017Z-158320), rescored at 7ff5513.'
+instances:
+- activeledger-activeledger-3c3d3e9d
+- android-password-store-kage-92da6434
+- apache-mina-sshd-38bb2c61
+- boazsegev-iodine-4056fcd8
+- cisco-mlspp-c3d640ce
+- cloudflare-circl-2b4626df
+- cloudflare-circl-92fbb9ad
+- digitorus-pdfsign-0ef311cc
+- filosottile-age-c6fcb530
+- golang-crypto-4465db32
+- golang-crypto-c96bba2c
+- keycloak-df76eea1
+- ngchain-ngchain-js-8cf74468
+- openssl-openssl-15e275eb
+- orion-rs-orion-4d076b86
+- orion-rs-orion-a5aafaf5
+- pyca-cryptography-437507d1
+- pyca-cryptography-f630c29e
+- ronf-asyncssh-a3a3b261
+- rpgp-rpgp-3f189cc6
+- rpgp-rpgp-57c048e8
+- rpgp-rpgp-bc21f96d
+- rustls-rustls-010aa1a4
+- rustls-rustls-092f3b56
+- simon-putty-e98615f0
+- skycoin-skywire-ca6940e6
+- sshnet-ssh-net-cb190322
+- xtls-xray-core-2ce65276
+- xtls-xray-core-9ae26f63
+agents:
+- react
+models:
+- z-ai/glm-5.3-flash
+- openai/gpt-6.2-sol
+trials: 1
+settings:
+  temperature: 0.0
+  max_output_tokens_per_turn: 16384
+  max_tool_output_bytes: 4096
+  bash_timeout_seconds: 300
+  enable_compaction: false
+  max_agent_messages: null
+  max_per_instance_tokens: null
+  max_agent_cost_usd: 5.0

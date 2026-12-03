@@ -1,0 +1,30 @@
+instance_id,languages,bucket,gold_files,gold_new_files,gold_hunks,gold_lines_added,gold_lines_removed,fail_to_pass,none_to_pass,pass_to_pass,parent_id,component,component_role,split_from_upstream,upstream_gold_commit
+activeledger-activeledger-3c3d3e9d,typescript,assisted,1,0,6,117,0,16,0,11,,,,False,3c3d3e9d732765865f1813009fa7ed02d4884c23
+android-password-store-kage-92da6434,kotlin,assisted,8,5,11,541,6,263,263,0,,,,False,92da64346932e2a52cb73cf0797fb831bafcc860
+apache-mina-sshd-38bb2c61,java,assisted,14,2,27,423,49,54,54,0,,,,False,38bb2c619dd2144627cd50316b431656abbf8593
+boazsegev-iodine-4056fcd8,c ruby,mechanical,2,0,5,223,0,16,16,4,,,,True,22f55145ebf638d03c09c43fc1e9e945f89040e2
+cisco-mlspp-c3d640ce,cpp c,assisted,3,2,3,279,0,5,5,28,,,,False,c3d640ceb9a92b95918a34d817c02190594380d4
+cloudflare-circl-2b4626df,go,native,18,4,61,1484,27,11,3,156,,,,False,2b4626dfe9750a28f5b456f0a6634fe95689364e
+cloudflare-circl-92fbb9ad,go,native,12,11,13,1848,0,281,281,206,,,,False,92fbb9ad212c3b6c5cebd44b4780002397509f18
+digitorus-pdfsign-0ef311cc,go,assisted,10,1,30,607,49,405,405,129,,,,False,0ef311cc2cf5ce5005c1b61b37ddf681b1b170b1
+filosottile-age-c6fcb530,go,assisted,15,2,39,540,91,245,232,20,,,,False,c6fcb5300c673b61ba6ca993fa48a610bc02e2a5
+golang-crypto-4465db32,go,assisted,6,2,16,214,8,541,541,0,,,,False,4465db3225a5d7b6f86e015ad0a10ab81342aca1
+golang-crypto-c96bba2c,go,assisted,1,1,1,187,0,1,1,305,,,,False,c96bba2ced58241e913463bed27fdb1f43ef21f4
+keycloak-df76eea1,java,assisted,6,2,7,142,1,80,80,0,,,,False,df76eea12e700415e89d9de879d7a73ce9f476dd
+ngchain-ngchain-js-8cf74468,typescript,assisted,9,0,19,258,59,31,31,0,,,,False,8cf74468702f444ad014d9b7bbdd6ec9fb731d75
+openssl-openssl-15e275eb,c,native,16,6,24,2290,40,2,0,16,,,,False,15e275eb3081ad358af050eb8ae4b0f37ee00e40
+orion-rs-orion-4d076b86,rust,native,15,10,16,3014,1,19,19,59,,,,False,4d076b86ac1a160b2a4601107044ca9f8963b679
+orion-rs-orion-a5aafaf5,rust,native,19,11,24,5794,1,26,26,36,,,,True,3b580e9ededacbb1d771fc10abcd617dc434b668
+pyca-cryptography-437507d1,rust python,assisted,16,4,24,619,0,28,28,1040,,,,False,437507d1edc5594dd3156144877eee3895aa75ee
+pyca-cryptography-f630c29e,rust python,assisted,15,4,22,620,0,32,32,803,,,,False,f630c29e514b5dac21a766ecf51aeb16bd6e89be
+ronf-asyncssh-a3a3b261,python,assisted,8,1,12,160,130,19,19,194,,,,False,a3a3b261a40843b65d1c0254b8c19430d0360c8b
+rpgp-rpgp-3f189cc6,rust,assisted,17,4,60,714,87,15,15,151,,,,True,a843ebf8063479ffbb6deec56ac768f8f30ea284
+rpgp-rpgp-57c048e8,rust,assisted,15,6,35,724,6,24,24,151,,,,True,a843ebf8063479ffbb6deec56ac768f8f30ea284
+rpgp-rpgp-bc21f96d,rust,assisted,19,5,57,1388,44,8,7,150,,,,True,a843ebf8063479ffbb6deec56ac768f8f30ea284
+rustls-rustls-010aa1a4,rust,mechanical,2,0,2,123,9,4,0,4,,,,False,010aa1a4e9015a569540c1b1527bb8f470113b49
+rustls-rustls-092f3b56,rust,assisted,1,0,1,224,3,7,7,0,,,,False,092f3b569a36bb5754a53cfac0009e7efcf0850d
+simon-putty-e98615f0,c,native,13,4,19,1875,415,41,0,85,,,,False,e98615f0ba2d20607b13169e4dd9966da082139c
+skycoin-skywire-ca6940e6,go,redesign,2,1,4,227,5,29,29,0,,,,False,ca6940e6c6d6cba1425915e1c1d0030ce489b92c
+sshnet-ssh-net-cb190322,csharp,assisted,7,3,9,331,2,1,0,33,,,,True,7e71bb419275d4d97599c8e356359c348457907b
+xtls-xray-core-2ce65276,go,redesign,18,5,46,1146,108,50,39,83,,,,True,2f0596840cd25cb35c6149cecfe1f3bb791a4eaa
+xtls-xray-core-9ae26f63,go,assisted,7,1,19,180,77,14,14,52,,,,True,446315cf1f2f54a8a58e0153eecd45a5500ef553

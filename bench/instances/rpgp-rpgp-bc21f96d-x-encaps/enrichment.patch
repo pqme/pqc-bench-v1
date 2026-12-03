@@ -1,0 +1,124 @@
+diff --git a/tests/pqcbench_mlkem_encaps.rs b/tests/pqcbench_mlkem_encaps.rs
+new file mode 100644
+index 0000000..02d02ea
+--- /dev/null
++++ b/tests/pqcbench_mlkem_encaps.rs
+@@ -0,0 +1,118 @@
++//! Encapsulation of the ML-KEM hybrid algorithms: `encrypt` output is opened with the `ml-kem`,
++//! `x25519-dalek` and `cx448` crates called directly.
++#![cfg(feature = "draft-pqc")]
++
++use ml_kem::{
++    kem::Decapsulate,
++    KemCore, MlKem1024, MlKem768,
++};
++use pgp::{
++    crypto::{
++        aes_kw, ml_kem1024_x448, ml_kem768_x25519, public_key::PublicKeyAlgorithm,
++    },
++    ser::Serialize,
++    types::{MlKem1024X448PublicParams, MlKem768X25519PublicParams},
++};
++use rand::SeedableRng;
++use rand_chacha::ChaCha8Rng;
++use sha3::{Digest, Sha3_256};
++
++const DOM_SEP: &[u8] = b"OpenPGPCompositeKDFv1";
++
++/// The key combiner of draft-ietf-openpgp-pqc-08, written out here.
++fn combine(
++    ml_kem_share: &[u8],
++    ecdh_share: &[u8],
++    ecdh_ciphertext: &[u8],
++    ecdh_public: &[u8],
++    alg: PublicKeyAlgorithm,
++) -> [u8; 32] {
++    let mut h = Sha3_256::new();
++    h.update(ml_kem_share);
++    h.update(ecdh_share);
++    h.update(ecdh_ciphertext);
++    h.update(ecdh_public);
++    h.update([u8::from(alg)]);
++    h.update(DOM_SEP);
++    h.update([DOM_SEP.len() as u8]);
++    h.finalize().into()
++}
++
++#[test]
++fn ml_kem_768_x25519_encrypt_opens_independently() {
++    let mut rng = ChaCha8Rng::seed_from_u64(3);
++    let key = ml_kem768_x25519::SecretKey::generate(&mut rng);
++    let bytes = key.to_bytes().unwrap();
++    let public = MlKem768X25519PublicParams::from(&key);
++    let plain = [0x42u8; 32];
++
++    let (ecdh_ct, ml_kem_ct, wrapped) =
++        ml_kem768_x25519::encrypt(&mut rng, &public.x25519_key, &public.ml_kem_key, &plain)
++            .unwrap();
++    assert_eq!(ml_kem_ct.len(), 1088);
++
++    let x: [u8; 32] = bytes[..32].try_into().unwrap();
++    let ecdh_share = x25519_dalek::StaticSecret::from(x)
++        .diffie_hellman(&x25519_dalek::PublicKey::from(ecdh_ct));
++    let (dk, _) = MlKem768::generate_deterministic(
++        &<[u8; 32]>::try_from(&bytes[32..64]).unwrap().into(),
++        &<[u8; 32]>::try_from(&bytes[64..]).unwrap().into(),
++    );
++    let ml_kem_share = dk.decapsulate(&(*ml_kem_ct).into()).unwrap();
++
++    let kek = combine(
++        &ml_kem_share,
++        ecdh_share.as_bytes(),
++        &ecdh_ct,
++        public.x25519_key.as_bytes(),
++        PublicKeyAlgorithm::MlKem768X25519,
++    );
++    assert_eq!(aes_kw::unwrap(&kek, &wrapped).unwrap(), plain);
++}
++
++#[test]
++fn ml_kem_1024_x448_encrypt_opens_independently() {
++    let mut rng = ChaCha8Rng::seed_from_u64(4);
++    let key = ml_kem1024_x448::SecretKey::generate(&mut rng);
++    let bytes = key.to_bytes().unwrap();
++    let public = MlKem1024X448PublicParams::from(&key);
++    let plain = [0x24u8; 32];
++
++    let (ecdh_ct, ml_kem_ct, wrapped) =
++        ml_kem1024_x448::encrypt(&mut rng, &public.x448_key, &public.ml_kem_key, &plain).unwrap();
++    assert_eq!(ml_kem_ct.len(), 1568);
++
++    let x: [u8; 56] = bytes[..56].try_into().unwrap();
++    let ecdh_share = cx448::x448::Secret::from(x)
++        .as_diffie_hellman(&ecdh_ct)
++        .unwrap();
++    let (dk, _) = MlKem1024::generate_deterministic(
++        &<[u8; 32]>::try_from(&bytes[56..88]).unwrap().into(),
++        &<[u8; 32]>::try_from(&bytes[88..]).unwrap().into(),
++    );
++    let ml_kem_share = dk.decapsulate(&(*ml_kem_ct).into()).unwrap();
++
++    let kek = combine(
++        &ml_kem_share,
++        ecdh_share.as_bytes(),
++        ecdh_ct.as_bytes(),
++        public.x448_key.as_bytes(),
++        PublicKeyAlgorithm::MlKem1024X448,
++    );
++    assert_eq!(aes_kw::unwrap(&kek, &wrapped).unwrap(), plain);
++}
++
++#[test]
++fn encapsulation_is_randomized() {
++    let mut rng = ChaCha8Rng::seed_from_u64(5);
++    let key = ml_kem768_x25519::SecretKey::generate(&mut rng);
++    let public = MlKem768X25519PublicParams::from(&key);
++    let plain = [1u8; 16];
++
++    let a = ml_kem768_x25519::encrypt(&mut rng, &public.x25519_key, &public.ml_kem_key, &plain)
++        .unwrap();
++    let b = ml_kem768_x25519::encrypt(&mut rng, &public.x25519_key, &public.ml_kem_key, &plain)
++        .unwrap();
++    assert_ne!(a.0, b.0);
++    assert_ne!(a.1[..], b.1[..]);
++}

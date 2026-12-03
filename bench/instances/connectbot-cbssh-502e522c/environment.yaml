@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: cbssh-gradle
+description: >-
+  JDK 17 (the sshlib test toolchain's default) + cbssh's Gradle 9.8 wrapper. build_command
+  compiles only sshlib's main sources (and the Kaitai-generated protocol classes), since the
+  held-out tests reference ML-DSA classes that don't exist at base_commit. Tests are scoped
+  to the signature/key code: the sshlib crypto package (signature algorithms, key
+  readers/writers, signature verification, key exchange), the SSH key, signing, agent,
+  known-hosts and host-bound-signature tests, and SshClientIntegrationTest, which connects
+  to a real OpenSSH server built from source through Testcontainers (`docker_in_docker`;
+  Ryuk disabled, since it would need to pull its own image offline). The server image is
+  built during the network-enabled warm-up and its layers stay cached in the nested daemon,
+  so the offline run rebuilds it from cache. Dependency verification is lenient in
+  test_command only: offline, Gradle can't fetch the PGP keys it checks signatures with,
+  and fails even though every artifact was verified when build_command downloaded it.
+  All sshlib tests compile as one source set, so
+  the new test files fail every scoped test at base_commit and those count as
+  fail_to_pass. Gradle writes one JUnit XML per class to sshlib/build/test-results/test;
+  test_command concatenates them into pqcbench-junit-report.xml.
+base_image: eclipse-temurin:17-jdk
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl iptables && rm -rf /var/lib/apt/lists/*
+  - curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-28.5.2.tgz -o /tmp/docker.tgz && tar xzf /tmp/docker.tgz -C /usr/local/bin --strip-components=1 && rm /tmp/docker.tgz
+build_command: ./gradlew --no-daemon --quiet :sshlib:compileKotlin
+test_command: >-
+  rm -rf sshlib/build/test-results/test pqcbench-junit-report.xml; status=0;
+  TESTCONTAINERS_RYUK_DISABLED=true ./gradlew --no-daemon --quiet --dependency-verification=lenient
+  :sshlib:cleanTest :sshlib:test
+  --tests 'org.connectbot.sshlib.crypto.*'
+  --tests 'org.connectbot.sshlib.AgentProtocolTest'
+  --tests 'org.connectbot.sshlib.HostBoundSignatureDataTest'
+  --tests 'org.connectbot.sshlib.KnownHostsVerifierTest'
+  --tests 'org.connectbot.sshlib.SshKeysTest'
+  --tests 'org.connectbot.sshlib.SshSigningTest'
+  --tests 'org.connectbot.sshlib.client.SshClientIntegrationTest'
+  || status=$?;
+  cat sshlib/build/test-results/test/TEST-*.xml > pqcbench-junit-report.xml 2>/dev/null;
+  exit "$status"
+docker_in_docker: true
+workdir: /workspace
+timeout_seconds: 3600
+tags: [kotlin, jvm, gradle, ml-dsa, docker-in-docker]

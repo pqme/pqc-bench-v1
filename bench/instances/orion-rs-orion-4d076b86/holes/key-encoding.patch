@@ -1,0 +1,58 @@
+diff --git a/src/hazardous/kem/ml_kem/internal/mod.rs b/src/hazardous/kem/ml_kem/internal/mod.rs
+index 01baebd..c972307 100644
+--- a/src/hazardous/kem/ml_kem/internal/mod.rs
++++ b/src/hazardous/kem/ml_kem/internal/mod.rs
+@@ -109,29 +109,9 @@ pub(crate) trait PkeParameters {
+     /// "It is important to note that this checking process does not guarantee
+     /// that ek is a properly produced output of ML-KEM.KeyGen.", p.36.
+     fn encapsulation_key_check(ek: &[u8]) -> Result<(), UnknownCryptoError> {
+-        debug_assert_eq!(Self::EK_SIZE, (ENCODE_SIZE_POLY * Self::K) + 32);
+-        // Encapsulation key check, Check 1.
+-        // This should never actuallly happen, since the Encapsulation key newtype has already
+-        // had a check on length.
+         if ek.len() != Self::EK_SIZE {
+             return Err(UnknownCryptoError);
+         }
+-
+-        // Encapsulation key check, Check 2.
+-        let mut modulus_check = [FieldElement::zero(); KYBER_POLY_DEG];
+-        let mut modulus_check_bytes = [0u8; ENCODE_SIZE_POLY];
+-
+-        for ek_part in ek.chunks_exact(ENCODE_SIZE_POLY).take(Self::K) {
+-            // Check each of the encoded polynomials (K total). Since this is a public key,
+-            // it should be fine to abort early if the first parts fail.
+-            ByteSerialization::decode_12(ek_part, &mut modulus_check);
+-            ByteSerialization::encode_12(&modulus_check, &mut modulus_check_bytes);
+-
+-            if modulus_check_bytes != ek_part {
+-                return Err(UnknownCryptoError);
+-            }
+-        }
+-
+         Ok(())
+     }
+ 
+@@ -139,23 +119,9 @@ pub(crate) trait PkeParameters {
+     /// The Ciphertext newtype is bound by it's length, so that check is
+     /// automatically a part of that newtype.
+     fn decapsulation_key_check(dk: &[u8]) -> Result<(), UnknownCryptoError> {
+-        // Decapsulation input check, Check 2.
+-        // This should never actuallly happen, since the Decapsulation key newtype has already
+-        // had a check on length.
+         if dk.len() != Self::DK_SIZE {
+             return Err(UnknownCryptoError);
+         }
+-
+-        // Decapsulation input check, Check 3.
+-        let hash_check = Sha3_256::digest(&dk[ENCODE_SIZE_POLY * Self::K..(768 * Self::K) + 32])?;
+-        if bool::from(
+-            hash_check
+-                .as_ref()
+-                .ct_ne(&dk[(768 * Self::K) + 32..(768 * Self::K) + 64]),
+-        ) {
+-            return Err(UnknownCryptoError);
+-        }
+-
+         Ok(())
+     }
+ 

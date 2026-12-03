@@ -1,0 +1,66 @@
+diff --git a/pqcbench_encaps_test.go b/pqcbench_encaps_test.go
+new file mode 100644
+index 0000000..6753f68
+--- /dev/null
++++ b/pqcbench_encaps_test.go
+@@ -0,0 +1,60 @@
++// Copyright 2025 The age Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++package age
++
++import (
++	"bytes"
++	"testing"
++
++	"filippo.io/age/internal/format"
++	"filippo.io/hpke"
++)
++
++func TestPqcbenchHybridWrap(t *testing.T) {
++	k, err := hpke.MLKEM768X25519().GenerateKey()
++	if err != nil {
++		t.Fatal(err)
++	}
++	r := &HybridRecipient{pk: k.PublicKey()}
++	fileKey := []byte("sixteen byte key")
++
++	stanzas, labels, err := r.WrapWithLabels(fileKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(labels) != 1 || labels[0] != "postquantum" {
++		t.Errorf("labels = %q, want [postquantum]", labels)
++	}
++	if len(stanzas) != 1 {
++		t.Fatalf("got %d stanzas, want 1", len(stanzas))
++	}
++	s := stanzas[0]
++	if s.Type != "mlkem768x25519" || len(s.Args) != 1 {
++		t.Fatalf("unexpected stanza %q %q", s.Type, s.Args)
++	}
++
++	// Open it with HPKE directly, not with the identity.
++	enc, err := format.DecodeString(s.Args[0])
++	if err != nil {
++		t.Fatal(err)
++	}
++	h, err := hpke.NewRecipient(enc, k, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte(pqLabel))
++	if err != nil {
++		t.Fatal(err)
++	}
++	got, err := h.Open(nil, s.Body)
++	if err != nil || !bytes.Equal(got, fileKey) {
++		t.Errorf("the stanza does not open to the file key: %q, %v", got, err)
++	}
++
++	// Each wrap uses fresh randomness.
++	again, err := r.Wrap(fileKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if again[0].Args[0] == s.Args[0] {
++		t.Error("two wraps produced the same encapsulation")
++	}
++}

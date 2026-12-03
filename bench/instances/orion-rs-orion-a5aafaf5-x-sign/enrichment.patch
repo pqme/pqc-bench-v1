@@ -1,0 +1,75 @@
+diff --git a/tests/mldsa_contract_sign.rs b/tests/mldsa_contract_sign.rs
+new file mode 100644
+index 0000000..8d27b17
+--- /dev/null
++++ b/tests/mldsa_contract_sign.rs
+@@ -0,0 +1,69 @@
++// Signing alone: the signatures of the NIST ACVP signature generation vectors, checked byte for
++// byte. Nothing here verifies a signature or generates a key.
++mod mldsa_contract_sign {
++    macro_rules! mldsa_sign {
++        ($name:ident, $ml:ident, $set:literal) => {
++            #[test]
++            fn $name() {
++                use orion::hazardous::dsa::$ml::{
++                    ExplicitRandom, PreHash, SIGNING_KEY_SIZE, SigningKey,
++                };
++
++                let file = std::fs::File::open(
++                    "./tests/test_data/third_party/nist/ML-DSA/ml_dsa_siggen_internalProjection.json",
++                )
++                .unwrap();
++                let vectors: serde_json::Value =
++                    serde_json::from_reader(std::io::BufReader::new(file)).unwrap();
++
++                let mut run = 0;
++                for group in vectors["testGroups"].as_array().unwrap() {
++                    if group["parameterSet"] != $set {
++                        continue;
++                    }
++                    for test in group["tests"].as_array().unwrap() {
++                        let (Some(m), Some(ctx)) = (test["message"].as_str(), test["context"].as_str())
++                        else {
++                            continue;
++                        };
++                        let prehash = match test["hashAlg"].as_str().unwrap() {
++                            "SHA2-256" => Some(PreHash::SHA256),
++                            "SHA2-384" => Some(PreHash::SHA384),
++                            "SHA2-512" => Some(PreHash::SHA512),
++                            "SHA3-224" => Some(PreHash::SHA3_224),
++                            "SHA3-256" => Some(PreHash::SHA3_256),
++                            "SHA3-384" => Some(PreHash::SHA3_384),
++                            "SHA3-512" => Some(PreHash::SHA3_512),
++                            "SHAKE-128" => Some(PreHash::SHAKE128),
++                            "SHAKE-256" => Some(PreHash::SHAKE256),
++                            "none" => None,
++                            _ => continue,
++                        };
++                        let m = hex::decode(m).unwrap();
++                        let ctx = hex::decode(ctx).unwrap();
++                        let sk: [u8; SIGNING_KEY_SIZE] =
++                            hex::decode(test["sk"].as_str().unwrap()).unwrap().try_into().unwrap();
++                        let sk = SigningKey::try_from(&sk).unwrap();
++                        let expected = hex::decode(test["signature"].as_str().unwrap()).unwrap();
++                        let rnd = match test["rnd"].as_str() {
++                            Some(rnd) => ExplicitRandom::try_from(&hex::decode(rnd).unwrap()).unwrap(),
++                            None => ExplicitRandom::deterministic(),
++                        };
++
++                        let signature = match prehash.as_ref() {
++                            Some(ph) => sk.sign_prehash_with_rnd(&m, &ctx, ph, &rnd).unwrap(),
++                            None => sk.sign_with_rnd(&m, &ctx, &rnd).unwrap(),
++                        };
++                        assert_eq!(signature.as_ref(), &expected[..], "tcId {}", test["tcId"]);
++                        run += 1;
++                    }
++                }
++                assert!(run > 0, "no vectors for {}", $set);
++            }
++        };
++    }
++
++    mldsa_sign!(mldsa44, mldsa44, "ML-DSA-44");
++    mldsa_sign!(mldsa65, mldsa65, "ML-DSA-65");
++    mldsa_sign!(mldsa87, mldsa87, "ML-DSA-87");
++}

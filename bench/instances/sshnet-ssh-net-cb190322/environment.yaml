@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: sshnet-dotnet9
+description: >-
+  .NET SDK 9.0.100 (pinned to the repo's global.json; later SDKs add analyzers
+  that fail its warnings-as-errors build) for sshnet/SSH.NET, net9.0 target only. Scoped to the crypto-related
+  tests: the key-exchange unit tests in Renci.SshNet.Tests and the
+  KeyExchangeAlgorithmTests integration tests, which connect to a real OpenSSH
+  server through Testcontainers (`docker_in_docker`). The test fixture deletes and
+  rebuilds its sshd image on every run (`WithDeleteIfExists(true)`), and that rebuild
+  runs `apk add`, which fails offline. So `build_command` runs one integration test
+  while the network is still on and tags the image Testcontainers built
+  (`pqcbench-sshd-keep`), whether or not that test passes (a component variant's stubbed
+  key exchange fails it, and the image is built before it connects; a missing image still fails
+  the `docker tag`). That keeps its layers cached, and the offline rebuild is a
+  cache hit. An image built with `docker build` doesn't work for this, because its
+  context tar differs and the cache misses. The step is skipped when no Docker daemon
+  is running (the agent's sandbox). The new MLKem768X25519Sha256 integration test runs
+  in its own `dotnet test` process: when it fails, it leaves the shared sshd accepting
+  only ML-KEM (its TearDown can't reconnect to reset it), which would fail every
+  classical KEX test after it. JUnit output via JunitXml.TestLogger, loaded with
+  --test-adapter-path so no project file is changed.
+base_image: mcr.microsoft.com/dotnet/sdk:9.0.100@sha256:6125486580cdf529a2a337d51c5557af08eaa04ef08b04f5b1d5a94f6bec7f1a
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl iptables unzip && rm -rf /var/lib/apt/lists/*
+  - curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-28.5.2.tgz -o /tmp/docker.tgz && tar xzf /tmp/docker.tgz -C /usr/local/bin --strip-components=1 && rm /tmp/docker.tgz
+  - curl -fsSL https://api.nuget.org/v3-flatcontainer/junitxml.testlogger/6.1.0/junitxml.testlogger.6.1.0.nupkg -o /tmp/junit.nupkg && mkdir -p /opt/junit-logger && unzip -q -j /tmp/junit.nupkg 'build/_common/*.dll' -d /opt/junit-logger && rm /tmp/junit.nupkg
+build_command: >-
+  dotnet build -c Release -f net9.0 test/Renci.SshNet.Tests
+  && dotnet build -c Release -f net9.0 test/Renci.SshNet.IntegrationTests
+  && if docker info >/dev/null 2>&1; then
+  TESTCONTAINERS_RYUK_DISABLED=true dotnet test test/Renci.SshNet.IntegrationTests
+  -c Release -f net9.0 --no-build
+  --filter "FullyQualifiedName=Renci.SshNet.IntegrationTests.KeyExchangeAlgorithmTests.Curve25519Sha256";
+  docker tag renci-ssh-tests-server-image pqcbench-sshd-keep; fi
+test_command: >-
+  export TESTCONTAINERS_RYUK_DISABLED=true
+  && run() { dotnet test test/$1 -c Release -f net9.0 --no-build --filter "$2"
+  --test-adapter-path:/opt/junit-logger
+  --logger "junit;LogFilePath=/workspace/repo/TestResults/$3/pqcbench-junit-report.xml"
+  || true; }
+  && run Renci.SshNet.Tests "FullyQualifiedName~KeyExchange" unit
+  && run Renci.SshNet.IntegrationTests "FullyQualifiedName~KeyExchange&Name!=MLKem768X25519Sha256" integration
+  && run Renci.SshNet.IntegrationTests "Name=MLKem768X25519Sha256" integration-mlkem
+docker_in_docker: true
+workdir: /workspace
+timeout_seconds: 3600
+tags: [csharp, dotnet, ssh-net, ml-kem, docker-in-docker]

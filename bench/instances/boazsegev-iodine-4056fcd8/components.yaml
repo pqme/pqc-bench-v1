@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The Ruby binding of the hybrid key pair generation: `Iodine::Base::Crypto::X25519MLKEM768.keypair`
+      (`iodine_crypto_x25519mlkem768_keypair` in `ext/iodine/iodine_crypto.h`). It returns a new
+      2432-byte secret key and 1216-byte public key as strings (the ML-KEM-768 keys with the X25519 key
+      pair after them), and raises when generation fails.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The Ruby binding of the hybrid encapsulation: `Iodine::Base::Crypto::X25519MLKEM768.encapsulate`
+      (`iodine_crypto_x25519mlkem768_encapsulate`). Given the `public_key:` argument (1216 bytes, else an
+      `ArgumentError`; required) it returns the 1120-byte ciphertext and the 64-byte shared secret (the
+      ML-KEM-768 secret followed by the X25519 secret), and raises when encapsulation fails.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The Ruby binding of the hybrid decapsulation: `Iodine::Base::Crypto::X25519MLKEM768.decapsulate`
+      (`iodine_crypto_x25519mlkem768_decapsulate`). Given the `ciphertext:` (1120 bytes) and
+      `secret_key:` (2432 bytes) arguments, both required and each of the right length else an
+      `ArgumentError`, it returns the 64-byte shared secret, and raises when decapsulation fails (for
+      example for a low-order X25519 point).
+    hole_patch_path: holes/decaps.patch

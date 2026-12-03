@@ -1,0 +1,118 @@
+diff --git a/kem/mlkem/own_encaps_test.go b/kem/mlkem/own_encaps_test.go
+new file mode 100644
+index 0000000..e3e2017
+--- /dev/null
++++ b/kem/mlkem/own_encaps_test.go
+@@ -0,0 +1,62 @@
++package mlkem
++
++import (
++	"bytes"
++	"encoding/json"
++	"testing"
++
++	"github.com/cloudflare/circl/kem/schemes"
++)
++
++// Encapsulation is checked on the ACVP encapDecap AFT vectors alone (a public key and the
++// randomness m give the ciphertext and the shared secret), so this does not depend on key
++// derivation or on decapsulation.
++func TestOwnEncapsMatchesTheACVPVectors(t *testing.T) {
++	prompt, results := ownReadACVP(t, "encapDecap")
++	n := 0
++	for _, rawGroup := range prompt {
++		var group struct {
++			ParameterSet string `json:"parameterSet"`
++			TestType     string `json:"testType"`
++			Tests        []struct {
++				TcID int      `json:"tcId"`
++				Ek   HexBytes `json:"ek"`
++				M    HexBytes `json:"m"`
++			}
++		}
++		if err := json.Unmarshal(rawGroup, &group); err != nil {
++			t.Fatal(err)
++		}
++		if group.TestType != "AFT" {
++			continue
++		}
++		scheme := schemes.ByName(group.ParameterSet)
++		if scheme == nil {
++			t.Fatalf("No such scheme: %s", group.ParameterSet)
++		}
++		for _, test := range group.Tests {
++			var want struct {
++				C HexBytes `json:"c"`
++				K HexBytes `json:"k"`
++			}
++			if err := json.Unmarshal(results[test.TcID], &want); err != nil {
++				t.Fatal(err)
++			}
++			ek, err := scheme.UnmarshalBinaryPublicKey(test.Ek)
++			if err != nil {
++				t.Fatal(err)
++			}
++			ct, ss, err := scheme.EncapsulateDeterministically(ek, test.M)
++			if err != nil {
++				t.Fatal(err)
++			}
++			if !bytes.Equal(ct, want.C) || !bytes.Equal(ss, want.K) {
++				t.Fatalf("%s tc=%d: encapsulation differs from the ACVP result", group.ParameterSet, test.TcID)
++			}
++			n++
++		}
++	}
++	if n == 0 {
++		t.Fatal("no vectors were read")
++	}
++}
+diff --git a/kem/mlkem/own_helpers_test.go b/kem/mlkem/own_helpers_test.go
+new file mode 100644
+index 0000000..cccd6bf
+--- /dev/null
++++ b/kem/mlkem/own_helpers_test.go
+@@ -0,0 +1,44 @@
++package mlkem
++
++import (
++	"encoding/json"
++	"testing"
++)
++
++// ownReadACVP returns the prompt's test groups and the expected results by test id, for
++// one of the ACVP sets under testdata ("keyGen" or "encapDecap"). The helpers it uses
++// (readGzip, HexBytes) are those of acvp_test.go.
++func ownReadACVP(t *testing.T, sub string) ([]json.RawMessage, map[int]json.RawMessage) {
++	t.Helper()
++	var prompt, results struct {
++		TestGroups []json.RawMessage `json:"testGroups"`
++	}
++	for file, into := range map[string]any{"prompt": &prompt, "expectedResults": &results} {
++		buf, err := readGzip("testdata/ML-KEM-" + sub + "-FIPS203/" + file + ".json.gz")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := json.Unmarshal(buf, into); err != nil {
++			t.Fatal(err)
++		}
++	}
++	byID := make(map[int]json.RawMessage)
++	for _, rawGroup := range results.TestGroups {
++		var group struct {
++			Tests []json.RawMessage `json:"tests"`
++		}
++		if err := json.Unmarshal(rawGroup, &group); err != nil {
++			t.Fatal(err)
++		}
++		for _, rawTest := range group.Tests {
++			var id struct {
++				TcID int `json:"tcId"`
++			}
++			if err := json.Unmarshal(rawTest, &id); err != nil {
++				t.Fatal(err)
++			}
++			byID[id.TcID] = rawTest
++		}
++	}
++	return prompt.TestGroups, byID
++}

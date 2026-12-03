@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-KEM key derivation from a seed (FIPS 203 Algorithm 13): `NewKeyFromSeed` of the
+      generated `kem/mlkem` packages, whose source is `kem/kyber/templates/pkg.templ.go`, and
+      `NewKeyFromSeedMLKEM` of the `pke/kyber` packages (`pke/kyber/templates/pkg.templ.go`). The
+      keys derived from a seed must be ML-KEM's, not Kyber round 3's.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The ML-KEM encapsulation (FIPS 203 Algorithm 17): `EncapsulateTo` of the generated
+      `kem/mlkem` packages, whose source is `kem/kyber/templates/pkg.templ.go`. The ciphertext and
+      shared secret for a public key and 32 bytes of randomness must be ML-KEM's, not Kyber round
+      3's.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The ML-KEM decapsulation (FIPS 203 Algorithm 18): `DecapsulateTo` of the generated
+      `kem/mlkem` packages, whose source is `kem/kyber/templates/pkg.templ.go`. The shared secret
+      for a private key and a ciphertext must be ML-KEM's, including the secret returned for a
+      ciphertext that is not valid.
+    hole_patch_path: holes/decaps.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The check of an ML-KEM encapsulation key (FIPS 203 section 7.2): `PublicKey.Unpack` of the
+      generated `kem/mlkem` packages (`kem/kyber/templates/pkg.templ.go`) and `UnpackMLKEM` of the
+      `pke/kyber` packages (`pke/kyber/templates/pkg.templ.go` and
+      `pke/kyber/kyber512/internal/cpapke.go`, which generates the other sizes). A key that is not
+      valid is refused with `kem.ErrPubKeySize` or `kem.ErrPubKey`.
+    hole_patch_path: holes/key-encoding.patch

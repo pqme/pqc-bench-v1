@@ -1,0 +1,12 @@
+languages: []
+bucket: assisted
+crypto_change:
+  before: [ECDSA, Ed25519, RSA]
+  after: [ML-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: https://github.com/digitorus/pdfsign
+split_provenance: null
+problem_statement: Add ML-DSA PDF signing and verification, using SHA-512 as the CMS digest and /DigestMethod (RFC 9882) and rejecting any other digest for ML-DSA signers.

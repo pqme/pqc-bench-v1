@@ -1,0 +1,24 @@
+diff --git a/ext/iodine/iodine_crypto.h b/ext/iodine/iodine_crypto.h
+index a2e0abe..63fa322 100644
+--- a/ext/iodine/iodine_crypto.h
++++ b/ext/iodine/iodine_crypto.h
+@@ -1032,9 +1032,17 @@ X25519MLKEM768 Post-Quantum Hybrid Key Encapsulation
+  *   - public_key: 1216 bytes (ML-KEM-768 pk + X25519 pk)
+  */
+ FIO_SFUNC VALUE iodine_crypto_x25519mlkem768_keypair(VALUE self) {
++  uint8_t pk[1216], sk[2432];
++  int result = fio_x25519mlkem768_keypair(pk, sk);
++  if (result != 0)
++    rb_raise(rb_eRuntimeError, "Key generation failed");
++
++  VALUE secret = rb_str_new((const char *)sk, 2432);
++  VALUE public = rb_str_new((const char *)pk, 1216);
++  /* Clear secret key from stack */
++  fio_memset(sk, 0, 2432);
++  return rb_ary_new_from_args(2, secret, public);
+   (void)self;
+-  rb_raise(rb_eNotImpError, "not implemented");
+-  return Qnil;
+ }
+ 
+ /**

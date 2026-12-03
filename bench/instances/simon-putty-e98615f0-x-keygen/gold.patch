@@ -1,0 +1,101 @@
+diff --git a/crypto/mlkem.c b/crypto/mlkem.c
+index 01914a3d..2074613a 100644
+--- a/crypto/mlkem.c
++++ b/crypto/mlkem.c
+@@ -616,8 +616,78 @@ void mlkem_keygen_rho_sigma(
+     BinarySink *ek_out, BinarySink *dk_out, const mlkem_params *params,
+     const void *rho, const void *sigma, const void *z)
+ {
++    mlkem_matrix_storage storage[1];
++    mlkem_matrix a[1], s[1], e[1], t[1];
++    mlkem_matrix_alloc(storage,
++                       a, params->k, params->k,
++                       s, params->k, 1,
++                       e, params->k, 1,
++                       t, params->k, 1,
++                       (mlkem_matrix *)NULL);
++
++    /*
++     * Make a random k x k matrix A (regarded as in NTT form).
++     */
++    mlkem_matrix_from_seed(a, rho);
++
++    /*
++     * Make two column vectors s and e, with all components having
++     * small polynomial coefficients, and then convert them _into_ NTT
++     * form.
++     */
++    mlkem_matrix_poly_cbd(s, params->eta_1, sigma, 0);
++    mlkem_matrix_poly_cbd(e, params->eta_1, sigma, params->k);
++    mlkem_matrix_ntt(s);
++    mlkem_matrix_ntt(e);
++
++    /*
++     * Compute the vector t = As + e.
++     */
++    mlkem_matrix_mul(t, a, s, false);
++    mlkem_matrix_add(t, t, e);
++
++    /*
++     * The encryption key is the vector t, plus the random seed rho
++     * from which anyone can reconstruct the matrix A.
++     */
++    unsigned char ek[1568];
++    mlkem_byte_encode_lossless(ek, t->data, params->k);
++    memcpy(ek + 384 * params->k, rho, 32);
++    size_t eklen = 384 * params->k + 32;
++    put_data(ek_out, ek, eklen);
++
++    /*
++     * The decryption key (for the internal "K-PKE" public-key system)
++     * is the vector s.
++     */
++    unsigned char dk[1536];
++    mlkem_byte_encode_lossless(dk, s->data, params->k);
++    size_t dklen = 384 * params->k;
++
++    /*
++     * The decapsulation key, for the full ML-KEM, consists of
++     *  - the decryption key as above
++     *  - the encryption key
++     *  - an extra hash of the encryption key
++     *  - the random value z used for "implicit rejection", aka
++     *    constructing a useless output value if tampering is
++     *    detected. (I think so an attacker can't tell the difference
++     *    between "I was rumbled" and "I was undetected but my attempt
++     *    didn't generate the right key">)
++     */
++    put_data(dk_out, dk, dklen);
++    put_data(dk_out, ek, eklen);
++    ssh_hash *h = ssh_hash_new(&ssh_sha3_256);
++    put_data(h, ek, eklen);
++    unsigned char ekhash[32];
++    ssh_hash_final(h, ekhash);
++    put_data(dk_out, ekhash, 32);
++    put_data(dk_out, z, 32);
++
++    mlkem_matrix_storage_free(storage);
++    smemclr(ek, sizeof(ek));
++    smemclr(ekhash, sizeof(ekhash));
++    smemclr(dk, sizeof(dk));
+-    (void)ek_out; (void)dk_out; (void)params;
+-    (void)rho; (void)sigma; (void)z;
+ }
+ 
+ /*
+@@ -629,7 +699,14 @@ void mlkem_keygen_internal(
+     BinarySink *ek, BinarySink *dk, const mlkem_params *params,
+     const void *d, const void *z)
+ {
++    /* Hash the input randomness d to make two 32-byte values rho and sigma */
++    unsigned char rho_sigma[64];
++    ssh_hash *h = ssh_hash_new(&ssh_sha3_512);
++    put_data(h, d, 32);
++    put_byte(h, params->k);
++    ssh_hash_final(h, rho_sigma);
++    mlkem_keygen_rho_sigma(ek, dk, params, rho_sigma, rho_sigma + 32, z);
++    smemclr(rho_sigma, sizeof(rho_sigma));
+-    (void)ek; (void)dk; (void)params; (void)d; (void)z;
+ }
+ 
+ /*

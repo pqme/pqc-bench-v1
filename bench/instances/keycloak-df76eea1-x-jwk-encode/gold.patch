@@ -1,0 +1,48 @@
+diff --git a/core/src/main/java/org/keycloak/jose/jwk/AKPUtils.java b/core/src/main/java/org/keycloak/jose/jwk/AKPUtils.java
+index f61fc07..e1f6fd2 100644
+--- a/core/src/main/java/org/keycloak/jose/jwk/AKPUtils.java
++++ b/core/src/main/java/org/keycloak/jose/jwk/AKPUtils.java
+@@ -38,7 +38,9 @@ public class AKPUtils {
+     }
+ 
+     public static String toEncodedPub(PublicKey publicKey, String algorithm) {
++        byte[] prefix = PREFIXES.get(algorithm);
++        byte[] keyOutWithoutPadding = removePadding(publicKey.getEncoded(), prefix.length);
++        return Base64.getUrlEncoder().withoutPadding().encodeToString(keyOutWithoutPadding);
+-        throw new UnsupportedOperationException("not implemented");
+     }
+ 
+     private static byte[] combine(byte[] first, byte[] second) {
+@@ -48,4 +50,10 @@ public class AKPUtils {
+         return c;
+     }
+ 
++    private static byte[] removePadding(byte[] bytes, int length) {
++        byte[] b = new byte[bytes.length - length];
++        System.arraycopy(bytes, length, b, 0, bytes.length - length);
++        return b;
++    }
++
+ }
+diff --git a/core/src/main/java/org/keycloak/jose/jwk/JWKBuilder.java b/core/src/main/java/org/keycloak/jose/jwk/JWKBuilder.java
+index b16291c..12ec0e5 100644
+--- a/core/src/main/java/org/keycloak/jose/jwk/JWKBuilder.java
++++ b/core/src/main/java/org/keycloak/jose/jwk/JWKBuilder.java
+@@ -84,7 +84,16 @@ public class JWKBuilder {
+     }
+ 
+     public JWK akp(PublicKey key) {
++        AKPPublicJWK k = new AKPPublicJWK();
++
++        String kid = this.kid != null ? this.kid : KeyUtils.createKeyId(key);
++        k.setKeyId(kid);
++        k.setKeyType(KeyType.AKP);
++        k.setAlgorithm(algorithm);
++        k.setPub(AKPUtils.toEncodedPub(key, algorithm));
++        k.setPublicKeyUse(KeyUse.SIG.getSpecName());
++
++        return k;
+-        throw new UnsupportedOperationException("not implemented");
+     }
+ 
+     public JWK rsa(Key key) {

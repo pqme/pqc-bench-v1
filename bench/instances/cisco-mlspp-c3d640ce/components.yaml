@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-KEM key generation of the liboqs-backed KEM in `lib/hpke/src/mlkem.cpp`: `generate_key_pair`
+      (a random 64-byte seed expanded into a key pair) and `derive_key_pair` (the 64-byte seed is the
+      SHAKE256 of the input keying material, then expanded), for ML-KEM-512, -768 and -1024. The private
+      key holds the seed, the expanded secret key and the public key.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The ML-KEM encapsulation of the liboqs-backed KEM: `MLKEM::encap` in `lib/hpke/src/mlkem.cpp`. For
+      a public key it returns the 32-byte shared secret and the ciphertext, of the length of the
+      parameter set.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The ML-KEM decapsulation of the liboqs-backed KEM: `MLKEM::decap` in `lib/hpke/src/mlkem.cpp`. It
+      recovers the 32-byte shared secret from a ciphertext with the key's expanded secret key; a
+      modified ciphertext gives another secret rather than an error.
+    hole_patch_path: holes/decaps.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The key encodings of the liboqs-backed ML-KEM: `serialize`, `deserialize`, `serialize_private`
+      and `deserialize_private` of `MLKEM` in `lib/hpke/src/mlkem.cpp`. A public key is its encapsulation
+      key bytes; a private key is its 64-byte seed, and deserializing it expands the seed back into the
+      expanded secret key and the public key.
+    hole_patch_path: holes/key-encoding.patch
+  - id: params
+    role: params
+    description: >-
+      The sizes of the three ML-KEM parameter sets in the liboqs-backed KEM: `get_enc_size`,
+      `get_pk_size` and `get_expanded_sk_size` in `lib/hpke/src/mlkem.cpp`, which the `MLKEM`
+      constructor passes to the `KEM` base. They are the ciphertext, public key and expanded secret key
+      lengths of ML-KEM-512, -768 and -1024.
+    hole_patch_path: holes/params.patch

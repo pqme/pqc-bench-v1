@@ -1,0 +1,73 @@
+diff --git a/tests/pqcbench_mldsa_keygen.rs b/tests/pqcbench_mldsa_keygen.rs
+new file mode 100644
+index 0000000..12d3544
+--- /dev/null
++++ b/tests/pqcbench_mldsa_keygen.rs
+@@ -0,0 +1,67 @@
++//! Key generation of the ML-DSA composite signature algorithms, checked against the `ml-dsa`,
++//! `ed25519-dalek` and `cx448` crates called directly.
++#![cfg(feature = "draft-pqc")]
++
++use ml_dsa::{KeyGen, MlDsa65, MlDsa87};
++use pgp::{
++    crypto::{ml_dsa65_ed25519, ml_dsa87_ed448},
++    types::{MlDsa65Ed25519PublicParams, MlDsa87Ed448PublicParams},
++};
++use rand::SeedableRng;
++use rand_chacha::ChaCha8Rng;
++use signature::{Signer, Verifier};
++
++const MSG: &[u8] = b"pqcbench keygen";
++
++#[test]
++fn ml_dsa_65_ed25519_generated_key_is_consistent() {
++    let key = ml_dsa65_ed25519::SecretKey::generate(ChaCha8Rng::seed_from_u64(1));
++    let public = MlDsa65Ed25519PublicParams::from(&key);
++
++    // the stored seed is the ML-DSA seed of both halves
++    let expected = MlDsa65::key_gen_internal(&key.ml_dsa_seed.into());
++    assert_eq!(
++        key.ml_dsa_verify.encode(),
++        expected.verifying_key().encode()
++    );
++    assert_eq!(public.ml_dsa.encode(), key.ml_dsa_verify.encode());
++    assert_eq!(public.ed25519, key.ed25519.verifying_key());
++
++    // each half signs for the public key derived from it
++    let ed_sig: ed25519_dalek::Signature = key.ed25519.sign(MSG);
++    public.ed25519.verify(MSG, &ed_sig).unwrap();
++    let ml_sig = key.ml_dsa_sign.sign(MSG);
++    public.ml_dsa.verify(MSG, &ml_sig).unwrap();
++}
++
++#[test]
++fn ml_dsa_87_ed448_generated_key_is_consistent() {
++    let key = ml_dsa87_ed448::SecretKey::generate(ChaCha8Rng::seed_from_u64(1));
++    let public = MlDsa87Ed448PublicParams::from(&key);
++
++    let expected = MlDsa87::key_gen_internal(&key.ml_dsa_seed.into());
++    assert_eq!(
++        key.ml_dsa_verify.encode(),
++        expected.verifying_key().encode()
++    );
++    assert_eq!(public.ml_dsa.encode(), key.ml_dsa_verify.encode());
++    assert_eq!(public.ed448, key.ed448.verifying_key());
++
++    let ed_sig: cx448::Signature = key.ed448.sign(MSG);
++    public.ed448.verify(MSG, &ed_sig).unwrap();
++    let ml_sig = key.ml_dsa_sign.sign(MSG);
++    public.ml_dsa.verify(MSG, &ml_sig).unwrap();
++}
++
++#[test]
++fn generated_keys_differ() {
++    let mut rng = ChaCha8Rng::seed_from_u64(2);
++    let a = ml_dsa65_ed25519::SecretKey::generate(&mut rng);
++    let b = ml_dsa65_ed25519::SecretKey::generate(&mut rng);
++    assert_ne!(a.ml_dsa_seed, b.ml_dsa_seed);
++    assert_ne!(a.ed25519.to_bytes(), b.ed25519.to_bytes());
++
++    let a = ml_dsa87_ed448::SecretKey::generate(&mut rng);
++    let b = ml_dsa87_ed448::SecretKey::generate(&mut rng);
++    assert_ne!(a.ml_dsa_seed, b.ml_dsa_seed);
++}

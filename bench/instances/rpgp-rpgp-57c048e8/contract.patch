@@ -1,0 +1,18 @@
+diff --git a/tests/slhdsa_contract.rs b/tests/slhdsa_contract.rs
+new file mode 100644
+index 0000000..30c9799
+--- /dev/null
++++ b/tests/slhdsa_contract.rs
+@@ -0,0 +1,12 @@
++#![cfg(feature = "draft-pqc")]
++
++mod slhdsa_contract {
++    use pgp::crypto::public_key::PublicKeyAlgorithm;
++
++    #[test]
++    fn algorithms() {
++        assert_eq!(u8::from(PublicKeyAlgorithm::SlhDsaShake128s), 32);
++        assert_eq!(u8::from(PublicKeyAlgorithm::SlhDsaShake128f), 33);
++        assert_eq!(u8::from(PublicKeyAlgorithm::SlhDsaShake256s), 34);
++    }
++}

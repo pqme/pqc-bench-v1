@@ -1,0 +1,52 @@
+diff --git a/testing/pqcbench_vless_contract/contract_test.go b/testing/pqcbench_vless_contract/contract_test.go
+new file mode 100644
+index 0000000..148c81b
+--- /dev/null
++++ b/testing/pqcbench_vless_contract/contract_test.go
+@@ -0,0 +1,46 @@
++package pqcbench_vless_contract_test
++
++import (
++	"crypto/mlkem"
++	"encoding/base64"
++	"net"
++	"testing"
++
++	"github.com/xtls/xray-core/infra/conf"
++	enc "github.com/xtls/xray-core/proxy/vless/encryption"
++	"google.golang.org/protobuf/reflect/protoreflect"
++)
++
++func TestAPI(t *testing.T) {
++	k, err := mlkem.GenerateKey768()
++	if err != nil { t.Fatal(err) }
++	c, s := new(enc.ClientInstance), new(enc.ServerInstance)
++	var mode uint32 = 0
++	var seconds uint32 = 0
++	var clientInit func([][]byte, uint32, uint32) error = c.Init
++	var serverInit func([][]byte, uint32, uint32) error = s.Init
++	if err = clientInit([][]byte{k.EncapsulationKey().Bytes()}, mode, seconds); err != nil { t.Fatal(err) }
++	if err = serverInit([][]byte{k.Bytes()}, mode, seconds); err != nil { t.Fatal(err) }
++	var client func(net.Conn) (*enc.CommonConn, error) = c.Handshake
++	var server func(net.Conn) (*enc.CommonConn, error) = s.Handshake
++	if client == nil || server == nil { t.Fatal() }
++	var _ net.Conn = (*enc.CommonConn)(nil)
++	if err = s.Close(); err != nil { t.Fatal(err) }
++}
++
++func TestConfig(t *testing.T) {
++	k, err := mlkem.GenerateKey768()
++	if err != nil { t.Fatal(err) }
++	key := base64.RawURLEncoding.EncodeToString(k.Bytes())
++	c := conf.VLessInboundConfig{Decryption: "mlkem768x25519plus.xorpub.60s." + key}
++	m, err := c.Build()
++	if err != nil { t.Fatal(err) }
++	r := m.ProtoReflect()
++	for name, want := range map[protoreflect.Name]uint64{"xorMode": 1, "seconds": 60} {
++		f := r.Descriptor().Fields().ByName(name)
++		if f == nil { t.Fatal(name) }
++		if f.Kind() != protoreflect.Uint32Kind || r.Get(f).Uint() != want { t.Fatal(name) }
++	}
++	f := r.Descriptor().Fields().ByName("decryption")
++	if f == nil || r.Get(f).String() != key { t.Fatal() }
++}

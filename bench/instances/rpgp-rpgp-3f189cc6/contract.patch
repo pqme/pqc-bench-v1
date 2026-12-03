@@ -1,0 +1,17 @@
+diff --git a/tests/mldsa_contract.rs b/tests/mldsa_contract.rs
+new file mode 100644
+index 0000000..042117f
+--- /dev/null
++++ b/tests/mldsa_contract.rs
+@@ -0,0 +1,11 @@
++#![cfg(feature = "draft-pqc")]
++
++mod mldsa_contract {
++    use pgp::crypto::public_key::PublicKeyAlgorithm;
++
++    #[test]
++    fn algorithms() {
++        assert_eq!(u8::from(PublicKeyAlgorithm::MlDsa65Ed25519), 30);
++        assert_eq!(u8::from(PublicKeyAlgorithm::MlDsa87Ed448), 31);
++    }
++}

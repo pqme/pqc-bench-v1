@@ -1,0 +1,49 @@
+diff --git a/src/test/java/com/jcraft/jsch/bc/PqcbenchSntrupDecapsTest.java b/src/test/java/com/jcraft/jsch/bc/PqcbenchSntrupDecapsTest.java
+new file mode 100644
+index 0000000..ce948f1
+--- /dev/null
++++ b/src/test/java/com/jcraft/jsch/bc/PqcbenchSntrupDecapsTest.java
+@@ -0,0 +1,43 @@
++package com.jcraft.jsch.bc;
++
++import static org.junit.jupiter.api.Assertions.assertArrayEquals;
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++
++import com.jcraft.jsch.KEM;
++import java.security.SecureRandom;
++import java.util.Arrays;
++import org.bouncycastle.crypto.SecretWithEncapsulation;
++import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeKEMGenerator;
++import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimePublicKeyParameters;
++import org.junit.jupiter.api.Test;
++
++public class PqcbenchSntrupDecapsTest {
++
++  private static SecretWithEncapsulation encapsulateTo(KEM kem) throws Exception {
++    // Bouncy Castle used directly encapsulates to the public key; the KEM recovers the secret.
++    return new SNTRUPrimeKEMGenerator(new SecureRandom()).generateEncapsulated(
++        new SNTRUPrimePublicKeyParameters(SNTRUP761.sntrup761(), kem.getPublicKey()));
++  }
++
++  @Test
++  public void testDecapsulationRecoversTheSecret() throws Exception {
++    KEM kem = new SNTRUP761();
++    kem.init();
++    SecretWithEncapsulation encapsulated = encapsulateTo(kem);
++    assertEquals(1039, encapsulated.getEncapsulation().length);
++    assertArrayEquals(encapsulated.getSecret(), kem.decapsulate(encapsulated.getEncapsulation()));
++  }
++
++  @Test
++  public void testAnotherKeyDoesNotRecoverTheSecret() throws Exception {
++    KEM kem = new SNTRUP761();
++    kem.init();
++    KEM other = new SNTRUP761();
++    other.init();
++    SecretWithEncapsulation encapsulated = encapsulateTo(kem);
++    // sntrup761 decapsulation by the wrong key gives a different secret (implicit rejection).
++    assertFalse(Arrays.equals(encapsulated.getSecret(),
++        other.decapsulate(encapsulated.getEncapsulation())));
++  }
++}

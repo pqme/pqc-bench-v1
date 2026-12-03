@@ -1,0 +1,33 @@
+diff --git a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt
+index 5bf98d6..400a34e 100644
+--- a/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt
++++ b/sshlib/src/main/kotlin/org/connectbot/sshlib/crypto/MldsaSignatureAlgorithm.kt
+@@ -45,27 +45,7 @@ internal class MldsaSignatureAlgorithm(private val parameter: MldsaAlgorithm) :
+     }
+ 
+     override fun sign(algorithmName: String, privateKey: PrivateKey, data: ByteArray): ByteArray {
+-        if (algorithmName != parameter.sshName) throw SshException("Wrong algorithm for ${parameter.sshName}: $algorithmName")
+-        val signer = parameter.signer(privateKey)
+-        val raw = try {
+-            signer.update(data)
+-            signer.sign()
+-        } catch (e: GeneralSecurityException) {
+-            throw SshException("${parameter.sshName} signing failed", e)
+-        } catch (e: RuntimeException) {
+-            throw SshException("${parameter.sshName} signing failed", e)
+-        }
+-        if (raw.size != parameter.signatureSize) throw SshException("Invalid ${parameter.sshName} signature size: ${raw.size}")
+-        val body = SshMldsaSignatureBlob(parameter.signatureSize.toLong()).apply {
+-            setLenSignature(raw.size.toLong())
+-            setSignature(raw)
+-            _check()
+-        }
+-        return SshSignature().apply {
+-            setAlgorithmNameLen(parameter.sshName.length.toLong())
+-            setAlgorithmName(parameter.sshName)
+-            setSignatureBlob(body)
+-        }.toByteArray()
++        throw SshException("not implemented")
+     }
+ 
+     companion object {

@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: sign
+    role: sign
+    description: >-
+      The SSH ML-DSA signing: `MldsaSignatureAlgorithm.sign` in
+      `sshlib/.../crypto/MldsaSignatureAlgorithm.kt`, which `SshSigning.signWithKeyPair` calls for
+      `ssh-mldsa-44`, `-65`, `-87` and `ssh-mldsa44-ed25519`. It signs the data with the key through
+      an installed JCA provider and returns the SSH signature blob; it must reject an algorithm name
+      that is not its own.
+    hole_patch_path: holes/sign.patch
+  - id: verify
+    role: verify
+    description: >-
+      The SSH ML-DSA signature verification: `MldsaSignatureAlgorithm.verify` in
+      `sshlib/.../crypto/MldsaSignatureAlgorithm.kt`, which `SignatureVerifier` calls. A signature
+      blob and public-key blob of the right algorithm and size that verify through an installed JCA
+      provider are accepted; anything else (wrong algorithm, sizes, message or signature) is
+      rejected.
+    hole_patch_path: holes/verify.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The ML-DSA private-key encodings: `MldsaPrivateKeys` in
+      `sshlib/.../crypto/MldsaPrivateKeys.kt`, which the PEM and OpenSSH key readers and writers
+      call. PKCS#8 (RFC 5958) for the pure and composite parameter sets, with the public key
+      embedded or taken from a companion PUBLIC KEY block, and the OpenSSH composite container's
+      two 32-byte seeds. A key whose public and private halves do not match, or a malformed
+      encoding, is rejected.
+    hole_patch_path: holes/key-encoding.patch

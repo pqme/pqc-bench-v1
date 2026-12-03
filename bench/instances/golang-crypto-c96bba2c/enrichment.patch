@@ -1,0 +1,15 @@
+diff --git a/ssh/test/recording_client_test.go b/ssh/test/recording_client_test.go
+index 4493e53..0004ab3 100644
+--- a/ssh/test/recording_client_test.go
++++ b/ssh/test/recording_client_test.go
+@@ -252,7 +252,9 @@ func TestClientKeyExchanges(t *testing.T) {
+ 	for _, kex := range config.KeyExchanges {
+ 		// Exclude ecdh for now, to make them determistic we should use see a
+ 		// stream of fixed bytes as the random source.
+-		if !strings.HasPrefix(kex, "ecdh-") {
++		// Exclude ML-KEM because its recording pins the exact order in which
++		// the implementation reads from the random source.
++		if !strings.HasPrefix(kex, "ecdh-") && !strings.HasPrefix(kex, "mlkem") {
+ 			keyExchanges = append(keyExchanges, kex)
+ 		}
+ 	}

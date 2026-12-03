@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      Reading the signing key from the CLI's key file: `parsePrivateKey` in `cli/sign.go`, which
+      `LoadCertificatesAndKey` calls. An unencrypted PKCS#8 key (including an ML-DSA key) is accepted
+      whenever it is a `crypto.Signer`, the legacy PKCS#1 RSA and SEC 1 EC encodings keep working, and
+      anything else is refused with an error.
+    hole_patch_path: holes/key-encoding.patch
+  - id: digest-policy
+    description: >-
+      The digest an ML-DSA signature uses: `defaultDigestForSigner` in `document.go` and
+      `sign/sign.go`, and `SignContext.validateMLDSA` in `sign/sign.go`. An ML-DSA signer defaults to
+      SHA-512 (the RFC 9882 CMS digest, which the PDF `/DigestMethod` must match) and any other
+      choice is rejected; a signer and certificate that disagree on ML-DSA or on the parameter set are
+      rejected; other signers keep SHA-256.
+    hole_patch_path: holes/digest-policy.patch
+  - id: ocsp-response
+    description: >-
+      OCSP responses signed with ML-DSA: `CreateResponse` and `ParseResponseForCert` in
+      `internal/ocspx/ocsp.go`, which the revocation embedding, the external revocation check and the
+      test PKI call. A response made for a certificate verifies against its issuer's key and reports the
+      certificate's status; a tampered response, one for another certificate or one signed by another
+      key is rejected. Classical responders keep their `x/crypto/ocsp` behaviour.
+    hole_patch_path: holes/ocsp-response.patch

@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-DSA key generation from a 32-byte seed (FIPS 204 Algorithm 6):
+      `KeyPairInternal::keygen_internal` in `src/hazardous/dsa/ml_dsa/internal/mod.rs`, which
+      `KeyPair::try_from(&Seed)`, `KeyPair::new` and `KeyPair::generate` of the three parameter
+      sets call. The signing and verifying key derived from a seed must be ML-DSA's.
+    hole_patch_path: holes/keygen.patch
+  - id: sign
+    role: sign
+    description: >-
+      The ML-DSA signing (FIPS 204 Algorithms 2, 7 and 8, and HashML-DSA):
+      `InternalSigningKey::sign`, `sign_prehash`, `sign_internal` and `sign_internal_with_mu` in
+      `src/hazardous/dsa/ml_dsa/internal/mod.rs`, which the `SigningKey::sign*` methods of the three
+      parameter sets call. The signature for a signing key, message, context and 32 bytes of
+      randomness (or the deterministic variant) must be ML-DSA's.
+    hole_patch_path: holes/sign.patch
+  - id: verify
+    role: verify
+    description: >-
+      The ML-DSA verification (FIPS 204 Algorithms 3, 8 and 9, and HashML-DSA):
+      `InternalVerifyingKey::verify`, `verify_prehash`, `verify_internal` and
+      `verify_internal_with_mu` in `src/hazardous/dsa/ml_dsa/internal/mod.rs`, which the
+      `VerifyingKey::verify*` methods of the three parameter sets call. A signature that is not
+      valid for the key, message and context is refused with an error.
+    hole_patch_path: holes/verify.patch

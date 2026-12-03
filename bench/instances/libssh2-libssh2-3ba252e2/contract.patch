@@ -1,0 +1,41 @@
+diff --git a/tests/pqcbench_contract.c b/tests/pqcbench_contract.c
+new file mode 100644
+index 0000000..f269565
+--- /dev/null
++++ b/tests/pqcbench_contract.c
+@@ -0,0 +1,35 @@
++#include <libssh2.h>
++#include <string.h>
++
++int main(void)
++{
++    static const char *const kex[] = {
++        "mlkem768x25519-sha256",
++        "mlkem768nistp256-sha256",
++        "mlkem1024nistp384-sha384"
++    };
++    LIBSSH2_SESSION *session;
++    const char **algs = NULL;
++    int count, i, j, found, rc = 0;
++
++    if(libssh2_init(0) != 0)
++        return 1;
++    session = libssh2_session_init();
++    if(!session)
++        return 1;
++    count = libssh2_session_supported_algs(session, LIBSSH2_METHOD_KEX, &algs);
++    for(i = 0; i < 3; i++) {
++        found = 0;
++        for(j = 0; j < count; j++)
++            if(strcmp(algs[j], kex[i]) == 0)
++                found = 1;
++        if(!found ||
++           libssh2_session_method_pref(session, LIBSSH2_METHOD_KEX, kex[i]) != 0)
++            rc = 1;
++    }
++    if(algs)
++        libssh2_free(session, (void *)algs);
++    libssh2_session_free(session);
++    libssh2_exit();
++    return rc;
++}

@@ -1,0 +1,76 @@
+{
+  "id": "skycoin-skywire-ca6940e6-x-encaps",
+  "repo_url": "https://github.com/pqme/skycoin___skywire",
+  "languages": [
+    "go"
+  ],
+  "base_commit": "a0a54e8d8c1cc26134e64abc7e524a140af375ec",
+  "gold_commit": "ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../skycoin-skywire-ca6940e6/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add ML-KEM-768 to the noise handshake.\n\nMost of this change is already in the repository. What is missing is the `encaps` part. The responder's encapsulation, `pqEncapsulate` in `pkg/dmsg/noise/pqhybrid.go`: given the initiator's ML-KEM-768 encapsulation key it returns the ciphertext (1088 bytes) and the 32-byte shared secret; a key of the wrong size or one that does not parse is an error. Its functions are in place as stubs that do nothing useful yet (they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "redesign",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestOwnEncapsulateIsDecapsulatedByTheStandardLibrary",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestOwnEncapsulateRefusesAKeyOfTheWrongSize",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+  ],
+  "crypto_change": {
+    "before": [
+      "DH",
+      "X25519"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/skycoin___skywire/compare/a0a54e8d8c1cc26134e64abc7e524a140af375ec...ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": "skycoin-skywire-ca6940e6",
+  "component": "encaps",
+  "component_role": "encaps",
+  "hole_patch_path": "../skycoin-skywire-ca6940e6/holes/encaps.patch",
+  "discovery_fingerprint": "5b9c8ed5f9ad4f727075c49a16e1abad8191f70142b875aa52b490853247772c",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

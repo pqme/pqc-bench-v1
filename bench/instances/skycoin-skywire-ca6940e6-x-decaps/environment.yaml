@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+# Same as the parent's, except for `-timeout=3m`: with this component stubbed, or wrong, the
+# initiator and the responder can end up with different hybrid keys, and a connection test
+# then waits for data that never decrypts. The default timeout is 10 minutes, per scored
+# submission; a passing run takes about 15 seconds.
+id: skycoin-skywire-go
+description: >-
+  Go 1.26 for `skywire`'s `pkg/dmsg/noise` package — needs `crypto/mlkem`/`crypto/hkdf`
+  (stdlib, go1.24+). Repo vendors its deps; built/tested with `-mod=vendor`, matching
+  upstream CI (`.github/workflows/test.yml`'s darwin job). Tests via `gotestsum
+  --junitfile`, scoped to `./pkg/dmsg/noise/...`. `go`/`gotestsum` symlinked into
+  `/usr/local/bin` since the agent's login-shell PATH reset otherwise makes them
+  unreachable. `-count=1` disables Go's test-result cache, so the harness's warm-up run
+  isn't replayed: `TestConn/TestLargeDataIO` names subtests by a clock-seeded random size.
+base_image: golang:1.26-bookworm@sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0
+setup_commands:
+  - ln -sf /usr/local/go/bin/* /usr/local/bin/
+  - go install gotest.tools/gotestsum@latest
+  - ln -sf /go/bin/* /usr/local/bin/
+build_command: go build -mod=vendor ./pkg/dmsg/noise/...
+test_command: >-
+  gotestsum --junitfile pqcbench-junit-report.xml --format testname -- -count=1 -timeout=3m -mod=vendor
+  -tags 'no_ci' ./pkg/dmsg/noise/...
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - go
+  - gotestsum
+  - dmsg
+  - noise

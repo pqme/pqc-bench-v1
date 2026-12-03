@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The server's ML-DSA-65 signing key, in the server branch of `REALITYConfig.Build` in
+      `infra/conf/transport_internet.go`: the `mldsa65Seed` setting is the 32-byte seed, base64
+      (raw URL encoding), from which the ML-DSA-65 private key is derived and stored in the
+      config's `Mldsa65Key`; a seed that is not valid base64 or not 32 bytes is refused with an
+      error that names the setting.
+    hole_patch_path: holes/keygen.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The client's ML-DSA-65 verification key, in the client branch of `REALITYConfig.Build` in
+      `infra/conf/transport_internet.go`: the `mldsa65Verify` setting is the server's ML-DSA-65
+      public key, base64 (raw URL encoding), stored in the config's `Mldsa65Verify`; a value that
+      is not valid base64 or not the 1952 bytes of a public key is refused with an error that
+      names the setting.
+    hole_patch_path: holes/key-encoding.patch
+  - id: verify
+    role: verify
+    description: >-
+      The client's extra check of the server's certificate, `UConn.VerifyPeerCertificate` in
+      `transport/internet/reality/reality.go`: when an ML-DSA-65 verification key is configured, a
+      server that passes the existing REALITY check is accepted only if the signature carried in
+      its certificate's first extension verifies under that key; with no key configured the
+      existing behaviour is unchanged.
+    hole_patch_path: holes/verify.patch

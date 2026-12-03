@@ -1,0 +1,66 @@
+[project]
+name = "pqc-bench"
+version = "0.1.0"
+description = "Benchmark and harness for evaluating LLM agents on classical-to-post-quantum cryptography migration patches, using OpenRouter as the model provider."
+requires-python = ">=3.13"
+dependencies = [
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "typer>=0.12",
+    "rich>=13.7",
+    "pyyaml>=6.0",
+    "gitpython>=3.1",
+    "python-dotenv>=1.0",
+    # inspect-ai/openai/docker used to be an optional `eval` extra, to keep a
+    # dataset-authoring-only install light — dropped because the light install didn't hold
+    # up: `pqcbench run` crashed on a bare ModuleNotFoundError, `discover-tests` (a normal
+    # authoring step) needs `docker` too, and the test suite imports inspect_ai throughout.
+    # openai>=3.4.0: inspect-ai's OpenAI-compatible providers (OpenRouter included) require
+    # it at runtime since 0.3.277 — pinned explicitly here rather than left to inspect-ai's
+    # own (looser) transitive requirement, so pip can't resolve something older that only
+    # fails later with a runtime PrerequisiteError instead of an install-time conflict.
+    "inspect-ai>=0.3.291",
+    "openai>=3.4.0",
+    "docker>=7.0",
+    # Parses Rust source to restore the inline test items a submission changed
+    # (pqcbench.embedded_tests); the grammar is a separate wheel per language.
+    "tree-sitter>=0.23",
+    "tree-sitter-rust>=0.23",
+]
+
+[project.optional-dependencies]
+# Empty, kept only so existing `pip install -e ".[eval,dev]"` invocations keep working —
+# everything it used to pull in is now a core dependency (see above).
+eval = []
+# jsonschema validates schemas/*.schema.json against the real YAML config files they
+# describe (tests/test_schemas.py) — currently available transitively (inspect-ai depends
+# on it), but declared explicitly here since test code imports it directly.
+dev = ["pytest>=8.0", "black>=24.0", "pylint>=3.0", "pyright>=1.1", "jsonschema>=4.0"]
+
+[project.scripts]
+pqcbench = "pqcbench.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.black]
+line-length = 100
+target-version = ["py313"]
+
+[tool.pylint.main]
+py-version = "3.13"
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.13"
+typeCheckingMode = "basic"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

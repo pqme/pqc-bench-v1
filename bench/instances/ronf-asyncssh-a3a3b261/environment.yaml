@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: python39-pytest-mlkem
+description: >-
+  Python 3.9 + pip/pytest, scoped to the crypto-related tests: tests/test_kex.py (key
+  exchange) and tests/test_connection.py (algorithm negotiation over real connections),
+  plus the contract test when it is present (check-contract) and the enrichment's
+  tests/test_pqcbench_mlkem.py. The commit's own test changes only rename the sntrup761
+  tests, and test_kex's loop over every registered algorithm would still pass without
+  ML-KEM, so the enrichment checks ML-KEM by name: availability, registration, a key
+  exchange per algorithm, PQDH sizes and round trips, and malformed messages. Builds
+  liboqs 0.10.1 from source (the version the commit's CI moved to: ML-KEM needs it) so
+  asyncssh's PQ shim, which dlopens it, exercises the real algorithms instead of
+  skipping. `--continue-on-collection-errors` so one module's
+  not-yet-existing symbol (routine for a hybrid migration's `test_patch` at `base_commit`)
+  doesn't blank out every other test file's pass/fail signal.
+base_image: python:3.9-slim@sha256:2d97f6910b16bd338d3060f261f53f144965f755599aab1acda1e13cf1731b1b
+setup_commands:
+  - >-
+    apt-get update && apt-get install -y --no-install-recommends
+    git build-essential cmake ninja-build libssl-dev pkg-config libsodium-dev ca-certificates
+    && rm -rf /var/lib/apt/lists/*
+  - >-
+    git clone --depth 1 --branch 0.10.1 https://github.com/open-quantum-safe/liboqs.git
+    /tmp/liboqs
+    && cmake -S /tmp/liboqs -B /tmp/liboqs/build -GNinja -DCMAKE_BUILD_TYPE=Release
+    -DBUILD_SHARED_LIBS=ON -DOQS_ALGS_ENABLED=All
+    && ninja -C /tmp/liboqs/build install
+    && ldconfig
+    && rm -rf /tmp/liboqs
+build_command: >-
+  pip install --no-cache-dir --upgrade pip
+  && pip install --no-cache-dir -e '.[bcrypt,libnacl,pyOpenSSL]' aiofiles pytest pytest-cov
+test_command: >-
+  python -m pytest -q --continue-on-collection-errors --junitxml=pqcbench-junit-report.xml
+  tests/test_kex.py tests/test_connection.py $(ls tests/test_pqc_contract.py tests/test_pqcbench_*.py 2>/dev/null)
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - python
+  - pytest
+  - pip
+  - liboqs
+# Grading's offline build of the submission (see Environment.rebuild_command).
+# Reinstall the package without fetching anything; build_command upgrades pip from PyPI.
+# The first, network-enabled run installs the build backend into the environment.
+rebuild_command: pip install --no-cache-dir setuptools wheel && pip install --no-cache-dir --no-index --no-deps --no-build-isolation -e '.[bcrypt,libnacl,pyOpenSSL]'

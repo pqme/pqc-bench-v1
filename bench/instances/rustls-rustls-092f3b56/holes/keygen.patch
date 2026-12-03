@@ -1,0 +1,30 @@
+diff --git a/rustls-post-quantum/src/lib.rs b/rustls-post-quantum/src/lib.rs
+index 9453c43..587730d 100644
+--- a/rustls-post-quantum/src/lib.rs
++++ b/rustls-post-quantum/src/lib.rs
+@@ -75,24 +75,7 @@ pub struct X25519Kyber768Draft00;
+ 
+ impl SupportedKxGroup for X25519Kyber768Draft00 {
+     fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, Error> {
+-        let x25519 = kx_group::X25519.start()?;
+-
+-        let kyber = kem::DecapsulationKey::generate(kyber768_r3())
+-            .map_err(|_| Error::FailedToGetRandomBytes)?;
+-
+-        let kyber_pub = kyber
+-            .encapsulation_key()
+-            .map_err(|_| Error::FailedToGetRandomBytes)?;
+-
+-        let mut combined_pub_key = Vec::with_capacity(COMBINED_PUBKEY_LEN);
+-        combined_pub_key.extend_from_slice(x25519.pub_key());
+-        combined_pub_key.extend_from_slice(kyber_pub.key_bytes().unwrap().as_ref());
+-
+-        Ok(Box::new(Active {
+-            x25519,
+-            decap_key: Box::new(kyber),
+-            combined_pub_key,
+-        }))
++        Err(Error::General("unimplemented".into()))
+     }
+ 
+     fn start_and_complete(&self, client_share: &[u8]) -> Result<CompletedKeyExchange, Error> {

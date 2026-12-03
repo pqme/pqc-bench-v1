@@ -1,0 +1,33 @@
+diff --git a/rustls-post-quantum/tests/own_keygen.rs b/rustls-post-quantum/tests/own_keygen.rs
+new file mode 100644
+index 0000000..5434fca
+--- /dev/null
++++ b/rustls-post-quantum/tests/own_keygen.rs
+@@ -0,0 +1,27 @@
++use aws_lc_rs::kem::EncapsulationKey;
++use aws_lc_rs::unstable::kem::{get_algorithm, AlgorithmId};
++use rustls::crypto::{ActiveKeyExchange, SupportedKxGroup};
++use rustls_post_quantum::X25519Kyber768Draft00;
++
++// cargo2junit reports a top-level #[test] with an empty classname, which the harness can't
++// attribute, so the test lives in a module named after the file (as tests/kx.rs does).
++mod own_keygen {
++    use super::*;
++
++    #[test]
++    fn key_share_carries_a_valid_kyber768_encapsulation_key() {
++        let client = X25519Kyber768Draft00.start().unwrap();
++        let share = client.pub_key().to_vec();
++        let (x25519, kyber) = share.split_at(32);
++        assert_eq!(x25519.len(), 32);
++        assert_eq!(kyber.len(), 1184);
++
++        // The Kyber half must be a usable public key: encapsulating to it works and yields a
++        // ciphertext and shared secret of the Kyber768 sizes.
++        let algorithm = get_algorithm(AlgorithmId::Kyber768_R3).unwrap();
++        let key = EncapsulationKey::new(algorithm, kyber).expect("a valid Kyber768 encapsulation key");
++        let (ciphertext, secret) = key.encapsulate().unwrap();
++        assert_eq!(ciphertext.as_ref().len(), 1088);
++        assert_eq!(secret.as_ref().len(), 32);
++    }
++}

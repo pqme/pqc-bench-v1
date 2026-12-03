@@ -1,0 +1,21 @@
+diff --git a/pkg/dmsg/noise/pqhybrid.go b/pkg/dmsg/noise/pqhybrid.go
+index 2ad02d3..c00eac5 100644
+--- a/pkg/dmsg/noise/pqhybrid.go
++++ b/pkg/dmsg/noise/pqhybrid.go
+@@ -56,15 +56,7 @@ func newPQInitiator() (*pqInitiator, error) {
+ // (from msg-1's payload), produce the ciphertext to return in msg-2's payload
+ // and the PQ shared secret to mix in.
+ func pqEncapsulate(initiatorPublicKey []byte) (ciphertext, sharedSecret []byte, err error) {
+-	if len(initiatorPublicKey) != pqPublicKeySize {
+-		return nil, nil, fmt.Errorf("pq: bad ml-kem public key size %d (want %d)", len(initiatorPublicKey), pqPublicKeySize)
+-	}
+-	ek, err := mlkem.NewEncapsulationKey768(initiatorPublicKey)
+-	if err != nil {
+-		return nil, nil, fmt.Errorf("pq: parse peer ml-kem key: %w", err)
+-	}
+-	sharedSecret, ciphertext = ek.Encapsulate()
+-	return ciphertext, sharedSecret, nil
++	return nil, nil, fmt.Errorf("unimplemented")
+ }
+ 
+ // decapsulate is the initiator side: recover the PQ shared secret from the

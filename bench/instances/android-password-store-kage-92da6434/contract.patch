@@ -1,0 +1,126 @@
+diff --git a/src/test/kotlin/kage/crypto/mlkem/MlKem768X25519ContractTest.kt b/src/test/kotlin/kage/crypto/mlkem/MlKem768X25519ContractTest.kt
+new file mode 100644
+index 0000000..cd81f53
+--- /dev/null
++++ b/src/test/kotlin/kage/crypto/mlkem/MlKem768X25519ContractTest.kt
+@@ -0,0 +1,120 @@
++package kage.crypto.mlkem
++
++import com.github.michaelbull.result.getOrThrow
++import com.google.common.truth.Truth.assertThat
++import java.io.ByteArrayOutputStream
++import kage.Age
++import kage.errors.IncorrectCipherTextSizeException
++import kage.errors.InvalidIdentityException
++import kage.errors.InvalidRecipientException
++import kage.errors.MlKem768X25519IdentityException
++import kage.format.AgeStanza
++import kage.format.Bech32
++import kage.format.MlKem768X25519KeyFile
++import org.junit.jupiter.api.Test
++import org.junit.jupiter.api.assertThrows
++
++class MlKem768X25519ContractTest {
++  @Test
++  fun identity() {
++    val identity: MlKem768X25519Identity = MlKem768X25519Identity(ByteArray(32))
++    val generated: MlKem768X25519Identity = MlKem768X25519Identity.new()
++    val encoded: String = identity.encodeToString()
++    val decoded: MlKem768X25519Identity = MlKem768X25519Identity.decode(encoded)
++    assertThat(MlKem768X25519Identity.AGE_SECRET_KEY_PQ_PREFIX).isEqualTo("AGE-SECRET-KEY-PQ-")
++    assertThat(encoded).startsWith(MlKem768X25519Identity.AGE_SECRET_KEY_PQ_PREFIX)
++    assertThat(decoded.encodeToString()).isEqualTo(encoded)
++    assertThat(generated.recipient()).isInstanceOf(MlKem768X25519Recipient::class.java)
++  }
++
++  @Test
++  fun recipient() {
++    val recipient: MlKem768X25519Recipient = MlKem768X25519Identity.new().recipient()
++    val encoded: String = recipient.encodeToString()
++    val (hrp, publicKey) = Bech32.decode(encoded).getOrThrow()
++    assertThat(hrp).isEqualTo("age1pq")
++    assertThat(publicKey).hasLength(1216)
++    assertThat(MlKem768X25519Recipient(publicKey).encodeToString()).isEqualTo(encoded)
++    assertThat(MlKem768X25519Recipient.decode(encoded).encodeToString()).isEqualTo(encoded)
++  }
++
++  @Test
++  fun wrapUnwrap() {
++    val identity = MlKem768X25519Identity.new()
++    val wrapped: Pair<List<AgeStanza>, List<String>> =
++      identity.recipient().wrapWithLabels(ByteArray(Age.FILE_KEY_SIZE))
++    assertThat(wrapped.first.single().type).isEqualTo("mlkem768x25519")
++    assertThat(wrapped.second).containsExactly("postquantum")
++    val fileKey: ByteArray = identity.unwrap(wrapped.first)
++    assertThat(fileKey).hasLength(Age.FILE_KEY_SIZE)
++  }
++
++  @Test
++  fun identityException() {
++    val exception: InvalidIdentityException = MlKem768X25519IdentityException("message")
++    assertThat(exception).isInstanceOf(MlKem768X25519IdentityException::class.java)
++  }
++
++  @Test
++  fun keyFile() {
++    val identity = MlKem768X25519Identity.new()
++    val keyFile = MlKem768X25519KeyFile("2006-01-02T15:04:05Z07:00", identity.recipient(), identity)
++    val out = ByteArrayOutputStream()
++    val writer = out.bufferedWriter()
++    MlKem768X25519KeyFile.write(writer, keyFile)
++    writer.flush()
++    val parsed: MlKem768X25519KeyFile = MlKem768X25519KeyFile.parse(out.toString().reader().buffered())
++    val created: String = parsed.created
++    val publicKey: MlKem768X25519Recipient? = parsed.publicKey
++    val privateKey: MlKem768X25519Identity = parsed.privateKey
++    assertThat(listOf(created, publicKey, privateKey)).hasSize(3)
++  }
++
++  @Test
++  fun constructorsCopyTheirInput() {
++    val seed = ByteArray(32) { 7 }
++    val identity = MlKem768X25519Identity(seed)
++    val recipient = identity.recipient()
++    val publicKey = Bech32.decode(recipient.encodeToString()).getOrThrow().second
++    val copied = MlKem768X25519Recipient(publicKey)
++    val identityEncoding = identity.encodeToString()
++    val recipientEncoding = copied.encodeToString()
++    seed.fill(1)
++    publicKey.fill(1)
++    assertThat(identity.encodeToString()).isEqualTo(identityEncoding)
++    assertThat(identity.recipient().encodeToString()).isEqualTo(recipient.encodeToString())
++    assertThat(copied.encodeToString()).isEqualTo(recipientEncoding)
++  }
++
++  @Test
++  fun decodeValidatesBothPublicKeys() {
++    val publicKey =
++      Bech32.decode(MlKem768X25519Identity.new().recipient().encodeToString()).getOrThrow().second
++    val badMlKem = publicKey.copyOf().also { it[0] = 0xff.toByte(); it[1] = 0xff.toByte() }
++    val badX25519 = publicKey.copyOf().also { it.fill(0, 1184, 1216) }
++    for (key in listOf(badMlKem, badX25519)) {
++      assertThrows<InvalidRecipientException> {
++        MlKem768X25519Recipient.decode(Bech32.encode("age1pq", key).getOrThrow())
++      }
++    }
++  }
++
++  @Test
++  fun unwrapReportsWrongBodySize() {
++    val identity = MlKem768X25519Identity.new()
++    val stanza = identity.recipient().wrap(ByteArray(Age.FILE_KEY_SIZE)).single()
++    assertThrows<IncorrectCipherTextSizeException> {
++      identity.unwrap(listOf(AgeStanza(stanza.type, stanza.args, stanza.body.copyOf(stanza.body.size - 1))))
++    }
++  }
++
++  @Test
++  fun bech32HasNoLengthLimit() {
++    for (hrp in listOf("x", "a".repeat(84))) {
++      val data = ByteArray(2000) { it.toByte() }
++      val (decodedHrp, decoded) = Bech32.decode(Bech32.encode(hrp, data).getOrThrow()).getOrThrow()
++      assertThat(decodedHrp).isEqualTo(hrp)
++      assertThat(decoded).isEqualTo(data)
++    }
++  }
++}

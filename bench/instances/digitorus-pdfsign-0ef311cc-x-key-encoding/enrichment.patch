@@ -1,0 +1,71 @@
+diff --git a/cli/pqcbench_key_test.go b/cli/pqcbench_key_test.go
+new file mode 100644
+index 0000000..f4a8816
+--- /dev/null
++++ b/cli/pqcbench_key_test.go
+@@ -0,0 +1,65 @@
++package cli
++
++import (
++	"crypto"
++	"crypto/ecdsa"
++	"crypto/elliptic"
++	"crypto/mldsa"
++	"crypto/rand"
++	"crypto/rsa"
++	"crypto/x509"
++	"testing"
++)
++
++func TestPqcbenchParsePrivateKey(t *testing.T) {
++	mlKey, err := mldsa.GenerateKey(mldsa.MLDSA44())
++	if err != nil {
++		t.Fatal(err)
++	}
++	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
++	if err != nil {
++		t.Fatal(err)
++	}
++	pkcs8 := func(key crypto.PrivateKey) []byte {
++		der, err := x509.MarshalPKCS8PrivateKey(key)
++		if err != nil {
++			t.Fatal(err)
++		}
++		return der
++	}
++	sec1, err := x509.MarshalECPrivateKey(ecKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	cases := []struct {
++		name string
++		der  []byte
++		want crypto.PublicKey
++	}{
++		{"PKCS#8 ML-DSA", pkcs8(mlKey), mlKey.Public()},
++		{"PKCS#8 ECDSA", pkcs8(ecKey), ecKey.Public()},
++		{"PKCS#8 RSA", pkcs8(rsaKey), rsaKey.Public()},
++		{"PKCS#1 RSA", x509.MarshalPKCS1PrivateKey(rsaKey), rsaKey.Public()},
++		{"SEC 1 EC", sec1, ecKey.Public()},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			signer, err := parsePrivateKey(tc.der)
++			if err != nil {
++				t.Fatal(err)
++			}
++			type equaler interface{ Equal(crypto.PublicKey) bool }
++			if !signer.Public().(equaler).Equal(tc.want) {
++				t.Fatal("parsed key does not match the encoded key")
++			}
++		})
++	}
++	if _, err := parsePrivateKey([]byte("not a key")); err == nil {
++		t.Fatal("garbage was accepted as a private key")
++	}
++}

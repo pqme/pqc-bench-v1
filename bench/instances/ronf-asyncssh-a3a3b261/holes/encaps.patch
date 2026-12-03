@@ -1,0 +1,21 @@
+diff --git a/asyncssh/crypto/pq.py b/asyncssh/crypto/pq.py
+index 4537319..dff3263 100644
+--- a/asyncssh/crypto/pq.py
++++ b/asyncssh/crypto/pq.py
+@@ -80,15 +80,7 @@ class PQDH:
+     def encaps(self, pubkey: bytes) -> Tuple[bytes, bytes]:
+         """Generate a random secret and encrypt it with a public key"""
+ 
+-        if len(pubkey) != self.pubkey_bytes:
+-            raise ValueError('Invalid public key')
+-
+-        ciphertext = ctypes.create_string_buffer(self.ciphertext_bytes)
+-        secret = ctypes.create_string_buffer(self.secret_bytes)
+-
+-        self._encaps(ciphertext, secret, pubkey)
+-
+-        return secret.raw, ciphertext.raw
++        raise NotImplementedError
+ 
+     def decaps(self, ciphertext: bytes, privkey: bytes) -> bytes:
+         """Decrypt an encrypted secret using a private key"""

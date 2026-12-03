@@ -1,0 +1,46 @@
+diff --git a/packages/sdk/test/own_keygen.test.mjs b/packages/sdk/test/own_keygen.test.mjs
+new file mode 100644
+index 0000000..a1d8b2c
+--- /dev/null
++++ b/packages/sdk/test/own_keygen.test.mjs
+@@ -0,0 +1,40 @@
++import assert from 'node:assert/strict';
++import { describe, test } from 'node:test';
++import { secp256k1 } from '@noble/curves/secp256k1';
++import { shake256 } from '@noble/hashes/sha3';
++import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
++import { slh_dsa_shake_128s } from '@noble/post-quantum/slh-dsa.js';
++import { KeyPair, SigScheme } from '../dist/index.js';
++
++// Keys are derived from a 32-byte seed as ngcore's NewKeyFromSeed does:
++// a stream of SHAKE256("ngcore-keygen" || scheme || seed). The expectations are computed
++// here with the libraries directly, so these tests do not depend on signing, envelopes or
++// the wallet format.
++const seed = Uint8Array.from({ length: 32 }, (_, i) => 0xa0 + i);
++const stream = (scheme, n) =>
++  shake256(
++    Uint8Array.from([...new TextEncoder().encode('ngcore-keygen'), scheme, ...seed]),
++    { dkLen: n },
++  );
++
++describe('own_keygen', () => {
++  test('ML-DSA-44 key is derived from the first 32 bytes of the stream', () => {
++    const want = ml_dsa44.keygen(stream(SigScheme.MLDSA44, 32)).publicKey;
++    assert.deepEqual(KeyPair.fromSeed(SigScheme.MLDSA44, seed).publicKey, want);
++  });
++
++  test('SLH-DSA-128s key is derived from the first 48 bytes of the stream', () => {
++    const want = slh_dsa_shake_128s.keygen(stream(SigScheme.SLHDSA128, 48)).publicKey;
++    assert.deepEqual(KeyPair.fromSeed(SigScheme.SLHDSA128, seed).publicKey, want);
++  });
++
++  test('secp256k1 key is the stream reduced mod the group order', () => {
++    let x = 0n;
++    for (const b of stream(SigScheme.Secp256k1, 32)) x = (x << 8n) | BigInt(b);
++    const scalar = (x % secp256k1.CURVE.n).toString(16).padStart(64, '0');
++    assert.deepEqual(
++      KeyPair.fromSeed(SigScheme.Secp256k1, seed).publicKey,
++      secp256k1.getPublicKey(scalar, true),
++    );
++  });
++});

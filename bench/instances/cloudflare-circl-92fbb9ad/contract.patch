@@ -1,0 +1,89 @@
+diff --git a/sign/slhdsa/contract_test.go b/sign/slhdsa/contract_test.go
+new file mode 100644
+index 0000000..ed216cf
+--- /dev/null
++++ b/sign/slhdsa/contract_test.go
+@@ -0,0 +1,83 @@
++package slhdsa
++
++import (
++	"crypto/rand"
++	"testing"
++)
++
++func TestSLHDSAContract(t *testing.T) {
++	ids := []ParamID{
++		ParamIDSHA2Small128, ParamIDSHAKESmall128, ParamIDSHA2Fast128, ParamIDSHAKEFast128,
++		ParamIDSHA2Small192, ParamIDSHAKESmall192, ParamIDSHA2Fast192, ParamIDSHAKEFast192,
++		ParamIDSHA2Small256, ParamIDSHAKESmall256, ParamIDSHA2Fast256, ParamIDSHAKEFast256,
++	}
++	names := []string{
++		"SLH-DSA-SHA2-128s", "SLH-DSA-SHAKE-128s", "SLH-DSA-SHA2-128f", "SLH-DSA-SHAKE-128f",
++		"SLH-DSA-SHA2-192s", "SLH-DSA-SHAKE-192s", "SLH-DSA-SHA2-192f", "SLH-DSA-SHAKE-192f",
++		"SLH-DSA-SHA2-256s", "SLH-DSA-SHAKE-256s", "SLH-DSA-SHA2-256f", "SLH-DSA-SHAKE-256f",
++	}
++	for i, id := range ids {
++		if id.Name() != names[i] {
++			t.Fatalf("%v.Name() = %q", id, id.Name())
++		}
++		if got, err := ParamIDByName(names[i]); err != nil || got != id {
++			t.Fatalf("ParamIDByName(%q) = %v, %v", names[i], got, err)
++		}
++	}
++
++	id := ParamIDSHAKEFast128
++	var pub PublicKey
++	var priv PrivateKey
++	pub, priv, err := GenerateKey(rand.Reader, id)
++	if err != nil {
++		t.Fatal(err)
++	}
++	derivedPub, derivedPriv := id.DeriveKey(make([]byte, id.SeedSize()))
++	if derivedPub == nil || derivedPriv == nil {
++		t.Fatal("DeriveKey")
++	}
++
++	for _, ph := range []PreHashID{NoPreHash, PreHashSHA256, PreHashSHA512, PreHashSHAKE128, PreHashSHAKE256} {
++		var m Message
++		m, err = NewMessageWithPreHash(ph)
++		if err != nil {
++			t.Fatal(err)
++		}
++		if _, err = m.Write([]byte("message")); err != nil {
++			t.Fatal(err)
++		}
++		var sig []byte
++		if sig, err = priv.SignRandomized(rand.Reader, &m, []byte("context")); err != nil || !Verify(&pub, &m, []byte("context"), sig) {
++			t.Fatalf("SignRandomized %v: %v", ph, err)
++		}
++		if sig, err = priv.SignDeterministic(&m, []byte("context")); err != nil || !Verify(&pub, &m, []byte("context"), sig) {
++			t.Fatalf("SignDeterministic %v: %v", ph, err)
++		}
++	}
++
++	p := id.params()
++	n := id.PublicKeySize() / 2
++	pk, sk := slhKeyGenInternal(p, make([]byte, n), make([]byte, n), make([]byte, n))
++	var addRand []byte = sk.publicKey.seed
++	sig, err := slhSignInternal(p, &sk, []byte("message"), addRand)
++	if err != nil || !slhVerifyInternal(p, &pk, []byte("message"), sig) {
++		t.Fatalf("slhSignInternal: %v", err)
++	}
++
++	skBytes, err := sk.MarshalBinary()
++	if err != nil {
++		t.Fatal(err)
++	}
++	sk2 := &PrivateKey{ParamID: id}
++	if err := sk2.UnmarshalBinary(skBytes); err != nil || !sk.Equal(sk2) {
++		t.Fatalf("PrivateKey.UnmarshalBinary: %v", err)
++	}
++	pkBytes, err := pk.MarshalBinary()
++	if err != nil {
++		t.Fatal(err)
++	}
++	pk2 := &PublicKey{ParamID: id}
++	if err := pk2.UnmarshalBinary(pkBytes); err != nil || !pk.Equal(pk2) {
++		t.Fatalf("PublicKey.UnmarshalBinary: %v", err)
++	}
++}

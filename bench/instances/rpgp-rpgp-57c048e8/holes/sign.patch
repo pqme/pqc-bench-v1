@@ -1,0 +1,81 @@
+diff --git a/src/crypto/slh_dsa_shake128f.rs b/src/crypto/slh_dsa_shake128f.rs
+index 378f5b0..358c6e8 100644
+--- a/src/crypto/slh_dsa_shake128f.rs
++++ b/src/crypto/slh_dsa_shake128f.rs
+@@ -52,20 +52,8 @@ impl SecretKey {
+ 
+ impl Signer for SecretKey {
+     fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+-        ensure!(
+-            ![
+-                HashAlgorithm::Md5,
+-                HashAlgorithm::Ripemd160,
+-                HashAlgorithm::Sha1
+-            ]
+-            .contains(&hash),
+-            "invalid hash algorithm"
+-        );
+-
+-        let sig = self.key.sign(digest);
+-        let bytes = sig.to_bytes();
+-
+-        Ok(SignatureBytes::Native(bytes.to_vec().into()))
++        let _ = (hash, digest);
++        unimplemented!()
+     }
+ }
+ 
+diff --git a/src/crypto/slh_dsa_shake128s.rs b/src/crypto/slh_dsa_shake128s.rs
+index f6449c6..4dfca73 100644
+--- a/src/crypto/slh_dsa_shake128s.rs
++++ b/src/crypto/slh_dsa_shake128s.rs
+@@ -52,20 +52,8 @@ impl SecretKey {
+ 
+ impl Signer for SecretKey {
+     fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+-        ensure!(
+-            ![
+-                HashAlgorithm::Md5,
+-                HashAlgorithm::Ripemd160,
+-                HashAlgorithm::Sha1
+-            ]
+-            .contains(&hash),
+-            "invalid hash algorithm"
+-        );
+-
+-        let sig = self.key.sign(digest);
+-        let bytes = sig.to_bytes();
+-
+-        Ok(SignatureBytes::Native(bytes.to_vec().into()))
++        let _ = (hash, digest);
++        unimplemented!()
+     }
+ }
+ 
+diff --git a/src/crypto/slh_dsa_shake256s.rs b/src/crypto/slh_dsa_shake256s.rs
+index 847c811..a466c87 100644
+--- a/src/crypto/slh_dsa_shake256s.rs
++++ b/src/crypto/slh_dsa_shake256s.rs
+@@ -52,20 +52,8 @@ impl SecretKey {
+ 
+ impl Signer for SecretKey {
+     fn sign(&self, hash: HashAlgorithm, digest: &[u8]) -> Result<SignatureBytes> {
+-        ensure!(
+-            ![
+-                HashAlgorithm::Md5,
+-                HashAlgorithm::Ripemd160,
+-                HashAlgorithm::Sha1
+-            ]
+-            .contains(&hash),
+-            "invalid hash algorithm"
+-        );
+-
+-        let sig = self.key.sign(digest);
+-        let bytes = sig.to_bytes();
+-
+-        Ok(SignatureBytes::Native(bytes.to_vec().into()))
++        let _ = (hash, digest);
++        unimplemented!()
+     }
+ }
+ 

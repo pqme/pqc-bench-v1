@@ -1,0 +1,4 @@
+- run: run-20261118T232344Z-7ddfdc
+  reason: 'harness changed after this run: test file changes stripped instead of rejected, inline Rust
+    tests restored, prompt updated, putty contract, orion doc tests dropped'
+  excluded_at: '2026-11-19T13:50:02.410866+00:00'

@@ -1,0 +1,74 @@
+diff --git a/pqcbench_keyencoding_test.go b/pqcbench_keyencoding_test.go
+new file mode 100644
+index 0000000..0aa52c0
+--- /dev/null
++++ b/pqcbench_keyencoding_test.go
+@@ -0,0 +1,68 @@
++// Copyright 2025 The age Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++package age
++
++import (
++	"strings"
++	"testing"
++
++	"filippo.io/age/internal/bech32"
++	"filippo.io/hpke"
++)
++
++func TestPqcbenchHybridKeyEncoding(t *testing.T) {
++	k, err := hpke.MLKEM768X25519().GenerateKey()
++	if err != nil {
++		t.Fatal(err)
++	}
++	pkBytes := k.PublicKey().Bytes()
++	skBytes, err := k.Bytes()
++	if err != nil {
++		t.Fatal(err)
++	}
++	pub, err := bech32.Encode("age1pq", pkBytes)
++	if err != nil {
++		t.Fatal(err)
++	}
++	sec, err := bech32.Encode("AGE-SECRET-KEY-PQ-", skBytes)
++	if err != nil {
++		t.Fatal(err)
++	}
++	sec = strings.ToUpper(sec)
++
++	r, err := ParseHybridRecipient(pub)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got := r.String(); got != pub {
++		t.Errorf("recipient String() = %q, want %q", got, pub)
++	}
++	i, err := ParseHybridIdentity(sec)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got := i.String(); got != sec {
++		t.Errorf("identity String() = %q, want %q", got, sec)
++	}
++	if got := i.Recipient().String(); got != pub {
++		t.Errorf("identity's recipient = %q, want %q", got, pub)
++	}
++
++	// Keys that are not valid are refused.
++	short, _ := bech32.Encode("age1pq", pkBytes[:len(pkBytes)-1])
++	wrongType, _ := bech32.Encode("age", pkBytes)
++	for _, s := range []string{short, wrongType, pub + "x", "age1pq1", ""} {
++		if _, err := ParseHybridRecipient(s); err == nil {
++			t.Errorf("ParseHybridRecipient(%q) succeeded", s)
++		}
++	}
++	shortSec, _ := bech32.Encode("AGE-SECRET-KEY-PQ-", skBytes[:len(skBytes)-1])
++	wrongSec, _ := bech32.Encode("AGE-SECRET-KEY-", skBytes)
++	for _, s := range []string{strings.ToUpper(shortSec), strings.ToUpper(wrongSec), "", pub} {
++		if _, err := ParseHybridIdentity(s); err == nil {
++			t.Errorf("ParseHybridIdentity(%q) succeeded", s)
++		}
++	}
++}

@@ -1,0 +1,29 @@
+diff --git a/transport/internet/reality/reality.go b/transport/internet/reality/reality.go
+index e2b745a..87e7bf3 100644
+--- a/transport/internet/reality/reality.go
++++ b/transport/internet/reality/reality.go
+@@ -23,7 +23,6 @@ import (
+ 	"time"
+ 	"unsafe"
+ 
+-	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+ 	utls "github.com/refraction-networking/utls"
+ 	"github.com/xtls/reality"
+ 	"github.com/xtls/xray-core/common/crypto"
+@@ -87,15 +86,7 @@ func (c *UConn) VerifyPeerCertificate(rawCerts [][]byte, verifiedChains [][]*x50
+ 		h.Write(pub)
+ 		if bytes.Equal(h.Sum(nil), certs[0].Signature) {
+ 			if len(c.Config.Mldsa65Verify) > 0 {
+-				if len(certs[0].Extensions) > 0 {
+-					h.Write(c.HandshakeState.Hello.Raw)
+-					h.Write(c.HandshakeState.ServerHello.Raw)
+-					verify, _ := mldsa65.Scheme().UnmarshalBinaryPublicKey(c.Config.Mldsa65Verify)
+-					if mldsa65.Verify(verify.(*mldsa65.PublicKey), h.Sum(nil), nil, certs[0].Extensions[0].Value) {
+-						c.Verified = true
+-						return nil
+-					}
+-				}
++				return fmt.Errorf("unimplemented")
+ 			} else {
+ 				c.Verified = true
+ 				return nil

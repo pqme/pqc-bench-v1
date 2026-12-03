@@ -1,0 +1,908 @@
+{
+  "metadata": {
+    "started_at": "2026-09-24T23:33:50.169102+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "google/gemini-3.8-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/google/gemini-3.8-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.9615974999999997,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "skycoin-skywire-ca6940e6": {
+                  "id": "skycoin-skywire-ca6940e6",
+                  "repo_url": "https://github.com/pqme/skycoin___skywire",
+                  "languages": [
+                    "go"
+                  ],
+                  "base_commit": "a0a54e8d8c1cc26134e64abc7e524a140af375ec",
+                  "gold_commit": "ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": null,
+                  "dependency_paths": [],
+                  "problem_statement": "feat(noise): post-quantum hybrid key-agreement layer (ML-KEM-768) \u2014 phase 1 (#3121)\nfeat(noise): wire post-quantum hybrid (ML-KEM-768) into the handshake \u2014 phase 2 (#3125)",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+                  ],
+                  "none_to_pass": [
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "DH",
+                      "X25519"
+                    ],
+                    "after": [
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/skycoin___skywire/compare/a0a54e8d8c1cc26134e64abc7e524a140af375ec...ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+                  "discovery_fingerprint": "c6efab8da1eb2235d921ccc4dffc7c99742d0da9049a57cefc9c2ec4419346f5",
+                  "last_pushed_discovery_fingerprint": "f931f93b8a6991f71bb2ca44a7bcfe5de9c7925b0351018b0484aa039dfa69c1"
+                }
+              },
+              "environments_by_instance_id": {
+                "skycoin-skywire-ca6940e6": {
+                  "id": "skycoin-skywire-go",
+                  "description": "Go 1.26 for `skywire`'s `pkg/dmsg/noise` package \u2014 needs `crypto/mlkem`/`crypto/hkdf` (stdlib, go1.24+). Repo vendors its deps; built/tested with `-mod=vendor`, matching upstream CI (`.github/workflows/test.yml`'s darwin job). Tests via `gotestsum --junitfile`, scoped to `./pkg/dmsg/noise/...`. `go`/`gotestsum` symlinked into `/usr/local/bin` since the agent's login-shell PATH reset otherwise makes them unreachable. `-count=1` disables Go's test-result cache, so the harness's warm-up run isn't replayed: `TestConn/TestLargeDataIO` names subtests by a clock-seeded random size.",
+                  "base_image": "golang:1.26-bookworm",
+                  "setup_commands": [
+                    "ln -sf /usr/local/go/bin/* /usr/local/bin/",
+                    "go install gotest.tools/gotestsum@latest",
+                    "ln -sf /go/bin/* /usr/local/bin/"
+                  ],
+                  "build_command": "go build -mod=vendor ./pkg/dmsg/noise/...",
+                  "test_command": "gotestsum --junitfile pqcbench-junit-report.xml --format testname -- -count=1 -mod=vendor -tags 'no_ci' ./pkg/dmsg/noise/...",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "go",
+                    "gotestsum",
+                    "dmsg",
+                    "noise"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260924T233350Z-ef669e",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "skycoin-skywire-ca6940e6",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "29/29",
+          "none_to_pass": "29/29",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 4546641,
+          "input_tokens": 522120,
+          "output_tokens": 72971,
+          "total_cost_usd": 0.9615974999999997,
+          "total_time_s": 408.98,
+          "working_time_s": 406.881,
+          "turn_count": 86,
+          "turns": [
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1963,
+              "output_tokens": 157,
+              "total_tokens": 2120,
+              "cost_usd": 0.002061
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2506,
+              "output_tokens": 68,
+              "total_tokens": 2574,
+              "cost_usd": 0.0021345
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4155,
+              "output_tokens": 63,
+              "total_tokens": 4218,
+              "cost_usd": 0.0033525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4243,
+              "output_tokens": 54,
+              "total_tokens": 4297,
+              "cost_usd": 0.00338475
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4650,
+              "output_tokens": 55,
+              "total_tokens": 4705,
+              "cost_usd": 0.00369375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4711,
+              "output_tokens": 62,
+              "total_tokens": 4773,
+              "cost_usd": 0.00376575
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4792,
+              "output_tokens": 51,
+              "total_tokens": 4843,
+              "cost_usd": 0.00378525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4849,
+              "output_tokens": 223,
+              "total_tokens": 5072,
+              "cost_usd": 0.0044729999999999995
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5119,
+              "output_tokens": 84,
+              "total_tokens": 5203,
+              "cost_usd": 0.00415425
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6035,
+              "output_tokens": 73,
+              "total_tokens": 6108,
+              "cost_usd": 0.0048
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 7380,
+              "output_tokens": 47,
+              "total_tokens": 7427,
+              "cost_usd": 0.00571125
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8639,
+              "output_tokens": 47,
+              "total_tokens": 8686,
+              "cost_usd": 0.0066555
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 10239,
+              "output_tokens": 58,
+              "total_tokens": 10297,
+              "cost_usd": 0.007896750000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 10609,
+              "output_tokens": 61,
+              "total_tokens": 10670,
+              "cost_usd": 0.0081855
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 12107,
+              "output_tokens": 62,
+              "total_tokens": 12169,
+              "cost_usd": 0.00931275
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 12696,
+              "output_tokens": 60,
+              "total_tokens": 12756,
+              "cost_usd": 0.009746999999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 13346,
+              "output_tokens": 60,
+              "total_tokens": 13406,
+              "cost_usd": 0.010234499999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 13791,
+              "output_tokens": 70,
+              "total_tokens": 13861,
+              "cost_usd": 0.01060575
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 14240,
+              "output_tokens": 41,
+              "total_tokens": 14281,
+              "cost_usd": 0.01083375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 15751,
+              "output_tokens": 1039,
+              "total_tokens": 16790,
+              "cost_usd": 0.0157095
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 16834,
+              "output_tokens": 33,
+              "total_tokens": 16867,
+              "cost_usd": 0.01274925
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4831,
+              "output_tokens": 47,
+              "total_tokens": 16984,
+              "cost_usd": 0.00470745
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4895,
+              "output_tokens": 1653,
+              "total_tokens": 18648,
+              "cost_usd": 0.0107775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2513,
+              "output_tokens": 43,
+              "total_tokens": 18702,
+              "cost_usd": 0.00325695
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2608,
+              "output_tokens": 70,
+              "total_tokens": 18817,
+              "cost_usd": 0.003428925
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3109,
+              "output_tokens": 53,
+              "total_tokens": 19299,
+              "cost_usd": 0.003740775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4634,
+              "output_tokens": 63,
+              "total_tokens": 20844,
+              "cost_usd": 0.004922775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6030,
+              "output_tokens": 78,
+              "total_tokens": 22263,
+              "cost_usd": 0.006026625
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2915,
+              "output_tokens": 959,
+              "total_tokens": 24070,
+              "cost_usd": 0.007297199999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5139,
+              "output_tokens": 884,
+              "total_tokens": 26236,
+              "cost_usd": 0.008685225
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3738,
+              "output_tokens": 1338,
+              "total_tokens": 29353,
+              "cost_usd": 0.009641775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5147,
+              "output_tokens": 60,
+              "total_tokens": 29490,
+              "cost_usd": 0.0059064750000000004
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5281,
+              "output_tokens": 66,
+              "total_tokens": 29624,
+              "cost_usd": 0.006029025
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5452,
+              "output_tokens": 48,
+              "total_tokens": 29770,
+              "cost_usd": 0.006089249999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5513,
+              "output_tokens": 46,
+              "total_tokens": 29822,
+              "cost_usd": 0.006126975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5679,
+              "output_tokens": 211,
+              "total_tokens": 30146,
+              "cost_usd": 0.0068697
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5944,
+              "output_tokens": 80,
+              "total_tokens": 30275,
+              "cost_usd": 0.006576825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2240,
+              "output_tokens": 577,
+              "total_tokens": 31105,
+              "cost_usd": 0.0059653499999999995
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4160,
+              "output_tokens": 39,
+              "total_tokens": 32501,
+              "cost_usd": 0.0053889
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4218,
+              "output_tokens": 67,
+              "total_tokens": 32579,
+              "cost_usd": 0.0055368
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4438,
+              "output_tokens": 93,
+              "total_tokens": 32819,
+              "cost_usd": 0.0057988499999999995
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4698,
+              "output_tokens": 1546,
+              "total_tokens": 34526,
+              "cost_usd": 0.01144215
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2876,
+              "output_tokens": 3657,
+              "total_tokens": 38874,
+              "cost_usd": 0.018296325
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 39476,
+              "output_tokens": 35,
+              "total_tokens": 39511,
+              "cost_usd": 0.02973825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3104,
+              "output_tokens": 5200,
+              "total_tokens": 44722,
+              "cost_usd": 0.02455935
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8565,
+              "output_tokens": 85,
+              "total_tokens": 45113,
+              "cost_usd": 0.009477225
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4762,
+              "output_tokens": 95,
+              "total_tokens": 45366,
+              "cost_usd": 0.0069659249999999995
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5033,
+              "output_tokens": 4731,
+              "total_tokens": 50266,
+              "cost_usd": 0.02455365
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5901,
+              "output_tokens": 55,
+              "total_tokens": 50549,
+              "cost_usd": 0.007976475
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2149,
+              "output_tokens": 4528,
+              "total_tokens": 55317,
+              "cost_usd": 0.022239749999999996
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6681,
+              "output_tokens": 221,
+              "total_tokens": 55575,
+              "cost_usd": 0.009489975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2890,
+              "output_tokens": 72,
+              "total_tokens": 55684,
+              "cost_usd": 0.0063916500000000005
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3043,
+              "output_tokens": 151,
+              "total_tokens": 55908,
+              "cost_usd": 0.0068020500000000005
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3213,
+              "output_tokens": 23,
+              "total_tokens": 55942,
+              "cost_usd": 0.00644895
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3266,
+              "output_tokens": 15715,
+              "total_tokens": 71679,
+              "cost_usd": 0.0653331
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 20347,
+              "output_tokens": 8815,
+              "total_tokens": 81981,
+              "cost_usd": 0.052277924999999996
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 10330,
+              "output_tokens": 7010,
+              "total_tokens": 90538,
+              "cost_usd": 0.03952484999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 9181,
+              "output_tokens": 54,
+              "total_tokens": 90603,
+              "cost_usd": 0.01319085
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2130,
+              "output_tokens": 59,
+              "total_tokens": 91691,
+              "cost_usd": 0.0085314
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2792,
+              "output_tokens": 1635,
+              "total_tokens": 93924,
+              "cost_usd": 0.014937525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4450,
+              "output_tokens": 44,
+              "total_tokens": 93992,
+              "cost_usd": 0.010214850000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5767,
+              "output_tokens": 2951,
+              "total_tokens": 98215,
+              "cost_usd": 0.022103775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4651,
+              "output_tokens": 75,
+              "total_tokens": 98301,
+              "cost_usd": 0.010787625
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4913,
+              "output_tokens": 126,
+              "total_tokens": 98606,
+              "cost_usd": 0.011174775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5220,
+              "output_tokens": 115,
+              "total_tokens": 98895,
+              "cost_usd": 0.01136325
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5457,
+              "output_tokens": 278,
+              "total_tokens": 99287,
+              "cost_usd": 0.01215165
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5754,
+              "output_tokens": 33,
+              "total_tokens": 99331,
+              "cost_usd": 0.01145505
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5879,
+              "output_tokens": 55,
+              "total_tokens": 99470,
+              "cost_usd": 0.0116307
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2117,
+              "output_tokens": 473,
+              "total_tokens": 100185,
+              "cost_usd": 0.010681125
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2607,
+              "output_tokens": 34,
+              "total_tokens": 100230,
+              "cost_usd": 0.009401925
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2662,
+              "output_tokens": 86,
+              "total_tokens": 100327,
+              "cost_usd": 0.009637425
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3581,
+              "output_tokens": 47,
+              "total_tokens": 101204,
+              "cost_usd": 0.0101802
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3648,
+              "output_tokens": 73,
+              "total_tokens": 101288,
+              "cost_usd": 0.010327275
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3860,
+              "output_tokens": 1501,
+              "total_tokens": 102920,
+              "cost_usd": 0.015840675
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5475,
+              "output_tokens": 1520,
+              "total_tokens": 104556,
+              "cost_usd": 0.017123325
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3027,
+              "output_tokens": 108,
+              "total_tokens": 104763,
+              "cost_usd": 0.01029735
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3279,
+              "output_tokens": 1385,
+              "total_tokens": 106285,
+              "cost_usd": 0.015274575
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4781,
+              "output_tokens": 43,
+              "total_tokens": 106446,
+              "cost_usd": 0.01136865
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4963,
+              "output_tokens": 680,
+              "total_tokens": 107257,
+              "cost_usd": 0.013893299999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3204,
+              "output_tokens": 47,
+              "total_tokens": 108937,
+              "cost_usd": 0.0105057
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4048,
+              "output_tokens": 52,
+              "total_tokens": 109783,
+              "cost_usd": 0.011157225
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4120,
+              "output_tokens": 109,
+              "total_tokens": 109903,
+              "cost_usd": 0.0114243
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5063,
+              "output_tokens": 23,
+              "total_tokens": 110757,
+              "cost_usd": 0.011808825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5236,
+              "output_tokens": 53,
+              "total_tokens": 110952,
+              "cost_usd": 0.012050474999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5309,
+              "output_tokens": 25,
+              "total_tokens": 110988,
+              "cost_usd": 0.011999549999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5473,
+              "output_tokens": 405,
+              "total_tokens": 111524,
+              "cost_usd": 0.01354695
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

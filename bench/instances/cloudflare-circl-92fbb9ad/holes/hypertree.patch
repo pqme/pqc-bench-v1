@@ -1,0 +1,140 @@
+diff --git a/sign/slhdsa/hypertree.go b/sign/slhdsa/hypertree.go
+index e178e1a..35f666d 100644
+--- a/sign/slhdsa/hypertree.go
++++ b/sign/slhdsa/hypertree.go
+@@ -1,7 +1,5 @@
+ package slhdsa
+ 
+-import "crypto/subtle"
+-
+ // See FIPS 205 -- Section 7
+ // SLH-DSA uses a hypertree to sign the FORS keys.
+ 
+@@ -29,40 +27,11 @@ func nextIndex(idxTree *[3]uint32, n uint32) (idxLeaf uint32) {
+ func (s *statePriv) htSign(
+ 	sig hyperTreeSignature, msg []byte, idxTree [3]uint32, idxLeaf uint32,
+ ) {
+-	addr := s.NewAddress()
+-	addr.SetTreeAddress(idxTree)
+-	stack := s.NewStack(s.hPrime - 1)
+-	defer stack.Clear()
+-
+-	s.xmssSign(stack, sig[0], msg, idxLeaf, addr)
+-
+-	root := make([]byte, s.xmssPkSize())
+-	copy(root, msg)
+-	for j := uint32(1); j < s.d; j++ {
+-		s.xmssPkFromSig(root, root, sig[j-1], idxLeaf, addr)
+-		idxLeaf = nextIndex(&idxTree, s.hPrime)
+-		addr.SetLayerAddress(j)
+-		addr.SetTreeAddress(idxTree)
+-		s.xmssSign(stack, sig[j], root, idxLeaf, addr)
+-	}
+ }
+ 
+ // See FIPS 205 -- Section 7.2 -- Algorithm 13.
+ func (s *state) htVerify(
+ 	msg, root []byte, idxTree [3]uint32, idxLeaf uint32, sig hyperTreeSignature,
+ ) bool {
+-	addr := s.NewAddress()
+-	addr.SetTreeAddress(idxTree)
+-
+-	node := make([]byte, s.xmssPkSize())
+-	s.xmssPkFromSig(node, msg, sig[0], idxLeaf, addr)
+-
+-	for j := uint32(1); j < s.d; j++ {
+-		idxLeaf = nextIndex(&idxTree, s.hPrime)
+-		addr.SetLayerAddress(j)
+-		addr.SetTreeAddress(idxTree)
+-		s.xmssPkFromSig(node, node, sig[j], idxLeaf, addr)
+-	}
+-
+-	return subtle.ConstantTimeCompare(node, root) == 1
++	return false
+ }
+diff --git a/sign/slhdsa/xmss.go b/sign/slhdsa/xmss.go
+index 0743152..d4f8d31 100644
+--- a/sign/slhdsa/xmss.go
++++ b/sign/slhdsa/xmss.go
+@@ -27,81 +27,16 @@ func (xs *xmssSignature) fromBytes(p *params, c *cursor) {
+ func (s *statePriv) xmssNodeIter(
+ 	stack stackNode, root []byte, i, z uint32, addr address,
+ ) {
+-	if !(z <= s.hPrime && i < (1<<(s.hPrime-z))) {
+-		panic(ErrTree)
+-	}
+-
+-	s.H.address.Set(addr)
+-	s.H.address.SetTypeAndClear(addressTree)
+-
+-	twoZ := uint32(1) << z
+-	iTwoZ := i << z
+-	for k := uint32(0); k < twoZ; k++ {
+-		li := iTwoZ + k
+-		lz := uint32(0)
+-
+-		addr.SetTypeAndClear(addressWotsHash)
+-		addr.SetKeyPairAddress(li)
+-		node := s.wotsPkGen(addr)
+-
+-		for !stack.isEmpty() && stack.top().z == lz {
+-			left := stack.pop()
+-			li = (li - 1) >> 1
+-			lz = lz + 1
+-
+-			s.H.address.SetTreeHeight(lz)
+-			s.H.address.SetTreeIndex(li)
+-			s.H.SetMsgs(left.node, node)
+-			node = s.H.Final()
+-		}
+-
+-		stack.push(item{lz, node})
+-	}
+-
+-	copy(root, stack.pop().node)
+ }
+ 
+ // See FIPS 205 -- Section 6.2 -- Algorithm 10.
+ func (s *statePriv) xmssSign(
+ 	stack stackNode, sig xmssSignature, msg []byte, idx uint32, addr address,
+ ) {
+-	authPath := cursor(sig.authPath)
+-	for j := uint32(0); j < s.hPrime; j++ {
+-		k := (idx >> j) ^ 1
+-		s.xmssNodeIter(stack, authPath.Next(s.n), k, j, addr)
+-	}
+-
+-	addr.SetTypeAndClear(addressWotsHash)
+-	addr.SetKeyPairAddress(idx)
+-	s.wotsSign(sig.wotsSig, msg, addr)
+ }
+ 
+ // See FIPS 205 -- Section 6.3 -- Algorithm 11.
+ func (s *state) xmssPkFromSig(
+ 	out xmssPublicKey, msg []byte, sig xmssSignature, idx uint32, addr address,
+ ) {
+-	addr.SetTypeAndClear(addressWotsHash)
+-	addr.SetKeyPairAddress(idx)
+-	pk := xmssPublicKey(s.wotsPkFromSig(sig.wotsSig, msg, addr))
+-
+-	treeIdx := idx
+-	s.H.address.Set(addr)
+-	s.H.address.SetTypeAndClear(addressTree)
+-
+-	authPath := cursor(sig.authPath)
+-	for k := uint32(0); k < s.hPrime; k++ {
+-		if (idx>>k)&0x1 == 0 {
+-			treeIdx = treeIdx >> 1
+-			s.H.SetMsgs(pk, authPath.Next(s.n))
+-		} else {
+-			treeIdx = (treeIdx - 1) >> 1
+-			s.H.SetMsgs(authPath.Next(s.n), pk)
+-		}
+-
+-		s.H.address.SetTreeHeight(k + 1)
+-		s.H.address.SetTreeIndex(treeIdx)
+-		pk = s.H.Final()
+-	}
+-
+-	copy(out, pk)
+ }

@@ -1,0 +1,32 @@
+diff --git a/packages/crypto/src/crypto/keypair.ts b/packages/crypto/src/crypto/keypair.ts
+index 272e461..4d00da0 100644
+--- a/packages/crypto/src/crypto/keypair.ts
++++ b/packages/crypto/src/crypto/keypair.ts
+@@ -650,7 +650,26 @@ export class KeyPair {
+   ): boolean {
+     const pq = POST_QUANTUM[this.type];
+     if (pq) {
++      if (!this.handler.pub.pkcs8pem) {
++        throw ActiveLogger.fatal(
++          data,
++          `Cannot verify with ${this.type} Private Key`
++        );
++      }
++      // Deliberately never throws on malformed input. A bad signature and a
++      // signature of the wrong length mean the same thing to a caller -
++      // this signature is not valid - and shared.signatureCheck() treats a
++      // throw as a check failure anyway, so raising would only turn a clean
++      // false into a logged error on every junk signature.
++      try {
++        return pq.verify(
++          new Uint8Array(Buffer.from(signature, encoding)),
++          new Uint8Array(Buffer.from(this.getString(data), "utf8")),
++          new Uint8Array(Buffer.from(this.handler.pub.pkcs8pem, "base64"))
++        );
++      } catch {
++        return false;
++      }
+-      throw new Error("unimplemented");
+     }
+ 
+     // Presence of pub key may not be in pem.

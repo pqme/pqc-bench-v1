@@ -1,0 +1,22 @@
+languages: []
+bucket: redesign
+crypto_change:
+  before: [X25519]
+  after: [ML-KEM]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: https://github.com/XTLS/Xray-core
+split_provenance:
+  upstream_base_commit: c2141f09e7fea8cb3d3b760a91cc6091c51d6163
+  upstream_gold_commit: 2f0596840cd25cb35c6149cecfe1f3bb791a4eaa
+  included:
+  - ML-KEM
+  excluded: []
+  notes: 'Base is a synthetic prelude commit on top of upstream''s parent: CI files removed,
+    plus the upstream commit''s changes that aren''t part of its ML-KEM-768 VLESS encryption
+    (help-text relabels for the uuid, wg and x25519 commands; seed-length validation and a
+    flag rename for REALITY''s mldsa65 command). Gold''s tree equals the upstream commit''s
+    minus CI files.'
+problem_statement: Add ML-KEM-768 VLESS encryption.

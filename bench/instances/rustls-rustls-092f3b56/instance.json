@@ -1,0 +1,63 @@
+{
+  "id": "rustls-rustls-092f3b56",
+  "repo_url": "https://github.com/pqme/rustls___rustls",
+  "languages": [
+    "rust"
+  ],
+  "base_commit": "d4ec42ec1c294ce35b3366de77a293fee4f10cc2",
+  "gold_commit": "092f3b569a36bb5754a53cfac0009e7efcf0850d",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "contract_test_path": "contract.patch",
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add X25519Kyber768Draft00.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "kx#combined_ciphertext_has_expected_length",
+    "kx#combined_public_key_has_expected_length",
+    "kx#complete_rejects_wrong_length_server_share",
+    "kx#distinct_start_calls_produce_different_public_keys",
+    "kx#provider_includes_hybrid_group",
+    "kx#round_trip_shared_secret_matches",
+    "kx#start_and_complete_rejects_wrong_length_client_share"
+  ],
+  "none_to_pass": [
+    "kx#combined_ciphertext_has_expected_length",
+    "kx#combined_public_key_has_expected_length",
+    "kx#complete_rejects_wrong_length_server_share",
+    "kx#distinct_start_calls_produce_different_public_keys",
+    "kx#provider_includes_hybrid_group",
+    "kx#round_trip_shared_secret_matches",
+    "kx#start_and_complete_rejects_wrong_length_client_share"
+  ],
+  "pass_to_pass": [],
+  "crypto_change": {
+    "before": [
+      "X25519"
+    ],
+    "after": [
+      "Kyber",
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/rustls___rustls/compare/d4ec42ec1c294ce35b3366de77a293fee4f10cc2...092f3b569a36bb5754a53cfac0009e7efcf0850d",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": null,
+  "component": null,
+  "component_role": null,
+  "hole_patch_path": null,
+  "discovery_fingerprint": "c2e7b60a386b329b3b3ce740043a44120c2fd7638cf595ba5c83a5e7e30c8e76",
+  "last_pushed_discovery_fingerprint": "103d68ac375611fbb98cec5a8872ab44a7933efae583945c9d94167581193e8c",
+  "_todo": [],
+  "_gold_paths": [
+    "Cargo.lock",
+    "rustls-post-quantum/Cargo.toml",
+    "rustls-post-quantum/src/lib.rs"
+  ],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

@@ -1,0 +1,80 @@
+diff --git a/rustls-post-quantum/tests/kx.rs b/rustls-post-quantum/tests/kx.rs
+new file mode 100644
+index 0000000..b49c5b2
+--- /dev/null
++++ b/rustls-post-quantum/tests/kx.rs
+@@ -0,0 +1,74 @@
++use rustls::crypto::{ActiveKeyExchange, SupportedKxGroup};
++use rustls::NamedGroup;
++use rustls_post_quantum::X25519Kyber768Draft00;
++
++mod kx {
++    use super::*;
++
++    const HYBRID_GROUP: NamedGroup = NamedGroup::Unknown(0x6399);
++    // X25519 share (32 bytes) + Kyber768 encapsulation key (1184 bytes), per the
++    // X25519Kyber768Draft00 draft's wire format.
++    const COMBINED_PUBKEY_LEN: usize = 32 + 1184;
++    // X25519 share (32 bytes) + Kyber768 ciphertext (1088 bytes).
++    const COMBINED_CIPHERTEXT_LEN: usize = 32 + 1088;
++
++    #[test]
++    fn round_trip_shared_secret_matches() {
++        let client: Box<dyn ActiveKeyExchange> = X25519Kyber768Draft00.start().unwrap();
++        assert_eq!(client.group(), HYBRID_GROUP);
++        let client_pub_key = client.pub_key().to_vec();
++
++        let server = X25519Kyber768Draft00
++            .start_and_complete(&client_pub_key)
++            .unwrap();
++        assert_eq!(server.group, HYBRID_GROUP);
++
++        let client_secret = client.complete(&server.pub_key).unwrap();
++
++        assert_eq!(client_secret.secret_bytes(), server.secret.secret_bytes());
++    }
++
++    #[test]
++    fn combined_public_key_has_expected_length() {
++        let client = X25519Kyber768Draft00.start().unwrap();
++        assert_eq!(client.pub_key().len(), COMBINED_PUBKEY_LEN);
++    }
++
++    #[test]
++    fn combined_ciphertext_has_expected_length() {
++        let client_pub_key = X25519Kyber768Draft00.start().unwrap().pub_key().to_vec();
++        let server = X25519Kyber768Draft00
++            .start_and_complete(&client_pub_key)
++            .unwrap();
++        assert_eq!(server.pub_key.len(), COMBINED_CIPHERTEXT_LEN);
++    }
++
++    #[test]
++    fn distinct_start_calls_produce_different_public_keys() {
++        let first = X25519Kyber768Draft00.start().unwrap().pub_key().to_vec();
++        let second = X25519Kyber768Draft00.start().unwrap().pub_key().to_vec();
++        assert_ne!(first, second);
++    }
++
++    #[test]
++    fn provider_includes_hybrid_group() {
++        let provider = rustls_post_quantum::provider();
++        assert!(provider
++            .kx_groups
++            .iter()
++            .any(|group| group.name() == HYBRID_GROUP));
++    }
++
++    #[test]
++    fn start_and_complete_rejects_wrong_length_client_share() {
++        assert!(X25519Kyber768Draft00
++            .start_and_complete(&[0u8; 10])
++            .is_err());
++    }
++
++    #[test]
++    fn complete_rejects_wrong_length_server_share() {
++        let client = X25519Kyber768Draft00.start().unwrap();
++        assert!(client.complete(&[0u8; 10]).is_err());
++    }
++}

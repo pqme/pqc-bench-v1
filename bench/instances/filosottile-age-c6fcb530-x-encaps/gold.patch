@@ -1,0 +1,28 @@
+diff --git a/pq.go b/pq.go
+index f1108ba..46a5b06 100644
+--- a/pq.go
++++ b/pq.go
+@@ -69,7 +69,22 @@ func (r *HybridRecipient) Wrap(fileKey []byte) ([]*Stanza, error) {
+ // To unsafely bypass this restriction, wrap HybridRecipient in a [Recipient]
+ // type that doesn't expose WrapWithLabels.
+ func (r *HybridRecipient) WrapWithLabels(fileKey []byte) ([]*Stanza, []string, error) {
++	enc, s, err := hpke.NewSender(r.pk, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte(pqLabel))
++	if err != nil {
++		return nil, nil, fmt.Errorf("failed to set up HPKE sender: %v", err)
++	}
++	ct, err := s.Seal(nil, fileKey)
++	if err != nil {
++		return nil, nil, fmt.Errorf("failed to encrypt file key: %v", err)
++	}
++
++	l := &Stanza{
++		Type: "mlkem768x25519",
++		Args: []string{format.EncodeToString(enc)},
++		Body: ct,
++	}
++
++	return []*Stanza{l}, []string{"postquantum"}, nil
+-	return nil, nil, errors.New("not implemented")
+ }
+ 
+ // String returns the Bech32 public key encoding of r.

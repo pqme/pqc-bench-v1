@@ -1,0 +1,20 @@
+diff --git a/tests/mlkem_contract.rs b/tests/mlkem_contract.rs
+new file mode 100644
+index 0000000..ccf1d2d
+--- /dev/null
++++ b/tests/mlkem_contract.rs
+@@ -0,0 +1,14 @@
++#![cfg(feature = "draft-pqc")]
++
++mod mlkem_contract {
++    use pgp::composed::KeyType;
++    use pgp::crypto::public_key::PublicKeyAlgorithm;
++
++    #[test]
++    fn algorithms() {
++        assert_eq!(u8::from(PublicKeyAlgorithm::MlKem768X25519), 35);
++        assert_eq!(u8::from(PublicKeyAlgorithm::MlKem1024X448), 36);
++        assert_eq!(KeyType::MlKem768X25519.to_alg(), PublicKeyAlgorithm::MlKem768X25519);
++        assert_eq!(KeyType::MlKem1024X448.to_alg(), PublicKeyAlgorithm::MlKem1024X448);
++    }
++}

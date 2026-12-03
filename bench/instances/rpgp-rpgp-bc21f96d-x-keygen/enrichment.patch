@@ -1,0 +1,66 @@
+diff --git a/tests/pqcbench_mlkem_keygen.rs b/tests/pqcbench_mlkem_keygen.rs
+new file mode 100644
+index 0000000..7bf1ca0
+--- /dev/null
++++ b/tests/pqcbench_mlkem_keygen.rs
+@@ -0,0 +1,60 @@
++//! Key generation of the ML-KEM hybrid algorithms, checked against the `ml-kem`,
++//! `x25519-dalek` and `cx448` crates called directly.
++#![cfg(feature = "draft-pqc")]
++
++use ml_kem::{EncodedSizeUser, KemCore, MlKem1024, MlKem768};
++use pgp::{
++    crypto::{ml_kem1024_x448, ml_kem768_x25519},
++    ser::Serialize,
++    types::{MlKem1024X448PublicParams, MlKem768X25519PublicParams},
++};
++use rand::SeedableRng;
++use rand_chacha::ChaCha8Rng;
++
++#[test]
++fn ml_kem_768_x25519_generated_key_is_consistent() {
++    let key = ml_kem768_x25519::SecretKey::generate(ChaCha8Rng::seed_from_u64(1));
++    let bytes = key.to_bytes().unwrap();
++    assert_eq!(bytes.len(), 32 + 64);
++
++    let x: [u8; 32] = bytes[..32].try_into().unwrap();
++    let d: [u8; 32] = bytes[32..64].try_into().unwrap();
++    let z: [u8; 32] = bytes[64..].try_into().unwrap();
++
++    let public = MlKem768X25519PublicParams::from(&key);
++    let x_public = x25519_dalek::PublicKey::from(&x25519_dalek::StaticSecret::from(x));
++    assert_eq!(public.x25519_key.as_bytes(), x_public.as_bytes());
++
++    let (_, ek) = MlKem768::generate_deterministic(&d.into(), &z.into());
++    assert_eq!(public.ml_kem_key.as_bytes()[..], ek.as_bytes()[..]);
++}
++
++#[test]
++fn ml_kem_1024_x448_generated_key_is_consistent() {
++    let key = ml_kem1024_x448::SecretKey::generate(ChaCha8Rng::seed_from_u64(1));
++    let bytes = key.to_bytes().unwrap();
++    assert_eq!(bytes.len(), 56 + 64);
++
++    let x: [u8; 56] = bytes[..56].try_into().unwrap();
++    let d: [u8; 32] = bytes[56..88].try_into().unwrap();
++    let z: [u8; 32] = bytes[88..].try_into().unwrap();
++
++    let public = MlKem1024X448PublicParams::from(&key);
++    let x_public = cx448::x448::PublicKey::from(&cx448::x448::Secret::from(x));
++    assert_eq!(public.x448_key.as_bytes(), x_public.as_bytes());
++
++    let (_, ek) = MlKem1024::generate_deterministic(&d.into(), &z.into());
++    assert_eq!(public.ml_kem_key.as_bytes()[..], ek.as_bytes()[..]);
++}
++
++#[test]
++fn generated_keys_differ() {
++    let mut rng = ChaCha8Rng::seed_from_u64(2);
++    let a = ml_kem768_x25519::SecretKey::generate(&mut rng);
++    let b = ml_kem768_x25519::SecretKey::generate(&mut rng);
++    assert_ne!(a.to_bytes().unwrap(), b.to_bytes().unwrap());
++
++    let a = ml_kem1024_x448::SecretKey::generate(&mut rng);
++    let b = ml_kem1024_x448::SecretKey::generate(&mut rng);
++    assert_ne!(a.to_bytes().unwrap(), b.to_bytes().unwrap());
++}

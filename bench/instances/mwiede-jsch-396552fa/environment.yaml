@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: jsch-maven-mlkem
+description: >-
+  Java 17 + Maven for mwiede/jsch. Tests are scoped to key exchange: the algorithm and KEX
+  integration tests (Algorithms*IT, which includes the held-out Algorithms2IT against an
+  asyncssh server and Algorithms4IT against OpenSSH 9.9, StrictKexIT, the KEX/negotiation
+  exception ITs, ExtInfoInAuthIT) plus SessionTest and the contract. `docker_in_docker`
+  for those Testcontainers-based integration tests (`mvn verify -DskipITs=false`); their
+  server images are built during the network-enabled warm-up and rebuilt from the
+  nested daemon's cache offline.
+  Docker Engine pinned to 24.0.9 — jsch's testcontainers 1.19.3 hardcodes Docker Remote
+  API 1.32, which a current daemon (min API 1.44) rejects outright.
+base_image: maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git python3 ca-certificates curl iptables && rm -rf /var/lib/apt/lists/*
+  - curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-24.0.9.tgz -o /tmp/docker.tgz && tar xzf /tmp/docker.tgz -C /usr/local/bin --strip-components=1 && rm /tmp/docker.tgz
+build_command: mvn -q -DskipTests install
+test_command: >-
+  TESTCONTAINERS_RYUK_DISABLED=true mvn -q -DskipITs=false -Dmaven.test.failure.ignore=true verify
+  -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false
+  -Dtest='SessionTest,*ContractTest,Pqcbench*Test'
+  -Dit.test='Algorithms*IT,StrictKexIT,JSchStrictKexExceptionIT,JSchAlgoNegoFailExceptionIT,ExtInfoInAuthIT'
+docker_in_docker: true
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - java
+  - maven
+  - jsch
+  - docker-in-docker

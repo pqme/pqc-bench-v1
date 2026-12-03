@@ -1,0 +1,166 @@
+diff --git a/src/hazardous/dsa/ml_dsa/internal/mod.rs b/src/hazardous/dsa/ml_dsa/internal/mod.rs
+index 28854df..ab4310c 100644
+--- a/src/hazardous/dsa/ml_dsa/internal/mod.rs
++++ b/src/hazardous/dsa/ml_dsa/internal/mod.rs
+@@ -1340,36 +1340,8 @@ impl<
+         mu: &[u8],
+         sigma: &InternalSignature<SIG_ENCODED_SIZE, COMMITHASH_LEN, K, L, P>,
+     ) -> Result<(), UnknownCryptoError> {
+-        debug_assert_eq!(mu.len(), 64);
+-
+-        let c = sample_in_ball::<P>(&sigma.c)?;
+-        // Az − ct1 ⋅ 2d
+-        let w_approx = ((&self.mat_a_hat * &sigma.z.ntt())
+-            - &(&c.into_ntt() * &self.t1.shift_left_d::<P>().ntt()))
+-            .inverse_ntt_mont();
+-
+-        let w1 = w_approx.use_hint::<P>(&sigma.h);
+-        let mut c_tilde_prime = [0u8; COMMITHASH_LEN];
+-        let mut w1encoded = [0u8; W1_ENCODE_SIZE];
+-        P::w1_encode(&w1, &mut w1encoded);
+-
+-        let mut h = Shake256::new();
+-        h.absorb(mu)?;
+-        h.absorb(&w1encoded)?;
+-        h.squeeze(&mut c_tilde_prime)?;
+-
+-        // SECURITY: While this is VerifyingKey and therefor should
+-        // be no leak of secret data if this were vartime, we keep it
+-        // because is_outside_bound() return Choice and it is the careful
+-        // approach.
+-        if bool::from(
+-            !sigma.z.is_outside_bound(P::GAMMA_1 - P::BETA)
+-                & sigma.c.as_slice().ct_eq(&c_tilde_prime),
+-        ) {
+-            Ok(())
+-        } else {
+-            Err(UnknownCryptoError)
+-        }
++        let _ = (mu, sigma);
++        Err(UnknownCryptoError)
+     }
+ 
+     /// FIPS-204, Algorithm 8.
+@@ -1378,20 +1350,8 @@ impl<
+         mprime: &[&[u8]],
+         sigma: &InternalSignature<SIG_ENCODED_SIZE, COMMITHASH_LEN, K, L, P>,
+     ) -> Result<(), UnknownCryptoError> {
+-        let mut tr = [0u8; 64];
+-        let mut h = Shake256::new();
+-        h.absorb(&self.pk)?;
+-        h.squeeze(&mut tr)?;
+-        h.reset();
+-
+-        let mut mu = [0u8; 64];
+-        h.absorb(&tr)?;
+-        for mpart in mprime {
+-            h.absorb(mpart)?;
+-        }
+-        h.squeeze(&mut mu)?;
+-
+-        self.verify_internal_with_mu(&mu, sigma)
++        let _ = (mprime, sigma);
++        Err(UnknownCryptoError)
+     }
+ 
+     /// FIPS-204, Algorithm 3.
+@@ -1401,10 +1361,8 @@ impl<
+         sigma: &InternalSignature<SIG_ENCODED_SIZE, COMMITHASH_LEN, K, L, P>,
+         ctx: &[u8],
+     ) -> Result<(), UnknownCryptoError> {
+-        if ctx.len() > 255 {
+-            return Err(UnknownCryptoError);
+-        }
+-        self.verify_internal(&[&[0u8, ctx.len() as u8], ctx, m], sigma)
++        let _ = (m, sigma, ctx);
++        Err(UnknownCryptoError)
+     }
+ 
+     /// FIPS-204, HashML-DSA.
+@@ -1415,84 +1373,8 @@ impl<
+         ctx: &[u8],
+         ph: &PreHash,
+     ) -> Result<(), UnknownCryptoError> {
+-        if ctx.len() > 255 {
+-            return Err(UnknownCryptoError);
+-        }
+-
+-        match ph {
+-            // 2.16.840.1.101.3.4.2.1
+-            PreHash::SHA256 => {
+-                let hash = Sha256::digest(m)?;
+-                self.verify_internal(
+-                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
+-                    sigma,
+-                )
+-            }
+-            // 2.16.840.1.101.3.4.2.2
+-            PreHash::SHA384 => {
+-                let hash = Sha384::digest(m)?;
+-                self.verify_internal(
+-                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
+-                    sigma,
+-                )
+-            }
+-            // 2.16.840.1.101.3.4.2.3
+-            PreHash::SHA512 => {
+-                let hash = Sha512::digest(m)?;
+-                self.verify_internal(
+-                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
+-                    sigma,
+-                )
+-            }
+-            // 2.16.840.1.101.3.4.2.7
+-            PreHash::SHA3_224 => {
+-                let hash = Sha3_224::digest(m)?;
+-                self.verify_internal(
+-                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
+-                    sigma,
+-                )
+-            }
+-            // 2.16.840.1.101.3.4.2.8
+-            PreHash::SHA3_256 => {
+-                let hash = Sha3_256::digest(m)?;
+-                self.verify_internal(
+-                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
+-                    sigma,
+-                )
+-            }
+-            // 2.16.840.1.101.3.4.2.9
+-            PreHash::SHA3_384 => {
+-                let hash = Sha3_384::digest(m)?;
+-                self.verify_internal(
+-                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
+-                    sigma,
+-                )
+-            }
+-            // 2.16.840.1.101.3.4.2.10
+-            PreHash::SHA3_512 => {
+-                let hash = Sha3_512::digest(m)?;
+-                self.verify_internal(
+-                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
+-                    sigma,
+-                )
+-            }
+-            // 2.16.840.1.101.3.4.2.11
+-            PreHash::SHAKE128 => {
+-                let mut ph_m = [0u8; 256 / 8];
+-                let mut shake128 = Shake128::new();
+-                shake128.absorb(m)?;
+-                shake128.squeeze(&mut ph_m)?;
+-                self.verify_internal(&[&[1u8, ctx.len() as u8], ctx, ph.oid(), &ph_m], sigma)
+-            }
+-            // 2.16.840.1.101.3.4.2.12
+-            PreHash::SHAKE256 => {
+-                let mut ph_m = [0u8; 512 / 8];
+-                let mut shake256 = Shake256::new();
+-                shake256.absorb(m)?;
+-                shake256.squeeze(&mut ph_m)?;
+-                self.verify_internal(&[&[1u8, ctx.len() as u8], ctx, ph.oid(), &ph_m], sigma)
+-            }
+-        }
++        let _ = (m, sigma, ctx, ph);
++        Err(UnknownCryptoError)
+     }
+ }
+ 

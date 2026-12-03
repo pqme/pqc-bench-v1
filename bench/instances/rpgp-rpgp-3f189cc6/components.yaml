@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      Key generation of the ML-DSA-65+Ed25519 and ML-DSA-87+Ed448 composite signature keys of
+      draft-ietf-openpgp-pqc-08: `SecretKey::generate` draws an Ed25519/Ed448 key and a 32-byte
+      ML-DSA seed from the random source and derives the ML-DSA key pair from the seed
+      (`ML-DSA.KeyGen_internal`, FIPS 204), keeping the seed; the public parameters derived from
+      it hold the matching Ed25519/Ed448 and ML-DSA verifying keys.
+    hole_patch_path: holes/keygen.patch
+  - id: sign
+    role: sign
+    description: >-
+      Signing with the two composite algorithms: the signature is the Ed25519/Ed448 signature
+      followed by the ML-DSA-65/87 signature (FIPS 204) of the same digest, in native format
+      (64 + 3309 bytes, 114 + 4627 bytes), and a signature over an MD5, RIPEMD-160 or SHA-1 hash
+      is refused.
+    hole_patch_path: holes/sign.patch
+  - id: verify
+    role: verify
+    description: >-
+      Verification with the two composite algorithms: both the Ed25519/Ed448 half and the
+      ML-DSA-65/87 half of a native signature must verify for the digest, a signature of the wrong
+      length is refused, and so is a signature over an MD5, RIPEMD-160 or SHA-1 hash.
+    hole_patch_path: holes/verify.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The OpenPGP wire encoding of the ML-DSA-65+Ed25519 and ML-DSA-87+Ed448 public keys
+      (draft-ietf-openpgp-pqc): `try_from_reader`, `to_writer` and `write_len` in
+      `src/types/params/public/ml_dsa65_ed25519.rs` and `ml_dsa87_ed448.rs`. What is written must
+      read back unchanged, and public keys from the draft's test vectors must parse and
+      re-serialize byte for byte.
+    hole_patch_path: holes/key-encoding.patch

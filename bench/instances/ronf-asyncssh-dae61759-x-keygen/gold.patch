@@ -1,0 +1,17 @@
+diff --git a/asyncssh/crypto/sntrup.py b/asyncssh/crypto/sntrup.py
+index 66e429c..1927894 100644
+--- a/asyncssh/crypto/sntrup.py
++++ b/asyncssh/crypto/sntrup.py
+@@ -48,7 +48,11 @@ if _oqs_lib: # pragma: no branch
+ def sntrup761_keypair() -> Tuple[bytes, bytes]:
+     """Make a SNTRUP761 key pair"""
+ 
++    pubkey = ctypes.create_string_buffer(sntrup761_pubkey_bytes)
++    privkey = ctypes.create_string_buffer(sntrup761_privkey_bytes)
++    _sntrup761_keypair(pubkey, privkey)
++
++    return pubkey.raw, privkey.raw
+-    raise NotImplementedError
+ 
+ 
+ def sntrup761_encaps(pubkey: bytes) -> Tuple[bytes, bytes]:

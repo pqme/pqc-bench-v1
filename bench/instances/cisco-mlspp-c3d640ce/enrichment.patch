@@ -1,0 +1,156 @@
+diff --git a/lib/hpke/test/mlkem_enrichment.cpp b/lib/hpke/test/mlkem_enrichment.cpp
+new file mode 100644
+index 0000000..c4268c5
+--- /dev/null
++++ b/lib/hpke/test/mlkem_enrichment.cpp
+@@ -0,0 +1,150 @@
++#include <catch2/catch_all.hpp>
++
++#if __has_include("../src/mlkem.h")
++
++#include <hpke/hpke.h>
++
++#include "../src/mlkem.h"
++#include "common.h"
++
++namespace {
++
++const std::vector<KEM::ID> mlkem_ids{
++  KEM::ID::MLKEM512,
++  KEM::ID::MLKEM768,
++  KEM::ID::MLKEM1024,
++};
++
++const KEM&
++select_mlkem(KEM::ID id)
++{
++  switch (id) {
++    case KEM::ID::MLKEM512:
++      return MLKEM::get<KEM::ID::MLKEM512>();
++    case KEM::ID::MLKEM768:
++      return MLKEM::get<KEM::ID::MLKEM768>();
++    case KEM::ID::MLKEM1024:
++      return MLKEM::get<KEM::ID::MLKEM1024>();
++    default:
++      throw std::runtime_error("unreachable");
++  }
++}
++
++size_t
++expected_pk_size(KEM::ID id)
++{
++  switch (id) {
++    case KEM::ID::MLKEM512:
++      return 800;
++    case KEM::ID::MLKEM768:
++      return 1184;
++    case KEM::ID::MLKEM1024:
++      return 1568;
++    default:
++      throw std::runtime_error("unreachable");
++  }
++}
++
++size_t
++expected_enc_size(KEM::ID id)
++{
++  switch (id) {
++    case KEM::ID::MLKEM512:
++      return 768;
++    case KEM::ID::MLKEM768:
++      return 1088;
++    case KEM::ID::MLKEM1024:
++      return 1568;
++    default:
++      throw std::runtime_error("unreachable");
++  }
++}
++
++} // namespace
++
++TEST_CASE("MLKEM sizes")
++{
++  for (const auto& id : mlkem_ids) {
++    const auto& kem = select_mlkem(id);
++    REQUIRE(kem.pk_size == expected_pk_size(id));
++    REQUIRE(kem.enc_size == expected_enc_size(id));
++    REQUIRE(kem.secret_size == 32);
++    REQUIRE(kem.sk_size == 64);
++  }
++}
++
++TEST_CASE("MLKEM encap/decap round-trip")
++{
++  for (const auto& id : mlkem_ids) {
++    const auto& kem = select_mlkem(id);
++
++    auto skR = kem.generate_key_pair();
++    auto pkR = skR->public_key();
++
++    auto [secretS, enc] = kem.encap(*pkR);
++    REQUIRE(enc.size() == kem.enc_size);
++    REQUIRE(secretS.size() == kem.secret_size);
++
++    auto secretR = kem.decap(enc, *skR);
++    REQUIRE(secretR == secretS);
++  }
++}
++
++TEST_CASE("MLKEM derive_key_pair is deterministic")
++{
++  const auto ikm = from_hex("000102030405060708090a0b0c0d0e0f");
++
++  for (const auto& id : mlkem_ids) {
++    const auto& kem = select_mlkem(id);
++
++    auto sk1 = kem.derive_key_pair(ikm);
++    auto sk2 = kem.derive_key_pair(ikm);
++
++    REQUIRE(kem.serialize_private(*sk1) == kem.serialize_private(*sk2));
++
++    auto pk1 = kem.serialize(*sk1->public_key());
++    auto pk2 = kem.serialize(*sk2->public_key());
++    REQUIRE(pk1 == pk2);
++    REQUIRE(pk1.size() == kem.pk_size);
++  }
++}
++
++TEST_CASE("MLKEM derive_key_pair round-trip with deserialize_private")
++{
++  const auto ikmR = from_hex("B0B0B0B0");
++
++  for (const auto& id : mlkem_ids) {
++    const auto& kem = select_mlkem(id);
++
++    auto skR = kem.derive_key_pair(ikmR);
++    auto pkR = skR->public_key();
++
++    auto skRBytes = kem.serialize_private(*skR);
++    auto skRFromBytes = kem.deserialize_private(skRBytes);
++
++    auto [secretS, enc] = kem.encap(*pkR);
++    auto secretR = kem.decap(enc, *skRFromBytes);
++    REQUIRE(secretR == secretS);
++  }
++}
++
++TEST_CASE("MLKEM public key serialize/deserialize round-trip")
++{
++  for (const auto& id : mlkem_ids) {
++    const auto& kem = select_mlkem(id);
++
++    auto skR = kem.generate_key_pair();
++    auto pkR = skR->public_key();
++
++    auto pkBytes = kem.serialize(*pkR);
++    REQUIRE(pkBytes.size() == kem.pk_size);
++
++    auto pkRFromBytes = kem.deserialize(pkBytes);
++
++    auto [secretS, enc] = kem.encap(*pkRFromBytes);
++    auto secretR = kem.decap(enc, *skR);
++    REQUIRE(secretR == secretS);
++  }
++}
++
++#endif // __has_include("../src/mlkem.h")

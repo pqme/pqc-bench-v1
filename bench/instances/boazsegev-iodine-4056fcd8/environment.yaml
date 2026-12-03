@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: iodine-ruby
+description: >-
+  Ruby 3.4 + iodine's C extension (bundle install, rake-compiler). The repo has no
+  Gemfile.lock, so build_command resolves the Gemfile's dependencies when the image is
+  built. Tests are scoped to the crypto specs: every spec file except redis_spec.rb (which
+  needs a Redis server). Each spec file runs in its own rspec process, because RSpec stops
+  the whole run when one file fails to load (the X25519MLKEM768 specs reference a constant
+  that doesn't exist at base_commit), which would also drop the classical crypto specs.
+  JUnit XML from rspec_junit_formatter, installed outside the bundle's gem path and loaded
+  with -I so the Gemfile isn't changed; each run writes tmp/pqcbench-reports/<spec>/
+  pqcbench-junit-report.xml (tmp/ is git-ignored).
+base_image: ruby:3.4-bookworm@sha256:d7c312a48736dd291d7ce043c847f04dfde9bdf7334491ca6a545a4a184395be
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+  - gem install --no-document --ignore-dependencies -i /opt/rspec-junit rspec_junit_formatter -v 0.6.0
+build_command: bundle install --quiet && bundle exec rake compile
+test_command: >-
+  rm -rf tmp/pqcbench-reports;
+  for spec in $(ls spec/*_spec.rb | grep -v '^spec/redis_spec.rb$'); do
+  name=$(basename "$spec" .rb);
+  bundle exec rspec -I /opt/rspec-junit/gems/rspec_junit_formatter-0.6.0/lib
+  --require rspec_junit_formatter "$spec" --format progress
+  --format RspecJunitFormatter --out "tmp/pqcbench-reports/$name/pqcbench-junit-report.xml";
+  done; true
+workdir: /workspace
+timeout_seconds: 1800
+tags: [ruby, c, rspec, ml-kem]

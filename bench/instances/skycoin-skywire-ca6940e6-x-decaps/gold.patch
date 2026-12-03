@@ -1,0 +1,26 @@
+diff --git a/pkg/dmsg/noise/pqhybrid.go b/pkg/dmsg/noise/pqhybrid.go
+index a0389b0..2ad02d3 100644
+--- a/pkg/dmsg/noise/pqhybrid.go
++++ b/pkg/dmsg/noise/pqhybrid.go
+@@ -68,9 +68,19 @@ func pqEncapsulate(initiatorPublicKey []byte) (ciphertext, sharedSecret []byte,
+ }
+ 
+ // decapsulate is the initiator side: recover the PQ shared secret from the
++// responder's ciphertext (msg-2's payload). ML-KEM-768 uses implicit rejection,
++// so a tampered (but correctly-sized) ciphertext yields a *different* secret
++// rather than an error — the handshake then fails at the AEAD tag, which is the
++// intended IND-CCA2 behavior. A wrong-sized ciphertext is rejected outright.
+-// responder's ciphertext (msg-2's payload).
+ func (k *pqInitiator) decapsulate(ciphertext []byte) (sharedSecret []byte, err error) {
++	if len(ciphertext) != pqCiphertextSize {
++		return nil, fmt.Errorf("pq: bad ml-kem ciphertext size %d (want %d)", len(ciphertext), pqCiphertextSize)
++	}
++	sharedSecret, err = k.dk.Decapsulate(ciphertext)
++	if err != nil {
++		return nil, fmt.Errorf("pq: ml-kem decapsulate: %w", err)
++	}
++	return sharedSecret, nil
+-	return nil, fmt.Errorf("unimplemented")
+ }
+ 
+ // combineHybridKey derives the final transport key by mixing the classical

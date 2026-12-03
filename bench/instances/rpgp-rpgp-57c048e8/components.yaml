@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      Key generation of the SLH-DSA-SHAKE-128s, -128f and -256s signature keys of
+      draft-ietf-openpgp-pqc-08: `SecretKey::generate` draws a new signing key for the parameter
+      set (FIPS 205 `slh_keygen`) from the random source, and the public parameters derived from
+      it hold the matching verifying key.
+    hole_patch_path: holes/keygen.patch
+  - id: sign
+    role: sign
+    description: >-
+      Signing with the three SLH-DSA-SHAKE parameter sets (FIPS 205): the signature is the native
+      SLH-DSA signature of the digest (7856, 17088 and 29792 bytes), and a signature over an MD5,
+      RIPEMD-160 or SHA-1 hash is refused.
+    hole_patch_path: holes/sign.patch
+  - id: verify
+    role: verify
+    description: >-
+      Verification with the three SLH-DSA-SHAKE parameter sets (FIPS 205): a native signature of
+      the parameter set's length verifies for the digest and its key, a signature of the wrong
+      length is refused, and so is a signature over an MD5, RIPEMD-160 or SHA-1 hash.
+    hole_patch_path: holes/verify.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The OpenPGP wire encoding of the SLH-DSA-SHAKE-128s, 128f and 256s public keys
+      (draft-ietf-openpgp-pqc): `try_from_reader`, `to_writer` and `write_len` in
+      `src/types/params/public/slh_dsa_shake128s.rs`, `slh_dsa_shake128f.rs` and
+      `slh_dsa_shake256s.rs`. What is written must read back unchanged, and public keys from the
+      draft's test vectors must parse and re-serialize byte for byte.
+    hole_patch_path: holes/key-encoding.patch

@@ -1,0 +1,89 @@
+diff --git a/tests/test_pqcbench_mlkem_encaps.py b/tests/test_pqcbench_mlkem_encaps.py
+new file mode 100644
+index 0000000..e7349f5
+--- /dev/null
++++ b/tests/test_pqcbench_mlkem_encaps.py
+@@ -0,0 +1,83 @@
++"""ML-KEM encapsulation, checked against liboqs called directly"""
++
++import ctypes
++import ctypes.util
++import unittest
++
++from asyncssh.crypto import mlkem_available, PQDH
++
++SIZES = {b'mlkem768': (1184, 2400, 1088, 32, 'KEM_ml_kem_768'),
++         b'mlkem1024': (1568, 3168, 1568, 32, 'KEM_ml_kem_1024')}
++
++_oqs = ctypes.cdll.LoadLibrary(ctypes.util.find_library('oqs')) \
++    if mlkem_available else None
++
++
++def _fn(name, op):
++    """Find a liboqs entry point, trying the draft name when needed"""
++
++    sym = 'OQS_%s_%s' % (SIZES[name][4], op)
++
++    if not hasattr(_oqs, sym):
++        sym = 'OQS_%s_ipd_%s' % (SIZES[name][4], op)
++
++    return getattr(_oqs, sym)
++
++
++def ref_keypair(name):
++    """Make a key pair with liboqs called directly"""
++
++    pub = ctypes.create_string_buffer(SIZES[name][0])
++    priv = ctypes.create_string_buffer(SIZES[name][1])
++    _fn(name, 'keypair')(pub, priv)
++    return pub.raw, priv.raw
++
++
++def ref_encaps(name, pub):
++    """Encapsulate with liboqs called directly"""
++
++    ct = ctypes.create_string_buffer(SIZES[name][2])
++    ss = ctypes.create_string_buffer(SIZES[name][3])
++    _fn(name, 'encaps')(ct, ss, pub)
++    return ss.raw, ct.raw
++
++
++def ref_decaps(name, ct, priv):
++    """Decapsulate with liboqs called directly"""
++
++    ss = ctypes.create_string_buffer(SIZES[name][3])
++    _fn(name, 'decaps')(ss, ct, priv)
++    return ss.raw
++
++
++@unittest.skipUnless(mlkem_available, 'ML-KEM not available')
++class TestPqcbenchMlkemEncaps(unittest.TestCase):
++    """Unit tests for ML-KEM encapsulation"""
++
++    def test_encaps_recoverable_by_liboqs(self):
++        """liboqs decapsulates the ciphertext to the secret encaps returned"""
++
++        for name in SIZES:
++            with self.subTest(alg=name):
++                pub, priv = ref_keypair(name)
++                secret, ciphertext = PQDH(name).encaps(pub)
++                self.assertEqual((len(secret), len(ciphertext)),
++                                 (SIZES[name][3], SIZES[name][2]))
++                self.assertEqual(ref_decaps(name, ciphertext, priv), secret)
++
++    def test_encaps_is_randomized(self):
++        """Two encapsulations to one key differ"""
++
++        pub, _ = ref_keypair(b'mlkem768')
++        pqdh = PQDH(b'mlkem768')
++        self.assertNotEqual(pqdh.encaps(pub)[1], pqdh.encaps(pub)[1])
++
++    def test_encaps_rejects_bad_length(self):
++        """A public key of the wrong length is refused with ValueError"""
++
++        for name in SIZES:
++            with self.subTest(alg=name):
++                for pub in (b'', (SIZES[name][0] - 1) * b'\0',
++                            (SIZES[name][0] + 1) * b'\0'):
++                    with self.assertRaises(ValueError):
++                        PQDH(name).encaps(pub)

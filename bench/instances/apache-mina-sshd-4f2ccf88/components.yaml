@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The sntrup761 key pair generation of the key encapsulation method client (Streamlined NTRU
+      Prime): `init` and `getPublicKey` of the `Client` in
+      `sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java`, which
+      `BuiltinKEM.sntrup761` hands out. `init` generates a new key pair, and `getPublicKey` returns
+      its sntrup761 public key.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The sntrup761 encapsulation of the key encapsulation method server: `init`, `getSecret` and
+      `getEncapsulation` of the `Server` in
+      `sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java`. `init` takes a message
+      that starts with the client's sntrup761 public key, encapsulates to it and hands back the
+      bytes that follow the key; a message too short to hold the key is refused with an error.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The sntrup761 decapsulation of the key encapsulation method client: `extractSecret` and
+      `getEncapsulationLength` of the `Client` in
+      `sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java`. It recovers the shared
+      secret from an encapsulation made to the client's public key; an encapsulation of the wrong
+      length is refused with an error.
+    hole_patch_path: holes/decaps.patch
+  - id: integration
+    role: integration
+    description: >-
+      Making the `sntrup761x25519-sha512@openssh.com` hybrid key exchange available: how
+      `BuiltinDHFactories.sntrup761x25519` builds its key exchange from the sntrup761 KEM and an
+      X25519 Diffie-Hellman part (`create`), and its place first in `BaseBuilder`'s default
+      key-exchange preference. Only this factory reports a key encapsulation method, and it uses
+      the hash its name says.
+    hole_patch_path: holes/integration.patch

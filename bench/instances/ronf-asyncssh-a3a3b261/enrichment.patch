@@ -1,0 +1,119 @@
+diff --git a/tests/test_pqcbench_mlkem.py b/tests/test_pqcbench_mlkem.py
+new file mode 100644
+index 0000000..d248ae2
+--- /dev/null
++++ b/tests/test_pqcbench_mlkem.py
+@@ -0,0 +1,113 @@
++"""Unit tests for the ML-KEM hybrid key exchange algorithms"""
++
++import asyncssh
++
++from asyncssh.crypto import mlkem_available, PQDH
++from asyncssh.kex import get_kex_algs
++
++from .test_kex import _KexClientStub
++from .util import asynctest, AsyncTestCase
++
++
++MLKEM_KEX_ALGS = (b'mlkem768x25519-sha256', b'mlkem768nistp256-sha256',
++                  b'mlkem1024nistp384-sha384')
++
++
++class _TestMLKEM(AsyncTestCase):
++    """Unit tests for ML-KEM key exchange"""
++
++    async def _check_kex(self, alg):
++        """Run a key exchange and check both sides derive the same key"""
++
++        client_conn, server_conn = _KexClientStub.make_pair(alg)
++
++        try:
++            await client_conn.start()
++            await server_conn.start()
++
++            self.assertEqual((await client_conn.get_key()),
++                             (await server_conn.get_key()))
++        finally:
++            client_conn.close()
++            server_conn.close()
++
++    def test_mlkem_available(self):
++        """ML-KEM is available through liboqs"""
++
++        self.assertTrue(mlkem_available)
++
++    def test_kex_algs_registered(self):
++        """The ML-KEM hybrid key exchanges are registered"""
++
++        algs = get_kex_algs()
++
++        for alg in MLKEM_KEX_ALGS:
++            self.assertIn(alg, algs)
++
++    @asynctest
++    async def test_mlkem768x25519(self):
++        """mlkem768x25519-sha256 key exchange"""
++
++        await self._check_kex(b'mlkem768x25519-sha256')
++
++    @asynctest
++    async def test_mlkem768nistp256(self):
++        """mlkem768nistp256-sha256 key exchange"""
++
++        await self._check_kex(b'mlkem768nistp256-sha256')
++
++    @asynctest
++    async def test_mlkem1024nistp384(self):
++        """mlkem1024nistp384-sha384 key exchange"""
++
++        await self._check_kex(b'mlkem1024nistp384-sha384')
++
++    def test_pqdh_sizes(self):
++        """ML-KEM key, ciphertext and secret sizes"""
++
++        for name, sizes in ((b'mlkem768', (1184, 2400, 1088, 32)),
++                            (b'mlkem1024', (1568, 3168, 1568, 32))):
++            pqdh = PQDH(name)
++            self.assertEqual((pqdh.pubkey_bytes, pqdh.privkey_bytes,
++                              pqdh.ciphertext_bytes, pqdh.secret_bytes), sizes)
++
++    def test_pqdh_round_trip(self):
++        """ML-KEM encapsulation and decapsulation agree"""
++
++        for name in (b'mlkem768', b'mlkem1024'):
++            pqdh = PQDH(name)
++            pubkey, privkey = pqdh.keypair()
++            secret, ciphertext = pqdh.encaps(pubkey)
++            self.assertEqual(pqdh.decaps(ciphertext, privkey), secret)
++
++    def test_pqdh_rejects_wrong_lengths(self):
++        """ML-KEM rejects a public key or ciphertext of the wrong length"""
++
++        pqdh = PQDH(b'mlkem768')
++        _, privkey = pqdh.keypair()
++
++        with self.assertRaises(ValueError):
++            pqdh.encaps(b'\0' * 1183)
++
++        with self.assertRaises(ValueError):
++            pqdh.decaps(b'\0' * 1087, privkey)
++
++    @asynctest
++    async def test_mlkem_kex_errors(self):
++        """Malformed ML-KEM hybrid key exchange messages are rejected"""
++
++        for alg in MLKEM_KEX_ALGS:
++            client_conn, server_conn = _KexClientStub.make_pair(alg)
++
++            with self.subTest(alg=alg, msg='invalid client public key'):
++                with self.assertRaises(asyncssh.ProtocolError):
++                    await server_conn.simulate_ecdh_init(b'')
++
++            with self.subTest(alg=alg, msg='invalid server ciphertext'):
++                with self.assertRaises(asyncssh.ProtocolError):
++                    host_key = server_conn.get_server_host_key()
++                    await client_conn.simulate_ecdh_reply(
++                        host_key.public_data, b'', b'')
++
++            client_conn.close()
++            server_conn.close()

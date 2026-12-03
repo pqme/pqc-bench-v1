@@ -1,0 +1,53 @@
+diff --git a/core/src/test/java/org/keycloak/jose/jwk/PublicPQCContractTest.java b/core/src/test/java/org/keycloak/jose/jwk/PublicPQCContractTest.java
+new file mode 100644
+index 0000000..ce5d46c
+--- /dev/null
++++ b/core/src/test/java/org/keycloak/jose/jwk/PublicPQCContractTest.java
+@@ -0,0 +1,47 @@
++package org.keycloak.jose.jwk;
++
++import org.junit.Assert;
++import org.junit.Test;
++import org.keycloak.crypto.Algorithm;
++import org.keycloak.crypto.KeyType;
++
++import java.lang.reflect.Field;
++import java.lang.reflect.Modifier;
++import java.security.PublicKey;
++import java.util.Map;
++
++public class PublicPQCContractTest {
++
++    @Test
++    public void testAlgorithmConstantsExist() {
++        Assert.assertEquals("ML-DSA-44", Algorithm.ML_DSA_44);
++        Assert.assertEquals("ML-DSA-65", Algorithm.ML_DSA_65);
++        Assert.assertEquals("ML-DSA-87", Algorithm.ML_DSA_87);
++    }
++
++    @Test
++    public void testKeyTypeAKPExists() {
++        Assert.assertEquals("AKP", KeyType.AKP);
++    }
++
++    @Test
++    public void testAKPPublicJWKPubConstant() {
++        Assert.assertEquals("pub", AKPPublicJWK.PUB);
++    }
++
++    @Test
++    public void testJWKBuilderHasAkpMethod() throws NoSuchMethodException {
++        Assert.assertNotNull(JWKBuilder.class.getMethod("akp", PublicKey.class));
++    }
++
++    @Test
++    public void testAKPUtilsHasPrefixTable() throws Exception {
++        Class<?> akpUtilsClass = Class.forName("org.keycloak.jose.jwk.AKPUtils");
++        Field prefixesField = akpUtilsClass.getDeclaredField("PREFIXES");
++        Assert.assertTrue(Map.class.isAssignableFrom(prefixesField.getType()));
++        Assert.assertTrue(Modifier.isStatic(prefixesField.getModifiers()));
++        // Read from this package as a Map from algorithm name to the encoded-key prefix bytes.
++        Map<String, byte[]> prefixes = AKPUtils.PREFIXES;
++        Assert.assertNotNull(prefixes);
++    }
++}

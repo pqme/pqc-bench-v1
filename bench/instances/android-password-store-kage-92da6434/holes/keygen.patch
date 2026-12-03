@@ -1,0 +1,36 @@
+diff --git a/src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt b/src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt
+index 6181e63..a66198b 100644
+--- a/src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt
++++ b/src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt
+@@ -48,29 +48,11 @@ internal object MlKem768X25519 {
+    * the retry loop of the reference implementation is not needed here.
+    */
+   fun newPrivateKey(seed: ByteArray): PrivateKey {
+-    if (seed.size != SEED_SIZE)
+-      throw MlKem768X25519IdentityException(
+-        "Invalid MLKEM768-X25519 private key size: (${seed.size})"
+-      )
+-
+-    val shake = SHAKEDigest(256)
+-    shake.update(seed, 0, seed.size)
+-
+-    val mlKemSeed = ByteArray(ML_KEM_SEED_SIZE)
+-    shake.doOutput(mlKemSeed, 0, mlKemSeed.size)
+-
+-    val x25519Seed = ByteArray(POINT_SIZE)
+-    shake.doOutput(x25519Seed, 0, x25519Seed.size)
+-
+-    return PrivateKey(
+-      MLKEMPrivateKeyParameters(MLKEMParameters.ml_kem_768, mlKemSeed),
+-      x25519Seed,
+-      X25519.scalarMultBase(x25519Seed),
+-    )
++    throw UnsupportedOperationException("not implemented")
+   }
+ 
+   fun publicKey(privateKey: PrivateKey): ByteArray =
+-    privateKey.mlKem.publicKey.plus(privateKey.x25519PublicKey)
++    throw UnsupportedOperationException("not implemented")
+ 
+   /** Rejects malformed ML-KEM and low-order X25519 public key components. */
+   fun validatePublicKey(publicKey: ByteArray) {

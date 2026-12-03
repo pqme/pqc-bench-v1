@@ -1,0 +1,31 @@
+diff --git a/tests/test_pqc_contract.py b/tests/test_pqc_contract.py
+new file mode 100644
+index 0000000..35c3055
+--- /dev/null
++++ b/tests/test_pqc_contract.py
+@@ -0,0 +1,25 @@
++from asyncssh.crypto import PQDH, mlkem_available, sntrup_available
++from asyncssh.kex import get_kex_algs
++
++
++class TestPQDHContract:
++    def test_available(self):
++        assert mlkem_available is True
++        assert sntrup_available is True
++
++    def test_kex_algs(self):
++        algs = get_kex_algs()
++        assert b'mlkem768x25519-sha256' in algs
++        assert b'mlkem768nistp256-sha256' in algs
++        assert b'mlkem1024nistp384-sha384' in algs
++
++    def test_pqdh(self):
++        for name in (b'mlkem768', b'mlkem1024', b'sntrup761'):
++            pqdh = PQDH(name)
++            pubkey, privkey = pqdh.keypair()
++            assert len(pubkey) == pqdh.pubkey_bytes
++            assert len(privkey) == pqdh.privkey_bytes
++            secret, ciphertext = pqdh.encaps(pubkey)
++            assert len(secret) == pqdh.secret_bytes
++            assert len(ciphertext) == pqdh.ciphertext_bytes
++            assert pqdh.decaps(ciphertext, privkey) == secret

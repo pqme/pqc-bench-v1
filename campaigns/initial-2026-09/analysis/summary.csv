@@ -1,0 +1,5 @@
+agent,model,cells,complete_cells,results,passed,pass_rate,total_cost_usd,mean_cost_usd
+react,z-ai/glm-5.3-flash,10,10,10,6,0.6,0.851643375,0.08516433749999999
+react,google/gemini-3.8-flash,10,10,10,9,0.9,13.827323400000001,1.38273234
+react,deepseek/deepseek-v4.1-flash,10,10,10,6,0.6,1.06042778,0.10604277799999999
+react,openai/gpt-6-luna-pro,10,10,10,4,0.4,0.39853121,0.039853121000000005

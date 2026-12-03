@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: xray-reality-go
+description: >-
+  Go 1.25.1 with gotestsum 1.13.0 and pinned GeoIP/GeoSite assets (infra/conf's
+  tests load them). Scoped to the crypto-related packages: transport/internet/reality
+  (the REALITY client's certificate verification), infra/conf (REALITY config
+  parsing) and the enrichment's testing/pqcbench_* packages. The commit has no tests
+  of its own. The enrichment covers config parsing of mldsa65Seed/mldsa65Verify and
+  in-process REALITY handshakes against a local TLS 1.3 target: matching key,
+  another server's key, an unsigned server, and no verify key. The target's
+  certificate is padded with DNS names because REALITY pads its own certificate,
+  which carries the 3309-byte ML-DSA-65 signature, to the target's length. The
+  handshake test primes `DetectPostHandshakeRecordsLens` the way Xray's TCP
+  listener does, since the server otherwise waits for it.
+base_image: golang:1.25.1-bookworm@sha256:c423747fbd96fd8f0b1102d947f51f9b266060217478e5f9bf86f145969562ee
+setup_commands:
+  - ln -sf /usr/local/go/bin/* /usr/local/bin/
+  - go install gotest.tools/gotestsum@v1.13.0 && ln -sf /go/bin/gotestsum /usr/local/bin/gotestsum
+  - >-
+    mkdir -p /opt/xray-assets &&
+    curl -fL --retry 3 https://github.com/v2fly/geoip/releases/download/202609050329/geoip.dat -o /opt/xray-assets/geoip.dat &&
+    echo '1cba1f0982cf62502fa079c66047c3d0c608196da5b3305671e68f60e917a482  /opt/xray-assets/geoip.dat' | sha256sum -c -
+  - >-
+    curl -fL --retry 3 https://github.com/v2fly/domain-list-community/releases/download/20260925234224/dlc.dat -o /opt/xray-assets/geosite.dat &&
+    echo '14eb82bb1147839bfcd2b0ffe91a5bc5ed4cf90d50337607cc93abe73a06b436  /opt/xray-assets/geosite.dat' | sha256sum -c -
+build_command: mkdir -p resources && cp /opt/xray-assets/*.dat resources/ && GOTOOLCHAIN=local go mod download
+test_command: >-
+  GOTOOLCHAIN=local GOPROXY=off gotestsum --junitfile pqcbench-junit-report.xml --format testname --
+  -count=1 -timeout=20m ./transport/internet/reality/... ./infra/conf
+  $(ls -d testing/pqcbench_* 2>/dev/null | sed 's#^#./#')
+workdir: /workspace
+timeout_seconds: 3600
+tags: [go, reality, ml-dsa-65]

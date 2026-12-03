@@ -1,0 +1,33 @@
+diff --git a/sign/slhdsa/internal.go b/sign/slhdsa/internal.go
+index a3bf371..dec0b6a 100644
+--- a/sign/slhdsa/internal.go
++++ b/sign/slhdsa/internal.go
+@@ -96,8 +96,26 @@ func slhSignInternal(
+ func slhVerifyInternal(
+ 	p *params, pub *PublicKey, message, sigBytes []byte,
+ ) bool {
++	var sig signature
++	curSig := cursor(sigBytes)
++	if len(sigBytes) != int(p.SignatureSize()) || !sig.fromBytes(p, &curSig) {
++		return false
++	}
++
++	digest := make([]byte, p.m)
++	p.HashMsg(digest, sig.rnd, message, pub)
++
++	md, idxTree, idxLeaf := p.parseMsg(digest)
++	addr := p.NewAddress()
++	addr.SetTreeAddress(idxTree)
++	addr.SetTypeAndClear(addressForsTree)
++	addr.SetKeyPairAddress(idxLeaf)
++
++	s := p.NewStatePub(pub.seed)
++	defer s.Clear()
++
++	pkFors := s.forsPkFromSig(md, sig.forsSig, addr)
++	return s.htVerify(pkFors, pub.root, idxTree, idxLeaf, sig.htSig)
+-	_, _, _, _ = p, pub, message, sigBytes
+-	return false
+ }
+ 
+ // signature represents a SLH-DSA signature.

@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-KEM key generation (FIPS 203 Algorithms 13 and 16): `mlkem_keygen_rho_sigma` and
+      `mlkem_keygen_internal` in `crypto/mlkem.c`, which `mlkem_keygen` and the KEM vtable call
+      for ML-KEM-512, -768 and -1024. For given randomness it must write the encapsulation key
+      and decapsulation key that ML-KEM defines.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The ML-KEM encapsulation (FIPS 203 Algorithms 14 and 17): `mlkem_encaps_internal` in
+      `crypto/mlkem.c`, which `mlkem_encaps` and the decapsulation re-encryption call. For an
+      encapsulation key and message it must write ML-KEM's ciphertext and shared secret, and it
+      must reject a malformed or non-canonical key.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The ML-KEM decapsulation (FIPS 203 Algorithm 18): `mlkem_decaps` in `crypto/mlkem.c`, which
+      the KEM vtable calls. It must recover the shared secret from a ciphertext, return the
+      implicit-rejection secret for a tampered one, and reject keys and ciphertexts of the wrong
+      length or a decapsulation key whose embedded hash does not match.
+    hole_patch_path: holes/decaps.patch
+  - id: integration
+    role: integration
+    description: >-
+      The hybrid key exchange (`crypto/kex-hybrid.c`): the client and server `getkey` steps that
+      take the KEM public key or ciphertext and the classical value from the wire, run the KEM and
+      the classical exchange, and hash both secrets into the exchange hash, for the ML-KEM and NTRU
+      hybrids alike.
+    hole_patch_path: holes/integration.patch
+  - id: shake
+    description: >-
+      The SHAKE extendable-output reader of FIPS 202 that ML-KEM draws its matrix and noise from:
+      `shake_xof_from_input` and `shake_xof_read` in `crypto/sha3.c` (`shake128_xof_from_input`
+      and `shake256_xof_from_input` call the former). Absorbing an input and then reading any
+      number of bytes, in chunks of any size, must give the same stream as the one-shot SHAKE of
+      that input.
+    hole_patch_path: holes/shake.patch

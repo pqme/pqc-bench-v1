@@ -1,0 +1,60 @@
+diff --git a/ssh/mldsa_own_verify_test.go b/ssh/mldsa_own_verify_test.go
+new file mode 100644
+index 0000000..23a1b2c
+--- /dev/null
++++ b/ssh/mldsa_own_verify_test.go
+@@ -0,0 +1,54 @@
++// Copyright 2026 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++//go:build go1.27 && !fips140v1.0
++
++package ssh
++
++import (
++	"crypto/mldsa"
++	"crypto/rand"
++	"testing"
++)
++
++// Verify is given a signature made with crypto/mldsa directly, so these tests do not depend
++// on parsing, registration or the signer wrapper. The format check reads the key's algorithm
++// name, which comes from mldsaKeyAlgo.
++func TestOwnVerifyAcceptsTheStandardLibrarySignature(t *testing.T) {
++	priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	data := []byte("own verify check")
++	blob, err := priv.Sign(rand.Reader, data, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	pub := &mldsaPublicKey{key: priv.PublicKey()}
++	if err := pub.Verify(data, &Signature{Format: KeyAlgoMLDSA65, Blob: blob}); err != nil {
++		t.Errorf("Verify: %v", err)
++	}
++}
++
++func TestOwnVerifyRejectsOtherDataAndOtherFormats(t *testing.T) {
++	priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	data := []byte("own verify check")
++	blob, err := priv.Sign(rand.Reader, data, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	pub := &mldsaPublicKey{key: priv.PublicKey()}
++	if err := pub.Verify([]byte("other data"), &Signature{Format: KeyAlgoMLDSA65, Blob: blob}); err == nil {
++		t.Error("a signature over other data was accepted")
++	}
++	if err := pub.Verify(data, &Signature{Format: KeyAlgoMLDSA44, Blob: blob}); err == nil {
++		t.Error("a signature in another algorithm's format was accepted")
++	}
++	if err := pub.Verify(data, &Signature{Format: KeyAlgoMLDSA65, Blob: blob[:len(blob)-1]}); err == nil {
++		t.Error("a truncated signature was accepted")
++	}
++}

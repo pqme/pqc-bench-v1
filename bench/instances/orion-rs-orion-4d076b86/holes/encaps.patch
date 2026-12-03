@@ -1,0 +1,135 @@
+diff --git a/src/hazardous/kem/ml_kem/internal/mod.rs b/src/hazardous/kem/ml_kem/internal/mod.rs
+index 01baebd..1297111 100644
+--- a/src/hazardous/kem/ml_kem/internal/mod.rs
++++ b/src/hazardous/kem/ml_kem/internal/mod.rs
+@@ -383,107 +383,8 @@ impl<const K: usize, const ENCODED_SIZE: usize, Pke: PkeParameters> EncapKey<K,
+     ///
+     /// k \in [2, 3, 4]
+     fn encrypt(&self, m: &[u8], r: &[u8], c: &mut [u8]) -> Result<(), UnknownCryptoError> {
+-        debug_assert_eq!(m.len(), 32);
+-        debug_assert_eq!(r.len(), 32);
+-        debug_assert_eq!(Pke::K, K);
+-        debug_assert_eq!(self.bytes.len(), Pke::EK_SIZE);
+-        debug_assert_eq!(c.len(), Pke::CIPHERTEXT_SIZE);
+-
+-        let mut n = 0;
+-
+-        // Steps 9..12
+-        let mut y = [RingElement::zero(); K];
+-        for y_re in y.iter_mut().take(Pke::K) {
+-            *y_re = Pke::sample_poly_cbd_eta1(r, n)?;
+-            n += 1;
+-        }
+-
+-        // Steps 13..16
+-        let mut e1 = [RingElement::zero(); K];
+-        for e1_re in e1.iter_mut().take(Pke::K) {
+-            *e1_re = Pke::sample_poly_cbd_eta2(r, n)?;
+-            n += 1;
+-        }
+-
+-        // Step 17
+-        let mut e2: RingElement = Pke::sample_poly_cbd_eta2(r, n)?;
+-
+-        // Step 18
+-        let mut y_hat = [RingElementNTT::zero(); K];
+-        for i in 0..Pke::K {
+-            y_hat[i] = to_ntt(&y[i]);
+-        }
+-        y.zeroize();
+-
+-        // Step 19:
+-        let mut u = [RingElement::zero(); K];
+-        let mut tmp = mat_mul_vec_transposed::<K>(&self.mat_a, &y_hat);
+-        for (u_poly, tmp_poly) in u.iter_mut().zip(tmp.iter()) {
+-            *u_poly = inverse_ntt(tmp_poly);
+-        }
+-        tmp.zeroize();
+-
+-        for (uelem, e1elem) in u.iter_mut().zip(e1.iter()) {
+-            *uelem = *uelem + *e1elem;
+-        }
+-
+-        e1.zeroize();
+-
+-        // Step 20:
+-        let mut mu = RingElement::zero();
+-        ByteSerialization::decode_1(m, &mut mu.coefficients);
+-        for re in mu.coefficients.iter_mut() {
+-            *re = FieldElement::decompress(re.0, 1);
+-        }
+-
+-        // Step 21:
+-        let mut product = RingElementNTT::zero();
+-        for (th, yh) in self.t_hat.iter().zip(y_hat.iter()) {
+-            product += *th * *yh;
+-        }
+-        let mut v = inverse_ntt(&product);
+-        v = v + e2;
+-        v = v + mu;
+-
+-        y_hat.zeroize();
+-        e2.zeroize();
+-        mu.zeroize();
+-        product.zeroize();
+-
+-        // Step 22:
+-        for re in u.iter_mut() {
+-            for fe in re.coefficients.iter_mut() {
+-                *fe = FieldElement::new(fe.compress(Pke::D_U));
+-            }
+-        }
+-
+-        debug_assert_eq!(
+-            Pke::ENCODE_SIZE_D_U * Pke::K + Pke::ENCODE_SIZE_D_V,
+-            Pke::CIPHERTEXT_SIZE
+-        );
+-
+-        for (c1_part, u_poly) in c
+-            .chunks_mut(Pke::ENCODE_SIZE_D_U)
+-            .take(Pke::K)
+-            .zip(u.iter())
+-        {
+-            Pke::encode_du(&u_poly.coefficients, c1_part);
+-        }
+-
+-        u.zeroize();
+-
+-        // Step 23:
+-        for fe in v.coefficients.iter_mut() {
+-            *fe = FieldElement::new(fe.compress(Pke::D_V));
+-        }
+-        Pke::encode_dv(
+-            &v.coefficients,
+-            &mut c[Pke::CIPHERTEXT_SIZE - Pke::ENCODE_SIZE_D_V..Pke::CIPHERTEXT_SIZE],
+-        );
+-
+-        v.zeroize();
+-
+-        Ok(())
++        let _ = (m, r, c);
++        Err(UnknownCryptoError)
+     }
+ 
+     /// FIPS-203, Algorithm 17.
+@@ -495,18 +396,8 @@ impl<const K: usize, const ENCODED_SIZE: usize, Pke: PkeParameters> EncapKey<K,
+         m: &[u8],
+         c: &mut [u8],
+     ) -> Result<[u8; 32], UnknownCryptoError> {
+-        if m.len() != 32 {
+-            return Err(UnknownCryptoError);
+-        }
+-
+-        // Step 1: (K, r) ← G(m‖H(ek))
+-        let (k, r) = g(&[m, Sha3_256::digest(&self.bytes).unwrap().as_ref()]);
+-
+-        // Step 2: c ← K-PKE.Encrypt(ek, m, r)
+-        self.encrypt(m, r.as_ref(), c)?;
+-
+-        // Step 3. return (K, c)
+-        Ok(k)
++        let _ = (m, c);
++        Err(UnknownCryptoError)
+     }
+ }
+ 

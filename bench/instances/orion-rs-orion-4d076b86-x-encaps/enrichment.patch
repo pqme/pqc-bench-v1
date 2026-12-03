@@ -1,0 +1,63 @@
+diff --git a/tests/kem/mlkem/mod.rs b/tests/kem/mlkem/mod.rs
+index 0b41292..c0a3762 100644
+--- a/tests/kem/mlkem/mod.rs
++++ b/tests/kem/mlkem/mod.rs
+@@ -7,6 +7,7 @@ use std::{
+ 
+ pub mod nist_encap_decap;
+ pub mod nist_keygen;
++pub mod own_encaps;
+ 
+ #[test]
+ fn c2spcctv_mlkem_bad_encapsulation_keys_1024() {
+diff --git a/tests/kem/mlkem/own_encaps.rs b/tests/kem/mlkem/own_encaps.rs
+new file mode 100644
+index 0000000..1ade2d0
+--- /dev/null
++++ b/tests/kem/mlkem/own_encaps.rs
+@@ -0,0 +1,45 @@
++// Encapsulation only: the NIST ACVP encapsulation vectors, checked against the ciphertext and
++// shared secret for the given encapsulation key and randomness. No decapsulation is involved.
++
++use serde_json::Value;
++use std::fs::File;
++use std::io::BufReader;
++
++macro_rules! encaps_vectors {
++    ($module:ident, $set:literal, $groups:expr) => {{
++        use orion::hazardous::kem::$module;
++        let mut run = 0;
++        for group in $groups.iter() {
++            if group["parameterSet"] != $set || group["function"] != "encapsulation" {
++                continue;
++            }
++            for test in group["tests"].as_array().unwrap() {
++                let ek = hex::decode(test["ek"].as_str().unwrap()).unwrap();
++                let m = hex::decode(test["m"].as_str().unwrap()).unwrap();
++                let c = hex::decode(test["c"].as_str().unwrap()).unwrap();
++                let k = hex::decode(test["k"].as_str().unwrap()).unwrap();
++
++                let ek = $module::EncapsulationKey::from_slice(&ek).unwrap();
++                let (k_actual, c_actual) = ek.encap_deterministic(&m).unwrap();
++                assert_eq!(c_actual.as_ref(), c.as_slice(), "{} ciphertext", $set);
++                assert_eq!(k_actual.unprotected_as_bytes(), k.as_slice(), "{} secret", $set);
++                run += 1;
++            }
++        }
++        assert!(run > 0, "no {} encapsulation vectors", $set);
++    }};
++}
++
++#[test]
++fn own_mlkem_encapsulation_vectors() {
++    let file = File::open(
++        "./tests/test_data/third_party/nist/ML-KEM/ml_kem_encapdecap_internalProjection.json",
++    )
++    .unwrap();
++    let doc: Value = serde_json::from_reader(BufReader::new(file)).unwrap();
++    let groups = doc["testGroups"].as_array().unwrap();
++
++    encaps_vectors!(mlkem512, "ML-KEM-512", groups);
++    encaps_vectors!(mlkem768, "ML-KEM-768", groups);
++    encaps_vectors!(mlkem1024, "ML-KEM-1024", groups);
++}

@@ -1,0 +1,738 @@
+diff --git a/README.md b/README.md
+index dd5da8a..02eb9cc 100644
+--- a/README.md
++++ b/README.md
+@@ -40,6 +40,27 @@ effect txs sign the **height-independent** digest so one signature spans the rev
+ window; the secp256k1 signature travels in the compact **recover** envelope
+ (`0x03 ‖ scheme ‖ 65-byte sig`).
+ 
++### Post-quantum wallets
++
++A key is derived from a 32-byte seed exactly as ngcore's `NewKeyFromSeed`
++(`SHAKE256("ngcore-keygen" ‖ scheme ‖ seed)`), so the wallet format `scheme ‖ seed`
++is portable between this SDK and the node. Alongside `secp256k1` (`0x01`), the SDK
++signs natively with the post-quantum **ML-DSA-44** (`0x11`, FIPS 204) and
++**SLH-DSA-128s** (`0x12`, FIPS 205) — deterministic, domain `"ngcore"`, validated
++byte-for-byte against ngcore vectors (`packages/sdk/test/pq-vectors.json`). PQ
++schemes have no key recovery, so their signature travels in the **full** envelope
++(`0x01 ‖ scheme ‖ pubkey ‖ sig`). `FN-DSA-512` (Falcon, `0x10`) is declared by the
++protocol but is not reproducible in pure JS (its keygen doesn't match `go-fn-dsa`);
++it needs a wasm signer.
++
++```ts
++import { KeyPair, SigScheme } from '@ngchain/sdk';
++
++const pq = KeyPair.generate(SigScheme.MLDSA44);   // or SLHDSA128
++console.log(pq.address);                           // same address ngcore derives from pq.serialize()
++const txid = await ng.transfer(pq, { to, value }); // full envelope, submitted like any tx
++```
++
+ ## Browser extension
+ 
+ ```bash
+diff --git a/apps/extension/src/background.ts b/apps/extension/src/background.ts
+index 1e77576..61adcea 100644
+--- a/apps/extension/src/background.ts
++++ b/apps/extension/src/background.ts
+@@ -153,9 +153,11 @@ async function handlePopup(action: string, args: Record<string, unknown>): Promi
+         pending: [...pending.values()].map((p) => ({ id: p.id, kind: p.kind, origin: p.origin, summary: p.summary })),
+       };
+     case 'create':
+-      return keyring.create(String(args.password));
++      return keyring.create(String(args.password), args.scheme as number | undefined);
+     case 'import':
+       return keyring.importPrivateKey(String(args.password), hexToBytes(String(args.privateKey)));
++    case 'importSeed':
++      return keyring.importSeed(String(args.password), Number(args.scheme), hexToBytes(String(args.seed)));
+     case 'unlock':
+       await keyring.unlock(String(args.password));
+       return true;
+@@ -163,9 +165,9 @@ async function handlePopup(action: string, args: Record<string, unknown>): Promi
+       await keyring.lock();
+       return true;
+     case 'addAccount':
+-      return keyring.addAccount(String(args.password));
++      return keyring.addAccount(String(args.password), args.scheme as number | undefined);
+     case 'export':
+-      return keyring.exportPrivateKey(String(args.address));
++      return keyring.exportSecret(String(args.address));
+     case 'setSettings':
+       await chrome.storage.local.set({ settings: { ...(await getSettings()), ...(args.settings as object) } });
+       return true;
+diff --git a/apps/extension/src/keyring.ts b/apps/extension/src/keyring.ts
+index 1fee6a4..060d11b 100644
+--- a/apps/extension/src/keyring.ts
++++ b/apps/extension/src/keyring.ts
+@@ -4,7 +4,7 @@
+  * (in-memory, cleared when the browser closes), so keys never sit unencrypted
+  * on disk and survive service-worker restarts within a session.
+  */
+-import { KeyPair, bytesToHex, hexToBytes } from '@ngchain/sdk';
++import { KeyPair, SigScheme, bytesToHex, hexToBytes } from '@ngchain/sdk';
+ 
+ interface Vault {
+   salt: string;
+@@ -42,6 +42,11 @@ export class Keyring {
+     return this.keys.map((k) => k.address);
+   }
+ 
++  /** Accounts with their signature scheme (for the UI to label PQ vs classical). */
++  accounts(): { address: string; scheme: SigScheme }[] {
++    return this.keys.map((k) => ({ address: k.address, scheme: k.scheme }));
++  }
++
+   getKey(address: string): KeyPair | undefined {
+     return this.keys.find((k) => k.address === address);
+   }
+@@ -67,12 +72,13 @@ export class Keyring {
+     await this.persistSession();
+   }
+ 
+-  async create(password: string): Promise<string> {
+-    this.keys = [KeyPair.generate()];
++  async create(password: string, scheme: SigScheme = SigScheme.Secp256k1): Promise<string> {
++    this.keys = [KeyPair.generate(scheme)];
+     await this.writeVault(password);
+     return this.keys[0].address;
+   }
+ 
++  /** Import a raw 32-byte secp256k1 private key (EVM-style key). */
+   async importPrivateKey(password: string, priv: Uint8Array): Promise<string> {
+     const kp = KeyPair.fromPrivateKey(priv);
+     if (!this.keys.find((k) => k.address === kp.address)) this.keys.push(kp);
+@@ -80,9 +86,17 @@ export class Keyring {
+     return kp.address;
+   }
+ 
++  /** Import a wallet by its 32-byte seed under a chosen scheme (portable, incl. PQ). */
++  async importSeed(password: string, scheme: SigScheme, seed: Uint8Array): Promise<string> {
++    const kp = KeyPair.fromSeed(scheme, seed);
++    if (!this.keys.find((k) => k.address === kp.address)) this.keys.push(kp);
++    await this.writeVault(password);
++    return kp.address;
++  }
++
+   /** Add a fresh account to an already-unlocked keyring (re-encrypts the vault). */
+-  async addAccount(password: string): Promise<string> {
+-    const kp = KeyPair.generate();
++  async addAccount(password: string, scheme: SigScheme = SigScheme.Secp256k1): Promise<string> {
++    const kp = KeyPair.generate(scheme);
+     this.keys.push(kp);
+     await this.writeVault(password);
+     return kp.address;
+@@ -108,9 +122,19 @@ export class Keyring {
+     await chrome.storage.session.remove('unlocked');
+   }
+ 
+-  /** Reveal a private key (for backup) — password-gated by the caller. */
+-  exportPrivateKey(address: string): string | undefined {
++  /**
++   * Reveal the account's portable secret for backup — password-gated by the
++   * caller. Seed-derived keys (all generated accounts, any scheme) export the
++   * wallet format `scheme ‖ seed`; a raw-imported secp256k1 key exports its
++   * 32-byte private scalar.
++   */
++  exportSecret(address: string): { scheme: SigScheme; kind: 'seed' | 'privateKey'; hex: string } | undefined {
+     const k = this.getKey(address);
+-    return k ? bytesToHex(k.privateKey) : undefined;
++    if (!k) return undefined;
++    try {
++      return { scheme: k.scheme, kind: 'seed', hex: bytesToHex(k.serialize()) };
++    } catch {
++      return { scheme: k.scheme, kind: 'privateKey', hex: bytesToHex(k.privateKey) };
++    }
+   }
+ }
+diff --git a/apps/extension/src/popup.ts b/apps/extension/src/popup.ts
+index b609543..f48559b 100644
+--- a/apps/extension/src/popup.ts
++++ b/apps/extension/src/popup.ts
+@@ -45,6 +45,12 @@ function renderCreate(): void {
+     el(`<div><h2>Create wallet</h2>
+       <p class="muted">A password encrypts your key locally. There is no recovery — back up your key.</p>
+       <input id="pw" type="password" placeholder="Password (min 8)" />
++      <label class="muted" for="scheme">Signature scheme</label>
++      <select id="scheme">
++        <option value="1">secp256k1 (classical)</option>
++        <option value="17">ML-DSA-44 (post-quantum)</option>
++        <option value="18">SLH-DSA-128s (post-quantum)</option>
++      </select>
+       <div class="err" id="err"></div>
+       <button id="go">Create new wallet</button>
+       <button class="secondary" id="imp">Import a private key</button></div>`),
+@@ -52,7 +58,8 @@ function renderCreate(): void {
+   document.getElementById('go')!.onclick = guard(async () => {
+     const pw = (document.getElementById('pw') as HTMLInputElement).value;
+     if (pw.length < 8) throw new Error('password too short');
+-    await bg('create', { password: pw });
++    const scheme = Number((document.getElementById('scheme') as HTMLSelectElement).value);
++    await bg('create', { password: pw, scheme });
+     render();
+   });
+   document.getElementById('imp')!.onclick = () => renderImport();
+diff --git a/package-lock.json b/package-lock.json
+index dad9e0b..a09ed1d 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -472,6 +472,18 @@
+       "resolved": "apps/extension",
+       "link": true
+     },
++    "node_modules/@noble/ciphers": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/ciphers/-/ciphers-2.4.0.tgz",
++      "integrity": "sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
+     "node_modules/@noble/curves": {
+       "version": "1.9.7",
+       "resolved": "https://registry.npmjs.org/@noble/curves/-/curves-1.9.7.tgz",
+@@ -499,6 +511,50 @@
+         "url": "https://paulmillr.com/funding/"
+       }
+     },
++    "node_modules/@noble/post-quantum": {
++      "version": "0.7.1",
++      "resolved": "https://registry.npmjs.org/@noble/post-quantum/-/post-quantum-0.7.1.tgz",
++      "integrity": "sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==",
++      "license": "MIT",
++      "dependencies": {
++        "@noble/ciphers": "2.4.0",
++        "@noble/curves": "2.4.0",
++        "@noble/hashes": "2.4.0"
++      },
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
++    "node_modules/@noble/post-quantum/node_modules/@noble/curves": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/curves/-/curves-2.4.0.tgz",
++      "integrity": "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==",
++      "license": "MIT",
++      "dependencies": {
++        "@noble/hashes": "2.4.0"
++      },
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
++    "node_modules/@noble/post-quantum/node_modules/@noble/hashes": {
++      "version": "2.4.0",
++      "resolved": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.4.0.tgz",
++      "integrity": "sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==",
++      "license": "MIT",
++      "engines": {
++        "node": ">= 20.19.0"
++      },
++      "funding": {
++        "url": "https://paulmillr.com/funding/"
++      }
++    },
+     "node_modules/@scure/base": {
+       "version": "1.2.6",
+       "resolved": "https://registry.npmjs.org/@scure/base/-/base-1.2.6.tgz",
+@@ -684,6 +740,7 @@
+         "@ethereumjs/rlp": "^5.0.2",
+         "@noble/curves": "^1.6.0",
+         "@noble/hashes": "^1.5.0",
++        "@noble/post-quantum": "^0.7.1",
+         "@scure/base": "^1.1.9"
+       },
+       "devDependencies": {
+diff --git a/packages/sdk/package.json b/packages/sdk/package.json
+index f05770c..926752a 100644
+--- a/packages/sdk/package.json
++++ b/packages/sdk/package.json
+@@ -12,16 +12,20 @@
+       "import": "./dist/index.js"
+     }
+   },
+-  "files": ["dist", "src"],
++  "files": [
++    "dist",
++    "src"
++  ],
+   "scripts": {
+     "build": "tsc -p tsconfig.json",
+     "test": "node --test dist/*.test.js"
+   },
+   "dependencies": {
++    "@ethereumjs/rlp": "^5.0.2",
+     "@noble/curves": "^1.6.0",
+     "@noble/hashes": "^1.5.0",
+-    "@scure/base": "^1.1.9",
+-    "@ethereumjs/rlp": "^5.0.2"
++    "@noble/post-quantum": "^0.7.1",
++    "@scure/base": "^1.1.9"
+   },
+   "devDependencies": {
+     "typescript": "^5.6.3"
+diff --git a/packages/sdk/src/commitment.ts b/packages/sdk/src/commitment.ts
+index d95e2ba..df3e002 100644
+--- a/packages/sdk/src/commitment.ts
++++ b/packages/sdk/src/commitment.ts
+@@ -8,10 +8,10 @@
+  * Like an effect tx, the commitment signs a height-independent digest, so a
+  * relay can re-height it across the window without a fresh signature.
+  */
+-import { Envelope, Network } from './constants.js';
++import { Network } from './constants.js';
+ import { rlpEncode } from './codec.js';
+ import { concatBytes, hash256 } from './crypto.js';
+-import type { Signer } from './signer.js';
++import { buildEnvelope, type Signer } from './signer.js';
+ import { Tx } from './tx.js';
+ 
+ export class Commitment {
+@@ -46,8 +46,7 @@ export class Commitment {
+ 
+   async signWith(signer: Signer): Promise<this> {
+     this.sign = new Uint8Array();
+-    const sig = await signer.signHash(this.signingHash());
+-    this.sign = concatBytes(new Uint8Array([Envelope.Recover, signer.scheme]), sig);
++    this.sign = await buildEnvelope(signer, this.signingHash());
+     return this;
+   }
+ 
+diff --git a/packages/sdk/src/constants.ts b/packages/sdk/src/constants.ts
+index 9691c8d..ff2a961 100644
+--- a/packages/sdk/src/constants.ts
++++ b/packages/sdk/src/constants.ts
+@@ -17,15 +17,17 @@ export enum TxType {
+ 
+ /**
+  * Signature scheme tag. Partitioned: classical 0x00–0x0F, post-quantum 0x10+.
+- * The SDK implements secp256k1 natively (classical, key-recoverable); the PQ
+- * schemes require a wasm signer and are declared here for completeness.
++ * The SDK implements secp256k1 (classical, key-recoverable) and the post-quantum
++ * ML-DSA-44 and SLH-DSA-128s natively, all keyed from a 32-byte seed exactly as
++ * ngcore does. FN-DSA-512 (Falcon) is declared for completeness but is not
++ * derivable in pure JS — its keygen does not match go-fn-dsa (needs a wasm signer).
+  */
+ export enum SigScheme {
+   Secp256k1 = 0x01,
+   Secp256r1 = 0x02, // contract-only (never a tx-signing scheme)
+-  FNDSA512 = 0x10,
+-  MLDSA44 = 0x11,
+-  SLHDSA128 = 0x12,
++  FNDSA512 = 0x10, // post-quantum, not supported in pure JS
++  MLDSA44 = 0x11, // post-quantum, native
++  SLHDSA128 = 0x12, // post-quantum, native
+ }
+ 
+ /** Signature envelope forms (the first byte of Tx.Sign / Commitment.Sign). */
+diff --git a/packages/sdk/src/crypto.ts b/packages/sdk/src/crypto.ts
+index 028d0b1..794aab1 100644
+--- a/packages/sdk/src/crypto.ts
++++ b/packages/sdk/src/crypto.ts
+@@ -1,15 +1,42 @@
+ /**
+  * Cryptographic primitives, matching ngtypes exactly:
+  *   - content hash: BLAKE3-256 (utils.Hash256)
+- *   - keys/signatures: secp256k1 with public-key recovery, in btcec's
+- *     compact-recoverable 65-byte form ([27+recid+4] ‖ r ‖ s for a compressed
+- *     key), which the recover envelope carries
+- *   - address: base58( blake3(0x01 ‖ scheme ‖ compressedPubKey) )
++ *   - keys: derived from a 32-byte seed via a SHAKE256 DRBG
++ *     (SHAKE256("ngcore-keygen" ‖ scheme ‖ seed)), exactly like ngcore's
++ *     NewKeyFromSeed, so the same seed yields the same address in either impl
++ *   - signatures, per scheme:
++ *       secp256k1  — ECDSA with public-key recovery, btcec's 65-byte
++ *                    compact-recoverable form ([27+recid+4] ‖ r ‖ s); carried
++ *                    by the recover envelope (0x03 ‖ scheme ‖ sig)
++ *       ML-DSA-44  — FIPS 204, deterministic, context "ngcore"
++ *       SLH-DSA-128s (SHAKE) — FIPS 205, deterministic, context "ngcore"
++ *     PQ signatures have no key recovery, so they travel in the full envelope
++ *     (0x01 ‖ scheme ‖ pubkey ‖ sig). FN-DSA-512 (Falcon) is declared by the
++ *     protocol but its keygen is not reproducible in pure JS (see fromSeed).
++ *   - address: base58( blake3(0x01 ‖ scheme ‖ pubKey) )
+  */
+ import { blake3 } from '@noble/hashes/blake3';
++import { shake256 } from '@noble/hashes/sha3';
+ import { secp256k1 } from '@noble/curves/secp256k1';
+ import { base58 } from '@scure/base';
+-import { ADDRESS_VERSION, SigScheme } from './constants.js';
++import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
++import { slh_dsa_shake_128s } from '@noble/post-quantum/slh-dsa.js';
++import { ADDRESS_VERSION, SigScheme, TX_DOMAIN } from './constants.js';
++
++const utf8 = (s: string) => new TextEncoder().encode(s);
++const KEYGEN_LABEL = utf8('ngcore-keygen');
++const TX_DOMAIN_BYTES = utf8(TX_DOMAIN);
++const KEY_SEED_SIZE = 32;
++
++/** Whether a scheme recovers its public key from the signature (secp256k1 only). */
++export function hasRecovery(scheme: SigScheme): boolean {
++  return scheme === SigScheme.Secp256k1;
++}
++
++/** Whether a scheme tag is in the post-quantum range (0x10+). */
++export function isPostQuantum(scheme: SigScheme): boolean {
++  return scheme >= SigScheme.FNDSA512;
++}
+ 
+ /** BLAKE3-256 content hash — the chain's H(·). */
+ export function hash256(data: Uint8Array): Uint8Array {
+@@ -48,39 +75,119 @@ export function hexToBytes(hex: string): Uint8Array {
+   return out;
+ }
+ 
+-/** A secp256k1 keypair, addressed under its scheme byte. */
++/**
++ * ngcore's keygen DRBG: the first `n` bytes of
++ * SHAKE256("ngcore-keygen" ‖ scheme ‖ seed). Each scheme consumes a fixed
++ * prefix of this stream (secp: 32, ML-DSA: 32, SLH-DSA: 48).
++ */
++function keygenStream(scheme: SigScheme, seed: Uint8Array, n: number): Uint8Array {
++  return shake256(concatBytes(KEYGEN_LABEL, new Uint8Array([scheme]), seed), { dkLen: n });
++}
++
++/** Reduce 32 big-endian bytes mod the secp256k1 group order (matches btcec SetByteSlice). */
++function secpScalarFromSeed(stream: Uint8Array): Uint8Array {
++  let x = 0n;
++  for (const b of stream) x = (x << 8n) | BigInt(b);
++  const scalar = x % secp256k1.CURVE.n;
++  if (scalar === 0n) throw new Error('derived secp256k1 scalar is zero (retry with a different seed)');
++  return hexToBytes(scalar.toString(16).padStart(64, '0'));
++}
++
++/**
++ * A key pair under a chosen signature scheme, addressed by its scheme byte.
++ *
++ * The canonical constructor is `fromSeed(scheme, seed)`: a 32-byte seed is
++ * expanded exactly like ngcore's NewKeyFromSeed, so the wallet format
++ * (scheme ‖ seed) is portable between this SDK and the node. secp256k1,
++ * ML-DSA-44 and SLH-DSA-128s are supported; FN-DSA-512 (Falcon) is not
++ * derivable in pure JS (its keygen does not match go-fn-dsa).
++ */
+ export class KeyPair {
+-  readonly scheme = SigScheme.Secp256k1;
+-  private readonly priv: Uint8Array;
+-  readonly publicKey: Uint8Array; // 33-byte compressed
++  readonly scheme: SigScheme;
++  /** The 32-byte wallet seed, when the key was derived from one (absent for raw secp keys). */
++  private readonly seed?: Uint8Array;
++  /** secp256k1 private scalar (secp only). */
++  private readonly priv?: Uint8Array;
++  /** PQ secret key (ML-DSA / SLH-DSA). */
++  private readonly pqSecret?: Uint8Array;
++  readonly publicKey: Uint8Array;
++
++  private constructor(fields: {
++    scheme: SigScheme;
++    publicKey: Uint8Array;
++    seed?: Uint8Array;
++    priv?: Uint8Array;
++    pqSecret?: Uint8Array;
++  }) {
++    this.scheme = fields.scheme;
++    this.publicKey = fields.publicKey;
++    this.seed = fields.seed;
++    this.priv = fields.priv;
++    this.pqSecret = fields.pqSecret;
++  }
+ 
+-  private constructor(priv: Uint8Array) {
+-    this.priv = priv;
+-    this.publicKey = secp256k1.getPublicKey(priv, true);
++  /** Derive a key from a 32-byte seed under `scheme`, exactly like ngcore. */
++  static fromSeed(scheme: SigScheme, seed: Uint8Array): KeyPair {
++    if (seed.length !== KEY_SEED_SIZE) throw new Error(`seed must be ${KEY_SEED_SIZE} bytes`);
++    const seedCopy = seed.slice();
++    switch (scheme) {
++      case SigScheme.Secp256k1: {
++        const priv = secpScalarFromSeed(keygenStream(scheme, seedCopy, 32));
++        return new KeyPair({ scheme, seed: seedCopy, priv, publicKey: secp256k1.getPublicKey(priv, true) });
++      }
++      case SigScheme.MLDSA44: {
++        const { publicKey, secretKey } = ml_dsa44.keygen(keygenStream(scheme, seedCopy, 32));
++        return new KeyPair({ scheme, seed: seedCopy, pqSecret: secretKey, publicKey });
++      }
++      case SigScheme.SLHDSA128: {
++        const { publicKey, secretKey } = slh_dsa_shake_128s.keygen(keygenStream(scheme, seedCopy, 48));
++        return new KeyPair({ scheme, seed: seedCopy, pqSecret: secretKey, publicKey });
++      }
++      case SigScheme.FNDSA512:
++        throw new Error(
++          'FN-DSA-512 (Falcon) keys are not derivable in pure JS — its keygen does not match go-fn-dsa. ' +
++            'Use secp256k1, ML-DSA-44, or SLH-DSA-128s (or a wasm signer).',
++        );
++      default:
++        throw new Error(`unsupported scheme 0x${scheme.toString(16)}`);
++    }
+   }
+ 
++  /**
++   * A secp256k1 key from a raw 32-byte private scalar (e.g. an EVM key). This
++   * is NOT the seed path: the bytes are the scalar itself, so `serialize()` is
++   * unavailable (there is no seed to store).
++   */
+   static fromPrivateKey(priv: Uint8Array): KeyPair {
+     if (priv.length !== 32) throw new Error('secp256k1 private key must be 32 bytes');
+-    return new KeyPair(priv);
++    return new KeyPair({
++      scheme: SigScheme.Secp256k1,
++      priv: priv.slice(),
++      publicKey: secp256k1.getPublicKey(priv, true),
++    });
+   }
+ 
+-  static generate(): KeyPair {
+-    return new KeyPair(secp256k1.utils.randomPrivateKey());
++  /** Generate a fresh key under `scheme` (default secp256k1) from a random seed. */
++  static generate(scheme: SigScheme = SigScheme.Secp256k1): KeyPair {
++    return KeyPair.fromSeed(scheme, randomBytes(KEY_SEED_SIZE));
+   }
+ 
+   /** wallet serialization: scheme(1) ‖ seed(32). */
+   serialize(): Uint8Array {
+-    return concatBytes(new Uint8Array([this.scheme]), this.priv);
++    if (!this.seed) throw new Error('this key has no seed (raw private key) and cannot be serialized');
++    return concatBytes(new Uint8Array([this.scheme]), this.seed);
+   }
+ 
++  /** Parse the wallet format scheme(1) ‖ seed(32). */
+   static deserialize(raw: Uint8Array): KeyPair {
+-    if (raw.length !== 33) throw new Error('serialized key must be 33 bytes (scheme ‖ seed)');
+-    if (raw[0] !== SigScheme.Secp256k1)
+-      throw new Error(`unsupported scheme 0x${raw[0].toString(16)} (SDK signs secp256k1 only)`);
+-    return KeyPair.fromPrivateKey(raw.slice(1));
++    if (raw.length !== 1 + KEY_SEED_SIZE)
++      throw new Error(`serialized key must be ${1 + KEY_SEED_SIZE} bytes (scheme ‖ seed)`);
++    return KeyPair.fromSeed(raw[0] as SigScheme, raw.slice(1));
+   }
+ 
++  /** The secp256k1 private scalar (secp keys only). */
+   get privateKey(): Uint8Array {
++    if (!this.priv) throw new Error('privateKey is only available for secp256k1 keys');
+     return this.priv.slice();
+   }
+ 
+@@ -90,16 +197,28 @@ export class KeyPair {
+   }
+ 
+   /**
+-   * Sign a 32-byte digest, producing btcec's compact-recoverable 65-byte
+-   * signature: header ‖ r(32) ‖ s(32), where header = 27 + recovery + 4
+-   * (the +4 marks a compressed pubkey, as ngcore's SignCompact(_, _, true)).
++   * Sign a 32-byte digest under this key's scheme:
++   *   - secp256k1: btcec's compact-recoverable 65-byte signature
++   *     header ‖ r(32) ‖ s(32), header = 27 + recovery + 4 (+4 = compressed).
++   *   - ML-DSA-44 / SLH-DSA-128s: FIPS-standard deterministic signature with
++   *     domain-separation context "ngcore".
+    */
+   signHash(digest: Uint8Array): Uint8Array {
+     if (digest.length !== 32) throw new Error('digest must be 32 bytes');
+-    const sig = secp256k1.sign(digest, this.priv, { lowS: true }); // canonical low-s
+-    const compact = sig.toCompactRawBytes(); // r ‖ s, 64 bytes
+-    const header = 27 + (sig.recovery ?? 0) + 4;
+-    return concatBytes(new Uint8Array([header]), compact);
++    switch (this.scheme) {
++      case SigScheme.Secp256k1: {
++        const sig = secp256k1.sign(digest, this.priv!, { lowS: true }); // canonical low-s
++        const compact = sig.toCompactRawBytes(); // r ‖ s, 64 bytes
++        const header = 27 + (sig.recovery ?? 0) + 4;
++        return concatBytes(new Uint8Array([header]), compact);
++      }
++      case SigScheme.MLDSA44:
++        return ml_dsa44.sign(digest, this.pqSecret!, { context: TX_DOMAIN_BYTES, extraEntropy: false });
++      case SigScheme.SLHDSA128:
++        return slh_dsa_shake_128s.sign(digest, this.pqSecret!, { context: TX_DOMAIN_BYTES, extraEntropy: false });
++      default:
++        throw new Error(`cannot sign with scheme 0x${this.scheme.toString(16)}`);
++    }
+   }
+ }
+ 
+diff --git a/packages/sdk/src/signer.ts b/packages/sdk/src/signer.ts
+index d8f7d40..cb3ffdd 100644
+--- a/packages/sdk/src/signer.ts
++++ b/packages/sdk/src/signer.ts
+@@ -1,12 +1,39 @@
+-import type { SigScheme } from './constants.js';
++import { Envelope, SigScheme } from './constants.js';
++import { concatBytes, hasRecovery } from './crypto.js';
+ 
+ /**
+- * A signer over the ngchain content hash. It returns a compact-recoverable
+- * secp256k1 signature (btcec form: [27+recid+4] ‖ r ‖ s for a compressed key)
+- * so a tx/commitment can carry the self-contained recover envelope. Both an
+- * in-wallet KeyPair and an external EVM wallet (EvmSigner) implement this.
++ * A signer over the ngchain content hash.
++ *
++ * secp256k1 signers return a compact-recoverable signature (btcec form:
++ * [27+recid+4] ‖ r ‖ s for a compressed key), so the tx/commitment can carry
++ * the self-contained recover envelope. Post-quantum signers have no key
++ * recovery, so they must also expose `publicKey`: their signature travels in
++ * the full envelope (0x01 ‖ scheme ‖ pubkey ‖ sig). Both an in-wallet KeyPair
++ * (any scheme) and an external EVM wallet (EvmSigner, secp256k1) implement this.
+  */
+ export interface Signer {
+   readonly scheme: SigScheme;
+   signHash(digest: Uint8Array): Uint8Array | Promise<Uint8Array>;
++  /** Required for schemes without key recovery (PQ), to build the full envelope. */
++  readonly publicKey?: Uint8Array;
++}
++
++/**
++ * Sign `digest` and wrap it in the smallest valid envelope for the signer's
++ * scheme: the recover envelope for secp256k1, or the full envelope (carrying
++ * the public key) for the recovery-less post-quantum schemes.
++ */
++export async function buildEnvelope(signer: Signer, digest: Uint8Array): Promise<Uint8Array> {
++  const sig = await signer.signHash(digest);
++  if (hasRecovery(signer.scheme)) {
++    // recover envelope: 0x03 ‖ scheme ‖ sig
++    return concatBytes(new Uint8Array([Envelope.Recover, signer.scheme]), sig);
++  }
++  if (!signer.publicKey) {
++    throw new Error(
++      `scheme 0x${signer.scheme.toString(16)} has no key recovery; the signer must expose publicKey`,
++    );
++  }
++  // full envelope: 0x01 ‖ scheme ‖ pubkey ‖ sig
++  return concatBytes(new Uint8Array([Envelope.Full, signer.scheme]), signer.publicKey, sig);
+ }
+diff --git a/packages/sdk/src/tx.ts b/packages/sdk/src/tx.ts
+index f30e749..a17b990 100644
+--- a/packages/sdk/src/tx.ts
++++ b/packages/sdk/src/tx.ts
+@@ -12,10 +12,10 @@
+  * Effect txs (Transact/Deploy) sign the height-independent UnheightedHash, so
+  * one signature is valid across the whole reveal window.
+  */
+-import { Envelope, Network, SigScheme, TxType } from './constants.js';
++import { Network, TxType } from './constants.js';
+ import { rlpEncode } from './codec.js';
+ import { addressToBytes, concatBytes, hash256 } from './crypto.js';
+-import type { Signer } from './signer.js';
++import { buildEnvelope, type Signer } from './signer.js';
+ 
+ export interface TxFields {
+   network: Network;
+@@ -92,12 +92,10 @@ export class Tx {
+       : this.getUnsignedHash();
+   }
+ 
+-  /** Sign in place with the smallest self-contained envelope (recover form). */
++  /** Sign in place with the smallest valid envelope for the signer's scheme. */
+   async signWith(signer: Signer): Promise<this> {
+     this.sign = new Uint8Array();
+-    const sig = await signer.signHash(this.signingHash());
+-    // secp256k1 has key recovery → recover envelope: 0x03 ‖ scheme ‖ sig
+-    this.sign = concatBytes(new Uint8Array([Envelope.Recover, signer.scheme]), sig);
++    this.sign = await buildEnvelope(signer, this.signingHash());
+     return this;
+   }
+ 
+diff --git a/packages/sdk/test-pq.mjs b/packages/sdk/test-pq.mjs
+new file mode 100644
+index 0000000..041136a
+--- /dev/null
++++ b/packages/sdk/test-pq.mjs
+@@ -0,0 +1,54 @@
++/**
++ * PQ wallet vectors — validates that KeyPair reproduces ngcore's keygen,
++ * address, deterministic signature, and full envelope byte-for-byte, for
++ * secp256k1, ML-DSA-44, and SLH-DSA-128s. Vectors in test/pq-vectors.json are
++ * ground truth emitted by ngcore (ngtypes).
++ *
++ *   node test-pq.mjs
++ */
++import { readFileSync } from 'node:fs';
++import { KeyPair, buildEnvelope, SigScheme } from './dist/index.js';
++
++const V = JSON.parse(readFileSync(new URL('./test/pq-vectors.json', import.meta.url), 'utf8'));
++const hex = (u) => Buffer.from(u).toString('hex');
++const fromHex = (h) => Uint8Array.from(Buffer.from(h, 'hex'));
++const seed = fromHex(V.seed);
++const digest = fromHex(V.digest);
++
++let pass = 0;
++let fail = 0;
++const ok = (cond, msg) => {
++  if (cond) pass++;
++  else {
++    fail++;
++    console.log('  FAIL:', msg);
++  }
++};
++
++for (const [tag, v] of Object.entries(V.schemes)) {
++  const kp = KeyPair.fromSeed(v.scheme, seed);
++  ok(hex(kp.publicKey) === v.pub, `${v.name} pubkey`);
++  ok(kp.address === v.addr, `${v.name} address`);
++  ok(hex(kp.signHash(digest)) === v.sig, `${v.name} deterministic signature`);
++
++  const env = await buildEnvelope(kp, digest);
++  if (v.scheme === SigScheme.Secp256k1) {
++    ok(env[0] === 0x03, `${v.name} uses recover envelope (0x03)`);
++  } else {
++    ok(env[0] === 0x01 && hex(env) === v.fullEnvelope, `${v.name} full envelope (0x01 ‖ scheme ‖ pub ‖ sig)`);
++  }
++
++  ok(KeyPair.deserialize(kp.serialize()).address === v.addr, `${v.name} wallet serialize round-trip`);
++  console.log(`${v.name.padEnd(14)} ${kp.address}`);
++}
++
++// FN-DSA-512 (Falcon) is declared by the protocol but not derivable in pure JS.
++try {
++  KeyPair.fromSeed(SigScheme.FNDSA512, seed);
++  ok(false, 'FN-DSA-512 should throw');
++} catch (e) {
++  ok(/Falcon|FN-DSA|go-fn-dsa/i.test(e.message), 'FN-DSA-512 rejected with a clear message');
++}
++
++console.log(`\n${pass} passed, ${fail} failed`);
++process.exit(fail ? 1 : 0);
+diff --git a/packages/sdk/test/pq-vectors.json b/packages/sdk/test/pq-vectors.json
+new file mode 100644
+index 0000000..29e9076
+--- /dev/null
++++ b/packages/sdk/test/pq-vectors.json
+@@ -0,0 +1,31 @@
++{
++ "_comment": "Ground-truth vectors emitted by ngcore (ngtypes) — do not edit by hand.",
++ "seed": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
++ "digest": "a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebf",
++ "schemes": {
++  "0x01": {
++   "name": "secp256k1",
++   "scheme": 1,
++   "pub": "0276c14cc8352af7f39c62537817522fff293743c1aec7fcaa1d50cada737a2add",
++   "addr": "6NGerGnULGrNhwFyuAgMAffVWaYg6c4fq9ApNVffUwkB",
++   "sig": "202710058fd97f32703375b40a62532e2b3ff8b95783d30de029717be1487593e52b5f52df796bea8378759c0cfafce02bd0dbd1c14dbde69d0e15ed3802cc9ebf",
++   "fullEnvelope": "01010276c14cc8352af7f39c62537817522fff293743c1aec7fcaa1d50cada737a2add202710058fd97f32703375b40a62532e2b3ff8b95783d30de029717be1487593e52b5f52df796bea8378759c0cfafce02bd0dbd1c14dbde69d0e15ed3802cc9ebf"
++  },
++  "0x11": {
++   "name": "ML-DSA-44",
++   "scheme": 17,
++   "pub": "af32c8ab112e2c4ab6de87db9f2efe9bdfee5cc4a2106d59dff3b6e37eba11a2c7a636ced0092b90f53367f31414d55ff1fbff0643dc2247e17d06b0d849cf6e246276f01c71e0e8094266435dcd47261a3de6352a99175bfa0238ea65f89c39a93ebb3dcd28c9e4e80a450b57db9e06af48794bbab6d888e82826662290a241fb791d165f832f3522cdc8562e9084764bf93732264820cd5aca20cea661fe67057ef912b0f18ac772dc83a40c8152640f891565fc290c0e40894ad5c143ecc9592631eb517ac8d47e41f93b6d42f35e89cf23f6e15797a1eb5d9beff116d0777638ca8236f6b3e1c939071ca84b9a4658a6a7b0093407ec2ee48ef271ef408f998520355b3e515cc8870eba6027cfb86627dd98747df997ac6327997cf152ddf33b4efcf9ee462650db9ec8c338fe0b23658056aac5c8297f3f85964059f659cab77d4c21add46565d6ef93acc90110bfc52d2894fbd8bb154ffcc2352eaea81f863a2850622d77f472911bc1c2d4a27383f0b7cf808b1d292161e4260f5e18de93ef130ffa3adec6924d3509772cf6d0d033992b1e124b53c84513155c40c03506302933da83afde485152547bb465f6bb2dd704326133070909a193644fd82589673bb6ef1477ed3a3c147f4cbbf2180e725563748165854e818b3da5a94cc0d3041909d18826317ed98905d5cf9745f5bcf85d90fd085582758e636c2a7b86eee751cd4579d0eade99dd07f2ece15001cd82186626c86c3470b9177fd1eca3ef960510ca831de780c6f1f9d8ed2e92623d72c2e2ed9f4fb13259be854bbe32b1746164b757b9d8c5600cf1f27a7dd08834c592858306c9b351577278bb33baa34e9c786ce066e346f435a4d1dfdcf024fb459a1689c7b4b77a9fa701d62edc94cc33e93498fd75eb1ff844bcccda9c501c9e93c20ef9c3b99672fd56fef24a98e6ef8e80aa2b9672e152715f5d030a872525ed4af0b4ef8be3915e7e287dbb1ae7e11a664c8c3fea9bb8cd48f08dab7b03ebba0cc7864e8025f001b4c45f437650c33bf1e4d71ca309f323ac0eb33ab9cdfdc485a801afdafbc7b50a6c3ea2e3e371c840bc4f9e820bba003a5252085a9cb05ed35f09410cbf48e5e5ffa55371af6f0a8bf1cef20f9afe3eb5adff060aa7942f6b2d0bdf1732f740d43b28ad41198f2591351cb245e213da02832b9e24e60e716c4a3cd3f790039416692bda755cecc0a4daac125bb443cc97049773c0f31c83303be001ee5c13d83f9ba43c1b83c05f1f93f57239aa1a414420ad3d833ac036474b04b64ae0be3ca73448d149659b5d8247f765663f447c59d070058cafcebb0e753e5cd12467914e9a9c63270dbe5a86932df4dcc42899483e5d3e2cb400c5686c0ca6a69e1221a0f53ef41b161f32bb81936f6c9bc7615f2a13c0fcb4dae2de95581d689d7acc937a15b15914ee5a6fffb9c3c7c04bf46ed64a5df12b03123b21a8c3408f3c43b28c16f44efb949900284eb077a4c89d17909ae52dd16b783bdb16b22aa673b108d9922c214c6c52ca5c899d7fdac9d676c83a3dbe9409991680fe315b4d3a7a4168997175528ba1d770560f88cba15a8add2367a56321d458900f9fba3e7b2173524fdb8a2bd787c2e94ef720944d6525bd488962851079a0302c03b7939aecc16d4d770157ebb525b5c4bcdf5303954e157b729686b041e67e26b0270bda6d74a8b1dc5e913a791b3da4fff6575736537ec5410f5f5c5629a45bd4e3d1bd6c8a67515538a378b20db4e6ca65caca977578a98a897d18a654bc14686cac5ce72c0bb9b2b5cf94874e5b5290bb23a59cddce7e5c67631f0bbc407b3ffd0ef575482252",
++   "addr": "9XNc392Pqz7sZSGGSDbnkRYb44HFz48FzqzaMbmvpPWK",
++   "sig": "c4eafd569e91710f4335a1bb02ad7702e5dbd9202ff0880a34bc15224eb437aac8e8c6c28350f93e03bcef3d7911c970054aff5b3473cdc86c8d0e5c5df92956a76f9267688b8f080bc3d1f14e62e15d55a4aeff4a1adfae43090f40452bb5613396cbce9c1840756c955ac25ef995df659d90783d130184cdf7f9a51b9426265c8eb1db1fc3debd26dbe74df6c78447a44ad7fbe828458f052a661b59cc7e10e9b84a3361fc3c3deb6063d386e8bf0dc3fbf2c4de53741368d4fd6cbe9083dc5f8dc6ab5e1fdb8dab593c86178d76e708c1c7c744ab3eeade399a01f02855658f053edc73d0494392cc9221b7683892cc6b50764b62c5b5ac0993fc1d3f1cb3d64765c444407fb05b7d388f14c3eece06db64fb73a835ab41655bedf07d2710cdcdca2df1af67e3d105842bf04afbc93d9cdbaf4ad8d147cc781be158de41b217557b4428822631f5e8f2999b127d0bd39d1bad0649b856067fd4aba8ddfb02d22300b745aacd1a3019e58e53fb29d1876d45a19de68556d6c56ed9d413ee6c3077915cf5dd484cfe8c1eb3dd0119e675042a7c19eb76066d85e3f5392789af8613f17da3051efcfba9d52eeb94cfad08edaafcc6ef30374764d97e25d400d75678a5502209c0add8b30c24153a895a70e5ecfcf7893215ba4530b2857e89c1043171aa3aa2bcdd8c437653b1d3b67ad06385fc2b036115c293a3f7edd6ee3e37b9626ad257085f4cdb379ef0c9eb38f648b81d2194f104cf294f1231f5b318e88e9c03d906788dd7ea9a48124494e142290f20f69636aa8fb5bd82132e72ccd17ad4b54caf480e3d9cbb6af909c7f5646f2f9bcffc7a5f94a5f73d21e925d7679d205f792529b0e1811f1d7cfa6a4e41983b0b03c9e43e2b632d64e80bf808d0900fc8bfc2744e5c32a081142c41ed4f76f84b0aa4668cc29a6752d7ffdc7789c53c3f3c26a691af1bd911e63dd902713ac4433e2d6354d09493612b06b452e7100b3164ae65ae981dde49be8e287b6d715f7b1b85a045e1afac409aa658866742d42861267c6b8b278ddd88e6858b2ed35b5404b28e2d014e5faab1047d649068b27acb43dca1134ae3635882567790c3616bfe8204dc8e65e1587e3939984eb9e42b44d575c2e6a25518ed254807695e29bbcba675b5dbe369455093f16c369f38b219bc5abec94d29b7c02523de5d87a991705f926ca7b3754ad19282746836ddda08d98267e01278e7831de276d671f312fd2534f949166656302103c5fc9c5af61619947ae57af37d69374cd62cc5ccd4461903bb458d5b48f73497d30b3aa384ef0c566c5ed907b6748f096b4318b5bcd61191c618c4181b429127889a0e029253d3a0c3aa6f78e5e81c1a349e8091318e23f09249dc086c3476649cb843afe7544ca605118f3aa2c96680db5f83eac0a4ed83da965f9ef2749159a6afba6aff587a03db564987dea101fcb5b2fe266df3735376048013527604053a271bd6bb8cc1da98112da864a725bdf8afe2d70226b6d7314a3d3b4b32f1e5d627695cd387712baedb27238acedab49718a444d863fa9646fb460e8e8525b1ae2a924942d1406dc6015c125aab01702cbfc84c6531d49a15a92b570e995ae05a70f3231c6a4797264f88891579f0cb4214241b1db7889c62aa055dc00ecd4fdbe0c70f23f7a286d2feca2038e812bfc242bcecbdedcd29d3877767fc8c43c3db103ace9172f7af72fe81fa7dff32dadef2ecad16c567392da420a742ac74a1a07dbe6c3b18cec108d2601a1c01a4792712e08b7a5497164654a65fda55ac41c8c541886ee47433fbf2396c9598dc6b94985bdf75a52c18b99451abf90421fe84dd5d625afc78d8b4853806c6bd330cbb978e155b576f8a8583cf50015dcecc9fdee1f60677e6c3bd793cecfefebefa186b231f72552148259d332aefec09723631645a2913eeacf3c9d1b4cbef94ade7c94288f70b27a25c050ab17c57a1f05d31d3ad987724abaea90f6d7c13a152e4ae3ac1e157e0686b4714a8c5294aa4deed189488903950d8f4a6bc4942469af301e03f153186c01737959514432d3018c7292f238730a4b0e3bfb6ccb1a0d9bf79bb6373b8ef3a977f8c28c98cceec2b7fe38e437bd3c595c8dc0c6163ed18ba4dce60f19bbd199a0d31acfc56c15d26af7a66906921f8f21f2b1865ae4b8e7dfd3dda644b3321804da50468eadb3376e47630af70ef04c1e404045622e2318a6644efeabcd65c0b439a66b588bae09026df56ec4a463c93c7b2a6165324b2f0d9e7e4ba46d17e8fb34409c9570381afdc5ad362574074df6682d327c725f5cf5a8348a1967d279eb5d8b1c0461ab8d19178420ac8338ae07a3056931b7add5769ffa37853fadf112f10990ab763da5a7e162ec131df29fc2b0df7496af0d81cd95c81b8b62a58cfa3db40a28de3f075de9ea327505ba9dd9f35b83c2febc03de3e0df3bccc4ec913624ac5483ba0a2dea623e0facdae0ad0c58d25607c820511ded77ce5877ff72a2850b0229dcc9a5aba3fa125df6a7d95cec62e27c3214cc0a295567947f14310cbc8a3cdb55b490ba0d9537c0340da754fee5932837118effa98904b27a6fff5e03ac5157e035e4507ad8afdbf6c52ee3eb957fca3536c9c6bb37e4187b681a08e8ae4c01436e0c0e26c48d05815ac7210b183a06e3d77e2678ef6e0f3ff35d168d618d79e9438c6124162877d5d1c4dc7dfd1c8e909d6c643a57dd71027f2f1f70d3436eafcc9d207f815c601e7f3466783498e5a90a27087cc6b66a04eb3ea22fa015e6887ddc706edf69be811b952bd99fa4c600870c8043469be1ed5722e9f726d4f7c564bcfcbc20f2f4460f1c948392a078683c2de16e8ab98af2ea660872dd4c833f6526573a87bab016b47cbeee05d93b94234bedd53c4f60c34215d8d0d1aa5f53c380bcffa42c8b08983ef46cbda6ceb2d58b040b4c4f631199331b504da5acb07f9de69cd4badae4e0c5de3a0a711c4e4ff3153b67d6fee2e30ae801a0c9c7e8dafe248210dbf403384f0e54fcbb271b3a0afa86c902874d654da38cdf4465c827e0112fba1e34e188067ffc42687585c31bce27f9e27bde3fc5cc9ac7c258dc95771e8fee6edd6e7c50be6dfec3875b09d0aa66625fae367951f518daa6ebd234b82008229bfe2b0ddb81284392a7f766f84d7f97383c2802b3c5b587e1468e38d4722669f51bb7eb8b9bfad35e8dff65d6d21c8ae494d190c032919fb6d179a6d5343f936803c8177f3cb917f543c4925b7268b02390825ac010aad550b8d0086d030f1a2334373a506269a0b0b2bdc2c5cfd4dbdee2eef00104161b212335414b536f8a97abadaeb1babed4d6e5edf1f522232535393b5a7b7d929cc20415172734555f627496a9acb1bcc9e8fa00000017303c4d",
++   "fullEnvelope": "0111af32c8ab112e2c4ab6de87db9f2efe9bdfee5cc4a2106d59dff3b6e37eba11a2c7a636ced0092b90f53367f31414d55ff1fbff0643dc2247e17d06b0d849cf6e246276f01c71e0e8094266435dcd47261a3de6352a99175bfa0238ea65f89c39a93ebb3dcd28c9e4e80a450b57db9e06af48794bbab6d888e82826662290a241fb791d165f832f3522cdc8562e9084764bf93732264820cd5aca20cea661fe67057ef912b0f18ac772dc83a40c8152640f891565fc290c0e40894ad5c143ecc9592631eb517ac8d47e41f93b6d42f35e89cf23f6e15797a1eb5d9beff116d0777638ca8236f6b3e1c939071ca84b9a4658a6a7b0093407ec2ee48ef271ef408f998520355b3e515cc8870eba6027cfb86627dd98747df997ac6327997cf152ddf33b4efcf9ee462650db9ec8c338fe0b23658056aac5c8297f3f85964059f659cab77d4c21add46565d6ef93acc90110bfc52d2894fbd8bb154ffcc2352eaea81f863a2850622d77f472911bc1c2d4a27383f0b7cf808b1d292161e4260f5e18de93ef130ffa3adec6924d3509772cf6d0d033992b1e124b53c84513155c40c03506302933da83afde485152547bb465f6bb2dd704326133070909a193644fd82589673bb6ef1477ed3a3c147f4cbbf2180e725563748165854e818b3da5a94cc0d3041909d18826317ed98905d5cf9745f5bcf85d90fd085582758e636c2a7b86eee751cd4579d0eade99dd07f2ece15001cd82186626c86c3470b9177fd1eca3ef960510ca831de780c6f1f9d8ed2e92623d72c2e2ed9f4fb13259be854bbe32b1746164b757b9d8c5600cf1f27a7dd08834c592858306c9b351577278bb33baa34e9c786ce066e346f435a4d1dfdcf024fb459a1689c7b4b77a9fa701d62edc94cc33e93498fd75eb1ff844bcccda9c501c9e93c20ef9c3b99672fd56fef24a98e6ef8e80aa2b9672e152715f5d030a872525ed4af0b4ef8be3915e7e287dbb1ae7e11a664c8c3fea9bb8cd48f08dab7b03ebba0cc7864e8025f001b4c45f437650c33bf1e4d71ca309f323ac0eb33ab9cdfdc485a801afdafbc7b50a6c3ea2e3e371c840bc4f9e820bba003a5252085a9cb05ed35f09410cbf48e5e5ffa55371af6f0a8bf1cef20f9afe3eb5adff060aa7942f6b2d0bdf1732f740d43b28ad41198f2591351cb245e213da02832b9e24e60e716c4a3cd3f790039416692bda755cecc0a4daac125bb443cc97049773c0f31c83303be001ee5c13d83f9ba43c1b83c05f1f93f57239aa1a414420ad3d833ac036474b04b64ae0be3ca73448d149659b5d8247f765663f447c59d070058cafcebb0e753e5cd12467914e9a9c63270dbe5a86932df4dcc42899483e5d3e2cb400c5686c0ca6a69e1221a0f53ef41b161f32bb81936f6c9bc7615f2a13c0fcb4dae2de95581d689d7acc937a15b15914ee5a6fffb9c3c7c04bf46ed64a5df12b03123b21a8c3408f3c43b28c16f44efb949900284eb077a4c89d17909ae52dd16b783bdb16b22aa673b108d9922c214c6c52ca5c899d7fdac9d676c83a3dbe9409991680fe315b4d3a7a4168997175528ba1d770560f88cba15a8add2367a56321d458900f9fba3e7b2173524fdb8a2bd787c2e94ef720944d6525bd488962851079a0302c03b7939aecc16d4d770157ebb525b5c4bcdf5303954e157b729686b041e67e26b0270bda6d74a8b1dc5e913a791b3da4fff6575736537ec5410f5f5c5629a45bd4e3d1bd6c8a67515538a378b20db4e6ca65caca977578a98a897d18a654bc14686cac5ce72c0bb9b2b5cf94874e5b5290bb23a59cddce7e5c67631f0bbc407b3ffd0ef575482252c4eafd569e91710f4335a1bb02ad7702e5dbd9202ff0880a34bc15224eb437aac8e8c6c28350f93e03bcef3d7911c970054aff5b3473cdc86c8d0e5c5df92956a76f9267688b8f080bc3d1f14e62e15d55a4aeff4a1adfae43090f40452bb5613396cbce9c1840756c955ac25ef995df659d90783d130184cdf7f9a51b9426265c8eb1db1fc3debd26dbe74df6c78447a44ad7fbe828458f052a661b59cc7e10e9b84a3361fc3c3deb6063d386e8bf0dc3fbf2c4de53741368d4fd6cbe9083dc5f8dc6ab5e1fdb8dab593c86178d76e708c1c7c744ab3eeade399a01f02855658f053edc73d0494392cc9221b7683892cc6b50764b62c5b5ac0993fc1d3f1cb3d64765c444407fb05b7d388f14c3eece06db64fb73a835ab41655bedf07d2710cdcdca2df1af67e3d105842bf04afbc93d9cdbaf4ad8d147cc781be158de41b217557b4428822631f5e8f2999b127d0bd39d1bad0649b856067fd4aba8ddfb02d22300b745aacd1a3019e58e53fb29d1876d45a19de68556d6c56ed9d413ee6c3077915cf5dd484cfe8c1eb3dd0119e675042a7c19eb76066d85e3f5392789af8613f17da3051efcfba9d52eeb94cfad08edaafcc6ef30374764d97e25d400d75678a5502209c0add8b30c24153a895a70e5ecfcf7893215ba4530b2857e89c1043171aa3aa2bcdd8c437653b1d3b67ad06385fc2b036115c293a3f7edd6ee3e37b9626ad257085f4cdb379ef0c9eb38f648b81d2194f104cf294f1231f5b318e88e9c03d906788dd7ea9a48124494e142290f20f69636aa8fb5bd82132e72ccd17ad4b54caf480e3d9cbb6af909c7f5646f2f9bcffc7a5f94a5f73d21e925d7679d205f792529b0e1811f1d7cfa6a4e41983b0b03c9e43e2b632d64e80bf808d0900fc8bfc2744e5c32a081142c41ed4f76f84b0aa4668cc29a6752d7ffdc7789c53c3f3c26a691af1bd911e63dd902713ac4433e2d6354d09493612b06b452e7100b3164ae65ae981dde49be8e287b6d715f7b1b85a045e1afac409aa658866742d42861267c6b8b278ddd88e6858b2ed35b5404b28e2d014e5faab1047d649068b27acb43dca1134ae3635882567790c3616bfe8204dc8e65e1587e3939984eb9e42b44d575c2e6a25518ed254807695e29bbcba675b5dbe369455093f16c369f38b219bc5abec94d29b7c02523de5d87a991705f926ca7b3754ad19282746836ddda08d98267e01278e7831de276d671f312fd2534f949166656302103c5fc9c5af61619947ae57af37d69374cd62cc5ccd4461903bb458d5b48f73497d30b3aa384ef0c566c5ed907b6748f096b4318b5bcd61191c618c4181b429127889a0e029253d3a0c3aa6f78e5e81c1a349e8091318e23f09249dc086c3476649cb843afe7544ca605118f3aa2c96680db5f83eac0a4ed83da965f9ef2749159a6afba6aff587a03db564987dea101fcb5b2fe266df3735376048013527604053a271bd6bb8cc1da98112da864a725bdf8afe2d70226b6d7314a3d3b4b32f1e5d627695cd387712baedb27238acedab49718a444d863fa9646fb460e8e8525b1ae2a924942d1406dc6015c125aab01702cbfc84c6531d49a15a92b570e995ae05a70f3231c6a4797264f88891579f0cb4214241b1db7889c62aa055dc00ecd4fdbe0c70f23f7a286d2feca2038e812bfc242bcecbdedcd29d3877767fc8c43c3db103ace9172f7af72fe81fa7dff32dadef2ecad16c567392da420a742ac74a1a07dbe6c3b18cec108d2601a1c01a4792712e08b7a5497164654a65fda55ac41c8c541886ee47433fbf2396c9598dc6b94985bdf75a52c18b99451abf90421fe84dd5d625afc78d8b4853806c6bd330cbb978e155b576f8a8583cf50015dcecc9fdee1f60677e6c3bd793cecfefebefa186b231f72552148259d332aefec09723631645a2913eeacf3c9d1b4cbef94ade7c94288f70b27a25c050ab17c57a1f05d31d3ad987724abaea90f6d7c13a152e4ae3ac1e157e0686b4714a8c5294aa4deed189488903950d8f4a6bc4942469af301e03f153186c01737959514432d3018c7292f238730a4b0e3bfb6ccb1a0d9bf79bb6373b8ef3a977f8c28c98cceec2b7fe38e437bd3c595c8dc0c6163ed18ba4dce60f19bbd199a0d31acfc56c15d26af7a66906921f8f21f2b1865ae4b8e7dfd3dda644b3321804da50468eadb3376e47630af70ef04c1e404045622e2318a6644efeabcd65c0b439a66b588bae09026df56ec4a463c93c7b2a6165324b2f0d9e7e4ba46d17e8fb34409c9570381afdc5ad362574074df6682d327c725f5cf5a8348a1967d279eb5d8b1c0461ab8d19178420ac8338ae07a3056931b7add5769ffa37853fadf112f10990ab763da5a7e162ec131df29fc2b0df7496af0d81cd95c81b8b62a58cfa3db40a28de3f075de9ea327505ba9dd9f35b83c2febc03de3e0df3bccc4ec913624ac5483ba0a2dea623e0facdae0ad0c58d25607c820511ded77ce5877ff72a2850b0229dcc9a5aba3fa125df6a7d95cec62e27c3214cc0a295567947f14310cbc8a3cdb55b490ba0d9537c0340da754fee5932837118effa98904b27a6fff5e03ac5157e035e4507ad8afdbf6c52ee3eb957fca3536c9c6bb37e4187b681a08e8ae4c01436e0c0e26c48d05815ac7210b183a06e3d77e2678ef6e0f3ff35d168d618d79e9438c6124162877d5d1c4dc7dfd1c8e909d6c643a57dd71027f2f1f70d3436eafcc9d207f815c601e7f3466783498e5a90a27087cc6b66a04eb3ea22fa015e6887ddc706edf69be811b952bd99fa4c600870c8043469be1ed5722e9f726d4f7c564bcfcbc20f2f4460f1c948392a078683c2de16e8ab98af2ea660872dd4c833f6526573a87bab016b47cbeee05d93b94234bedd53c4f60c34215d8d0d1aa5f53c380bcffa42c8b08983ef46cbda6ceb2d58b040b4c4f631199331b504da5acb07f9de69cd4badae4e0c5de3a0a711c4e4ff3153b67d6fee2e30ae801a0c9c7e8dafe248210dbf403384f0e54fcbb271b3a0afa86c902874d654da38cdf4465c827e0112fba1e34e188067ffc42687585c31bce27f9e27bde3fc5cc9ac7c258dc95771e8fee6edd6e7c50be6dfec3875b09d0aa66625fae367951f518daa6ebd234b82008229bfe2b0ddb81284392a7f766f84d7f97383c2802b3c5b587e1468e38d4722669f51bb7eb8b9bfad35e8dff65d6d21c8ae494d190c032919fb6d179a6d5343f936803c8177f3cb917f543c4925b7268b02390825ac010aad550b8d0086d030f1a2334373a506269a0b0b2bdc2c5cfd4dbdee2eef00104161b212335414b536f8a97abadaeb1babed4d6e5edf1f522232535393b5a7b7d929cc20415172734555f627496a9acb1bcc9e8fa00000017303c4d"
++  },
++  "0x12": {
++   "name": "SLH-DSA-128s",
++   "scheme": 18,
++   "pub": "845a41bc6e51733ad2b2a46f2ff49685565a7092c6587120481dc222192e2f5d",
++   "addr": "EfXF1TNKAJQrgXic79CzWFux1yx7BDha9LnCx99SbZgJ",
++   "sig": "013fbb1bb93a1b24c68d011bf635e1f25c065719430cd85d1ea8c6a8510d22d0e5915867c6ea44e0ba40cded148f55d23ce48cb6556d191933ef016c9c49811c28147cdefa7aaff6da09c88538efb54e2628b2932f34c9650f48a820ae20bbeba8a071489c6b3d044a49a38b42953d364059b5d1aec052aacdca3c659b4ad225ba5406cd8fa4e607f3cb15cbc353541ecb3f92f69c65108159eb76c6391ce5dbc0739147168e286061bb4ca1e11fbbb692756e5b256fb2f76d7f9cb302d003c111a0d1246ec7ec288ddbe5f6523f8bca6f1cac4b702fd8c176993f1f63caad5ecbd74c3f4f38273b005bc18eb1e124eff0b808363aac1d122f17420bcf2ae6e445cf7ade5b0a839f046dbf95f53fe051b996a52e35202ffcdbc2513a9ccae83e89b6fd05f1cf5a411923dfa80bc4ca10511c3deac2dc63c04bd4485196c64d6ca7d478b55a7d2e67f6617496e9c041ddb0d418e8d240367bc7433c0b4828df22b725388930c7bbb2a2ceba36700996c881f34dcb5254a5cd574da29f21965aca8dfe097b7ff88fa2348f7084a5652af19f4e7e421ea59cd497585912d1e3af5cb9c8488f777e062614ce735c116fc3846765ee387449c996733332423fb034895ab69a68b713aa63c85ff1261fec1c46c2b98ca963e58a1364055d83737b430916b9cbad6b5a7e9b3d99704da02b4b46009bb0f46476e20f40018ba8488a6f3f94f23c4ffc109c5814b72dcd9706bcdba5d4439382d7fc413f25b14a1ba792b0a3e4f1fac545e1764b35cdb8449f2d2d2c91a3aa2bdc1d38ab07ea3cd646c0b768c6c4f74c34ef8813a30898791a762a8f633b3061ac9d5dfda436d847b1ce6e193d1e15bca21ddc55ca26b4660702b43fe46e8bf14ab9ae03ef72d3121ad1b7ed5926b53b5dcac866531d9a6cdeba615279ab863c3bc7910d415f2091297d6526d495183a5d5249240a16b7b41411eb79c5825e75fa9beafe0f39667088d7c45aa55e9c133a00d1676661ff4e636a59911591983ea5acfb20d4129fd9805aed0bf606a4420e4df72f5bcf26a37e27917c02eb76a57785e999dd4bd0bc837650ea0388ab2c96bc4fa0d12097ba9480c4e954eb6bff935a32bf679bccfdae16ea169ccd558d5da62a21cb67c909a5914d2de9384e4da1e0e045dfd17fbdb12ef72050ec2308dfd9f7ab6a093b5cb9b102ad760cd992a8e5fc87c1b3a5672e51da39e94f1efb0f0b4720649bd380e2548ab22d8eb379012a8fcd3006099ac42b09c924fa0003d94aefd4819891cfaa2a47a62a671d9d240ad84b9b7e469cfb4bd431da33bc9475f7d59cd6b758085c7701ee761f7c23be06d86afc1dc15abddb408004b7f6bf5425d668489f10a1db5bdc333f0c0175e63e1c8e76c5a1254a595f94a7f2b9331362c9e7d9393d59e54af2f78446ab8816e108b22b2a229f711fff1051f03520af972a7602a2d3cb31694261e4dd0b4b9e3e838994a167cdd36a75355eaf5892bbee50c251636261d6a01362b09e53c493d8e13ddd319990218db0de1a111d741bba260f88af16423ee2a85d34534a260f298667bfa26596bb4218c1d6515b87f474c17d955453a8c86643c2319958c64fb82349c9720226c01210cc6af07c4368cdc741d9df855fc702c8388fa569f72ac179adc356367ee380cdd060b13f042a8fcae7d69c625097e9638629c3fe4b2644424c238534809348640b2b47916643315cdb865966e8bb6e99e3a29c250e093771f1eb2ec8f42e7ff6b308b5d044716fa438af023a9a5e8dc5a07f618264b64e496c56436143451082c295b132e7ede03fd0401cebb64ba53642191c9003f14ed7ce603e35a2fdbe5f05892e1ed4f9b9a49769ee778189bb0f6943b84dde4de697dddda8d906d787826afb51043521047ae8bb270a5f598efc62e318e9a4bfb1376bb4c4ba86f77a226916f6207613a9cfa73c3a8f2556ede1e92a26578dc648f59fa7950f3b95e3e6768c2de44b240ef7014128ebe5bb71f20fb3f9ded3a018d4ce4073ff4bb628ef3c87a15be1c663147e93a0eb12580809a3870ac1923486a9cc957a19baeaae450be9deeeed5a1ba39e3d5dace37a48bc8e612c2f51ab4540e92232434526454687ed59f032bafb52d505e1fdfba0abb4a591aa032e8739f793800ec5417e85f3b0d14f278a97b26b000daafaf86023c751d6ec592a29b4b8569a322727d1bfd9f3d728ac404a407dd9129145b3fce9dc0b9edb7f1dc074e09f0c5caa11ea4cbcb1c24390c31376e47d836e7a1987395dc7e69595a928a147318c2ad82e8989ac33c398f0277fb4e9a4bef54a2138012a9953267f13f4ce5c32d22ed108541209b93122ecbb2c53116b49b64fe871f3ed4d8b87b71bed42b4da6b5c4ee4c7e0ffb39f37f2331ef6f76926bb5017b217919b96dfb73657d0cbc67dac24cb708f77e26123d1a0ab31336c20a23250e6266d140b9f3d0e7048f974335a6538d65c5d24ba9e54780a2d1cd6cabd86a1f87a7f2ea8426cbd964fee3134b8da9befd0b69f5f7116a51c2f36c7fb82b2513fd3e89d3310b3c1cf090d7caa33637abe499b2eb4d092df5da12e75ec40dfc94e58b4e56c19b8938f1e35d4ea423a7f053a0023370ef8e02e97fa25c20377e4409483716777024921af814d0ffe9fa02265db0ac4c3898d23f3fdfb891a127d983546a38aed55ee6576ce8f658060cff03eeab4353cc7309fb3a265b83e80a5b94116e9700ab5f2d987d9c304b0ef868732eece7ec5888524687e04975eaa33f5c45d83b221561aa3719f412b241aae833a3fe8d843cde017f275d43c6008f671a7eb2098c8bcf5991c838ab1d3a2c9b5d7011d58e585e5b075dfa259c27177ea646067348a918609a82ca3ea10643a332ea9b2144429ccc884d8d478f1a8c2a918afe98aacf1bb0c62be8607fe280aa7615c772efc52abffd9956947599132ca44a138389c46b9b1d777f60a51cc7907067dfae8f599c7c492736a76a372c6b5d2a46de979461c5d004c517ddf4fda925d812aa9912b9e92d2e68eaa8729a8b5ca7846fcfe380d79a331a89b63040f2467ced97730ff158e631dfc16f7bc7961f7cdcbe727321d2819863aca5a6aec45dd4cd5fffcf5117fc395f6d14245c54a184d60a647a5cca27cea4791a2e227889716c0a7a1675752617d5cf138ef5f9b1e2d714cead0ec09af0d5943c642a2bf3c24fb099b2b3256cb5028235254275faf520f47cb229a6116970c1344c953a932022377adb8587ab6e1b8e5bbe6af4136933e0192223090267eb913a1c58efc212eefb40ef9ec91c3c10c7b8edbe2039ffbf6b24522a3d663e7810f806afc28c4dddda4624ff4bba8683df7220b6bd9bc0eba524f9f2663ac1f684fea3087d63096af7897d5b38ff57217a904aefec089c7b05e0b8fbead3187a8e4f5af4ba261e5e675b54679fae5dab90c5aca1f355aab596d27d2597b886be8d45181edf8948c51f28b89faacb1a6a18bb6ca5abd2e240cb36ef12ae75085df2e38a5a04b4a5030ee90beb2e7ff1ccf9b524c88aa6a36a1f5477f06806c746898c0e31403b509a50aafd65e837b0685b0d3e97cb4cd03ecf0ea93f33c6cf5d7e7a53356c2d8c72bb4a2c6a586e6c5cfff4bd8392b8706385bba779cdec9bcaf81f69597786daf4de324c731902c9b5adf2774a379a15b2131a0ea5d49301e3c6ede75380ec96dd5010533434b1ba1c6c5c0608542240dcfa80ec198929a0ecaccc8cf5a8efa4bd4027e6b80b2de81991a6ab6cc7b91f0fe3cf97af5d1e7d04b400078d13a058e8d4581dfb305ed9204b52421fc7ecd2df2826b147395a9343d4c297ccfe99a1c17b1e17c9b6c11edfb07e7af7aedebb68a9b05433c15cf93b8977b7f76cd060a725a20f887c9fa062f541f925e2dc3d52360a5e0b3453d01235429ac6784fe89e16079185ed5efcb21a8c32bfab7b46d49c4b2358e944fd5933c02c8f36cc3e5186eedc974a8f62bac7ad0cfde0f097e9fbdede9e78f11ceca3f0f66220cba90f017a3eb3df2e2f642d7f45980b84b99bea7e6101505c47ac947c0d73746a84c39f8ea945640aeed15146f11de633dc1ca44b55ce1825018e1df2e78eab28f31e06bdf93ebb7b392c096a2746b5dccce921400e03a2bcf1f25bd899775971855c8c12204f92745093162686f8393951d366546bfb6f1dc82866aba6a34e4a36b6494d26f9bc7fc9eca0ec96ccb701030e75b9bf28dbea1ebc87fb6583c5af017a0e33347793e1d4fcf8e24447f30e1f7d5f13da27b3629c2998a24c0dc72a96d489315f480c7815e61f8d232f3ae98d1ffcbdb587d8e5baef652f371ec916be75831d926684e50e4c06da82231ddc9fbf0d2560880cc7c254d3f71bfd05a031655e22a30e85f091e550c057200a78a256ac4eefbf92a861359c2a1c2c869a20963bea19334bfaa0826473cffec2774cb69f7e5311af2e46330573e4204a3ceebeeec93afddc3381846c108bfae81348649b68e4e007e68f30e00151cf21f20a5a2212fa3293bb90c08551f8f54b5f5a65e50b0292c072b5542ec885c087417bee767d4fd2f90958492d78394da9d961c4caa633df8d86f4afb3c84e8cfb10e4d0644c86186d8adc766d8db452939fbe63ceeb56720a86ca8b74e1b8833a6dbe100bbfb62649f09df30b90fd842f2263f332b0cd8146033075b99469f3030f159f2e5b2d1189b8bae87cfbfa72c72ef2d463e7759c16cc24c4a4e967e4272fe2fa6b42a1ace3cd82825c16e6315dead786354c180ca6040b15948a183bb51da26bde676e0ae7e1448fd1ff37247ee46a022dfe364df89ecc9f6c3998f3a90168c21450474e8280eef6edf65f7dbd74f5621d27e6b430ba9edeccd071b103c7cb76156082617eb5dd5fec27d942537326b89d80a3b851509729e471b4fce89cbd5454141993f71a205aae3400b4edefbbee06efec3d5087f2ce07aaa5bfa25f052f1afa60c5ff0a7f0393a5a758efa1cf0176015e74c595a0536e59f48970de8a7f1be4ed405fea471f154cba1214eeb66f82cd2fec307dea3d4a06d9a67fab88c6fa842413377ee37970ac447ca9c5b1c0e0cb998e9b7cc6efd5a21c14f946dd711c78b9810acac331089dca3a243e8cdd232e774380a2cb654cb1edd477d0c06b8e6d6e2f2223948319b84011f8b09f62d6b011098a66ec2b721f3a740ba444bad9e9397ff5a4dc04e0113fe9d66bb0bd8feca95d697584c24fc0b174e8d5f4e8d9ae03a6da465ec01f96e3465a296f445d86e0101465b9ce1b11e9e46d93931fc3671c2eeb28638efc37cc997f644420d165613acbb2dab5f08ffca171691f9b7009716c476034882d367e1bba545c011d6a9caedb86b408a5c3ec2cf1bf7d3c54deeb6f97498d80e1ff5cc333b4a47b93ca55b7c6d66dd3817312ecf01b96e46c64f708e92a638564cd22ba2975a450f861cfe66eb6a05f58d644cf44d34db4552196d629500d2aaaffbd08bca988ac5cc2a44bd95797fa77761c55d359bf71c9e0a4fea8ed122bd402a4f891ae7373badf6a193a3c1a12581e8c56b50061c833e32f07cf26489274aa22b221b9fa0583132fd7a19951b110e3a0b1774214318cafbde1eea3f94b0d4c5720885bf09115857ca60549056b023afafb27337ee4d6b9989347225f2dd181b1d24c7f7378bc749056138befda18df61e89dce17d2bd614203575f29d34644acd09a7eff803ddf915b60148ba44c33bb4d57c3af3de5c9420162cd2d2464a5f36f35c88b6a2595b57b09c333525cfc07e443c633d3f0cf6bd9eae9cb8ed6f9b25ff37f3dc8a305a61fea0138e5d5f3513999e74df8e9f8384f32ae8b31b8cdf1467025f13d237b65a49dbb87d681aa5865bc6b3bff22da7e797362d8e008733cfc0e032c8d3b777d0ee253eea3147c5d3d0b1dd6ccb7e20d684f079fcd90b18628ee8d71e722b5b34692ea41a5aa0757955a263b167abbd39e7b147ea6ecc0e8490b7e7430375ee664252895ee12f6322f66211a5f71d85c64804ca711f20159a526c9314e0a35d89d6a639d2853f73c8e743570d0d094d7db360da9907e4a6f4acba8f8700a77e320cc54e30484e1b2a69c20690c46b2d2675a8e8ead65770fa7168672bef85bb7d4ac17c1b3553ba469e218fc334bcad404c904cd017b6d96d114301f9ec7cb938e1bf090789a066a11fd2281bb91b5f5e8b53993561bce754ffeedb791365d9cff080edc26f1f870fcf235b54cfa21f9c05b51c80e0a1e59a037daf7422f1c9f12fd03585a108748cd45a448cc9b84059a43d5cd7dd1ed047518a28ee2893780dbe79873f0320d842913675d3b47af5599e10112dd93050284abf3995082a572392e75f86780eecd39fb30b650c33949f2b879ccfd144844e0e3f779876e2d34e06dc980d55d485191ce0ccbdc9e37b6c876d71ef0d44716883d41da15c0f30873bfc97291acf2e4d4a665f702856e2700cf80387aa2c12b46eaafd7db755d0848a82d399cf03b1713c9e7aba71773627def0d716c581fea73cb796ed9a3a17b988bc725778d24a8aa3df590d2d60f3997b0d4aa7e22fb3d685e533e98cadc432bb3dc48a590d359a17e0222fbf0991a32e3432c93fea3263f1bd15a486aeacae77b39a06409d3a545dd118523a16760faa577e1d65838acef9513b0928f7f6186065f704215fa6756f28ec2282081a915ff1ab913555f59694e26d3f61d26b5fd0877abccfb5f4bb7f2e68e775caedc2ef945236cb63f2f0cc12e25b5d33087a99ba6b7465ef5558f961977899460f4510e5099ec59176e4236e3469c251facc34976e1125336297e4d11ff4e39fd6a261763ebefffc5aa0c9a63eef07a177b79f27a8da730db2f78b2593bd02f6db3bb6401a75f84599d2ee1b1c43bc4b16a71be1675c94a7fb45bed5a4554623dc5987ed84a9c7f4f0f2f9b88308fa9f941375d47ddcdaa58d3bc6cf9bd64135a19d4c0fc8ff573adc47f1b94ff143487584a0528c64cb6f94a71acce298c6441f256a017cbe5c7a126ad02c195b5a96513c89b0643d844d8e28fd5020b6e65b80d0961a8c9fa6f283616beb3e0c3b9fb0e92dd36717275bbf64cc8f636abc731a269960463095543be428643785558d9faad3da3bf698b1be92f7957c065d7a0ea64814119f8aa76e33aba523418993cb743cddd64a5f3e2c6e2b5d252f3d5a5a4bf7a948c00352f0884d8b3e142c8a00253d5a3d308924ccd66e36cb0f1c48d72f5ef0ca38f588eb54a91a1530ca76b783700701dcf1292ffb948d3a09b3b4e051edb94da8bdbb148fbda39a48e298fe5f05645723aa62959a926c104b91ca0b9cfe628ce98e31c641d8684f4e81b8e2015bcbc530827eeee0f9cb130a87d7ea875991630e0ddb86d92480b8ef161f47087db83d12c924e048d360892fa86a444c28fd13e4fb29dd382c76ae2352c2ae319d4f758f09d40b97bc9614adc0fa66a9b0d58a4f5fd29114ff13e93fccc1f2bbac397fe26dd5ecce0e7ef00fcb1d980ff2eff0dc38f38527fc64adae0caee1b4957a51ca68341eb6976cf99b3a380b53bab6dd1b2b374d1affb6de7986c403be093fa780d560263a50bf215d938a65c125067976c515530c034a3717a1286d42a1a3ad0e1117a621c55c9d78f807721ede35470fecd320966d53e388bee4e4b2d2d5f928c1080c32e8552930df913cec5257791899e1d8f082da95c6f006afa7f293cf43cd78d7a635697245f23660cd5db71305c5a2057d4d154c0b3dc2f66bd3f85a6da558f3b172a061642efdf5deec03294afcacb4e26a52f143dd20b4b799a10a59e199e18599aa6c8b46c922744506e7b2d3a0f21ad2f08787f2cc30b3a92278a824958a65cdc01f471afa7b61202ced7c8e23477ac254eff0706dfe898be69c3b05d3aa04ce3798268093132196ee00088098f4b5a7919d62209fd49a10c472c75ee39b3a1c4ac84c3f16cd904d7bc94b5c507da92d59b696970d0c43d5ea817eaa24b8ad8ade0aff1404419627f9a8f379ed2564fc53b5b9f627a042bbdabd8370bdc48f45e99b21a5318b6e2e155c4ae64f7ef250bc8feb2c98e136b300623878b8b9e59d05e93ecd174c261d491a3667937fe5e0a4d029fee70e544a743b721b43dee37a9550f2071e59a081599e544b412920479bf42b449af26de1e70fe741a178de596d8643bea8023717a433cef4288552e5cd98d41f30932fbc667b579be4e2a1f6b134e54b1f483b71c7e49c10ea2fe01f32ce34497b1c9213e4de8599dbb007cf0a2e67ea5b7ffd372eb1c9b86a83354c4b856d0950ac98381cca7f9426fe261fa17f9bd2c3b03bb42f65c839cf1ec03332e118648a13e3e4b68d4c2db9874b59e3e64496e8a179f01e28aca49e4c394e3c2b785807fd61ab4e58c540677c06b7e8dc055098027c7e647e06c5cf1241baeebf28cd9115040978764489ac5e52e5a810f2c25126c590ec3b19e5c9257f100425db3034c05ce8aaa7f52e2e33e8a0df5767c2a390d0912405d6f70278f41fb3c3ffa9e184bee21d6948c209df4937d18c6eb215225c71cf59769ee35bf17019f12da786b4fb2d81c38477962d7c28d457eb98e7642230078b3a31e9f83f97396f566ca9b085d176f76bf8caca49a3ebb82bc1088e187287571c03e6f68fa0795fc9ae7ba1a3651dcdd8f899fa79fa8f4144228fda771f8460055dcbffa16132a91cdaa90c09de98a6e948ebf3c466f844610ee3a7a64f57386f300a2c8e88b60122ea196e431baa91bb29831d7ba39ac25306579245e343141ed1fe711dc844df72682f3b55c38303f7dc8dac0237d7f0a75de8c8ff512e01e7825c8357011b8b861bef999d806523aca3ef2718ba78d277fa250c48780f243ab415b483c256e673a23a9c4e098af55fe1b8059bcb3eb341ee2a8180a97bfbcb530526bbd72d4484b60c047721e19ba7cbce7327dc381bb1527e1d62c3ea69c28aaff86b49f0fb6229580780dfde294448e096b35f4410a43951847a1c1ac3e628eb07de34e520c2ac059badd7d4d0380bb239493a8c17042d8b058af9afa7208b1774c5d6a2162df64b7ea7afd7a5d587e2e745ef6b9c4c4fc01dfe74b0da6663826484c8835ab86854f0f3e897bf5d4bb97cdd7b5b865fda1c500b135582c72f4784f82f1f294f337834f1d014b9200c7628bfa49cb17c5be62fffec1ff743610f7af1c6a1c5cdfe460ae2b8c593b4bd25db96ef01b95f2bcf2dae4c0a9069abde56ed535378f03f3755c689b839081bb6020b834a42dfa742e739563e6dfa8293c6a98ebf02e67079a66aff4fcb0cdb0c933f4df2400c510587f820c529fb7800a7848adda519d1c1c79b16ac37eec251c7b30c627fee700a48fad829a0362000f70b1fccf1f64769e98409fe76a1c68dbe8803dde72037efcf51a5851948cd8fb6620679c5f38794d15b0c1db35929289d98b692a09c00b139e651168be02ce052821d3764cd290e0c330d846ff6482177ab74f6c9fd66edd71bd0ef5c64e499ed22d88d27d1a8805199199ef2d1113689ebf6b577efce13bff83904dc92f9245d0b882da07ec31efd73f3d3a6327e92daa7ced97cd656c3ddb7d7049ee4ff5987c2cc14416587db6a09f0e98f5aacf8ae6982c81e4506d10deef39b886d540e1fdd6df10382ca45397a6305a977dce389e331e805181f437a09465fdf8e51747dcb2e00b9cd78dd1a18c306d29e2941f8c6b3fd1cba08088858faa85c670e3608cbe94458941032b4fbc417a1ab0f69586403819b43c3abb2022209176cd1f6d7e4b188d8fba0c5d232e63e880af75bee18d25a46ca57980161d93726acbc7f2cb6165115f7cb40d03141be1ed09dcee460072cd6dbfd46ee6c03ea4152e6efc464f21ffb354c08d49e78f94ade8272b303a79f63b5d1f60f97ad8e394b483145937d046c331ff0d6253f6277902aaef6f620e43908a23175142ee49ff1086f784ac70a007bf667f47efebd5646890ada7dcbe83b341e9e4b837b8669de36b802a6aae9a7a148bf599a049f0d33ae9492250cf15213fc27b218ee7683aaca58fff07849d3005937d8212b4886857e885f45ad144d0ef1042dc24604b7e49024cf0d823c7283d895ce08eee0fca7c0ad426147621846faf1c2f6253372319c3fe50e5b627b360f4daf3f072fc28923b292e81268376e47c03fcd72048377dff29373bb7038c9e2cc24c07048b1fb20e75f6117480166339629fbd08e92113479a24c07ed25e4b3a4942251590cad812c7916888a2b8800a2a3d5c84fc909408f6bbc79a5add7b3bca6d39c2755cd46113270c31ed98711f079b8a9e2828d9d2b48a6b85c85fceaeeac9e7587bfbabe47d716a08153b0826c9c36932d653a54f071e59710c5338e6002b501d9007ed583c3480094d91573f69a4e894b18827135b5d0e96cbf799901c98a327060652c5263bebda436812402a52a0ffffd966c591917f3643051baa5e58db73a680f9f6b0e6926a03fa5b737c6872a5b59a9d33349fa47109be3a32acd33951ed40b451474987bfd8eb80b12c2519a2df6ecfbfc70d0dcd059f4a02e3929a3193a01e3caf1300b12bd52cf0072a963b4272cf9932366925780584b56be65c77a6d46d7bd762697929bcce0a22bf8e5f75a47efcec9a3e73d08ffb9227e9fbea6fcd2c440756e2e9a04b9dad366dbe070e2600eacdf240b5c83278c1c665ad5953da3bf4310362ecf8245f46bcd0180ca79e4460537aa00f2d9202e389ca9f022f49077fe9b908bdec9c93a1282ef6f694017650e8c81848056feb1f4534e6f8363f253f03ca399378d7c807a775e7251fdec354419a72bc173661b6c05cc0831d5582cd7563875cf8bed37a9914e1137f2ac74eac7f8a1943ccf343a04e01af09e2e5c30ed4dd755f9704dea137766a488610a4f6d3d7a3d0c4dd0829381bed9617f3de846d70bde455d50d83dd6b0f8bd52c17731f197166c5d39da52d7f4a15a360cab58c1d3049ae286b56b24d3687b49703a4b5fcfcb3ef00cc0653ea69c5a5a9ea1cc09257fbb0b5b197bc91c7e1122b0de13011815d2482ff79b7ba46b68b7fce6fa9f82f7554437857afc9c06ff1d223b3544afad978f",
++   "fullEnvelope": "0112845a41bc6e51733ad2b2a46f2ff49685565a7092c6587120481dc222192e2f5d013fbb1bb93a1b24c68d011bf635e1f25c065719430cd85d1ea8c6a8510d22d0e5915867c6ea44e0ba40cded148f55d23ce48cb6556d191933ef016c9c49811c28147cdefa7aaff6da09c88538efb54e2628b2932f34c9650f48a820ae20bbeba8a071489c6b3d044a49a38b42953d364059b5d1aec052aacdca3c659b4ad225ba5406cd8fa4e607f3cb15cbc353541ecb3f92f69c65108159eb76c6391ce5dbc0739147168e286061bb4ca1e11fbbb692756e5b256fb2f76d7f9cb302d003c111a0d1246ec7ec288ddbe5f6523f8bca6f1cac4b702fd8c176993f1f63caad5ecbd74c3f4f38273b005bc18eb1e124eff0b808363aac1d122f17420bcf2ae6e445cf7ade5b0a839f046dbf95f53fe051b996a52e35202ffcdbc2513a9ccae83e89b6fd05f1cf5a411923dfa80bc4ca10511c3deac2dc63c04bd4485196c64d6ca7d478b55a7d2e67f6617496e9c041ddb0d418e8d240367bc7433c0b4828df22b725388930c7bbb2a2ceba36700996c881f34dcb5254a5cd574da29f21965aca8dfe097b7ff88fa2348f7084a5652af19f4e7e421ea59cd497585912d1e3af5cb9c8488f777e062614ce735c116fc3846765ee387449c996733332423fb034895ab69a68b713aa63c85ff1261fec1c46c2b98ca963e58a1364055d83737b430916b9cbad6b5a7e9b3d99704da02b4b46009bb0f46476e20f40018ba8488a6f3f94f23c4ffc109c5814b72dcd9706bcdba5d4439382d7fc413f25b14a1ba792b0a3e4f1fac545e1764b35cdb8449f2d2d2c91a3aa2bdc1d38ab07ea3cd646c0b768c6c4f74c34ef8813a30898791a762a8f633b3061ac9d5dfda436d847b1ce6e193d1e15bca21ddc55ca26b4660702b43fe46e8bf14ab9ae03ef72d3121ad1b7ed5926b53b5dcac866531d9a6cdeba615279ab863c3bc7910d415f2091297d6526d495183a5d5249240a16b7b41411eb79c5825e75fa9beafe0f39667088d7c45aa55e9c133a00d1676661ff4e636a59911591983ea5acfb20d4129fd9805aed0bf606a4420e4df72f5bcf26a37e27917c02eb76a57785e999dd4bd0bc837650ea0388ab2c96bc4fa0d12097ba9480c4e954eb6bff935a32bf679bccfdae16ea169ccd558d5da62a21cb67c909a5914d2de9384e4da1e0e045dfd17fbdb12ef72050ec2308dfd9f7ab6a093b5cb9b102ad760cd992a8e5fc87c1b3a5672e51da39e94f1efb0f0b4720649bd380e2548ab22d8eb379012a8fcd3006099ac42b09c924fa0003d94aefd4819891cfaa2a47a62a671d9d240ad84b9b7e469cfb4bd431da33bc9475f7d59cd6b758085c7701ee761f7c23be06d86afc1dc15abddb408004b7f6bf5425d668489f10a1db5bdc333f0c0175e63e1c8e76c5a1254a595f94a7f2b9331362c9e7d9393d59e54af2f78446ab8816e108b22b2a229f711fff1051f03520af972a7602a2d3cb31694261e4dd0b4b9e3e838994a167cdd36a75355eaf5892bbee50c251636261d6a01362b09e53c493d8e13ddd319990218db0de1a111d741bba260f88af16423ee2a85d34534a260f298667bfa26596bb4218c1d6515b87f474c17d955453a8c86643c2319958c64fb82349c9720226c01210cc6af07c4368cdc741d9df855fc702c8388fa569f72ac179adc356367ee380cdd060b13f042a8fcae7d69c625097e9638629c3fe4b2644424c238534809348640b2b47916643315cdb865966e8bb6e99e3a29c250e093771f1eb2ec8f42e7ff6b308b5d044716fa438af023a9a5e8dc5a07f618264b64e496c56436143451082c295b132e7ede03fd0401cebb64ba53642191c9003f14ed7ce603e35a2fdbe5f05892e1ed4f9b9a49769ee778189bb0f6943b84dde4de697dddda8d906d787826afb51043521047ae8bb270a5f598efc62e318e9a4bfb1376bb4c4ba86f77a226916f6207613a9cfa73c3a8f2556ede1e92a26578dc648f59fa7950f3b95e3e6768c2de44b240ef7014128ebe5bb71f20fb3f9ded3a018d4ce4073ff4bb628ef3c87a15be1c663147e93a0eb12580809a3870ac1923486a9cc957a19baeaae450be9deeeed5a1ba39e3d5dace37a48bc8e612c2f51ab4540e92232434526454687ed59f032bafb52d505e1fdfba0abb4a591aa032e8739f793800ec5417e85f3b0d14f278a97b26b000daafaf86023c751d6ec592a29b4b8569a322727d1bfd9f3d728ac404a407dd9129145b3fce9dc0b9edb7f1dc074e09f0c5caa11ea4cbcb1c24390c31376e47d836e7a1987395dc7e69595a928a147318c2ad82e8989ac33c398f0277fb4e9a4bef54a2138012a9953267f13f4ce5c32d22ed108541209b93122ecbb2c53116b49b64fe871f3ed4d8b87b71bed42b4da6b5c4ee4c7e0ffb39f37f2331ef6f76926bb5017b217919b96dfb73657d0cbc67dac24cb708f77e26123d1a0ab31336c20a23250e6266d140b9f3d0e7048f974335a6538d65c5d24ba9e54780a2d1cd6cabd86a1f87a7f2ea8426cbd964fee3134b8da9befd0b69f5f7116a51c2f36c7fb82b2513fd3e89d3310b3c1cf090d7caa33637abe499b2eb4d092df5da12e75ec40dfc94e58b4e56c19b8938f1e35d4ea423a7f053a0023370ef8e02e97fa25c20377e4409483716777024921af814d0ffe9fa02265db0ac4c3898d23f3fdfb891a127d983546a38aed55ee6576ce8f658060cff03eeab4353cc7309fb3a265b83e80a5b94116e9700ab5f2d987d9c304b0ef868732eece7ec5888524687e04975eaa33f5c45d83b221561aa3719f412b241aae833a3fe8d843cde017f275d43c6008f671a7eb2098c8bcf5991c838ab1d3a2c9b5d7011d58e585e5b075dfa259c27177ea646067348a918609a82ca3ea10643a332ea9b2144429ccc884d8d478f1a8c2a918afe98aacf1bb0c62be8607fe280aa7615c772efc52abffd9956947599132ca44a138389c46b9b1d777f60a51cc7907067dfae8f599c7c492736a76a372c6b5d2a46de979461c5d004c517ddf4fda925d812aa9912b9e92d2e68eaa8729a8b5ca7846fcfe380d79a331a89b63040f2467ced97730ff158e631dfc16f7bc7961f7cdcbe727321d2819863aca5a6aec45dd4cd5fffcf5117fc395f6d14245c54a184d60a647a5cca27cea4791a2e227889716c0a7a1675752617d5cf138ef5f9b1e2d714cead0ec09af0d5943c642a2bf3c24fb099b2b3256cb5028235254275faf520f47cb229a6116970c1344c953a932022377adb8587ab6e1b8e5bbe6af4136933e0192223090267eb913a1c58efc212eefb40ef9ec91c3c10c7b8edbe2039ffbf6b24522a3d663e7810f806afc28c4dddda4624ff4bba8683df7220b6bd9bc0eba524f9f2663ac1f684fea3087d63096af7897d5b38ff57217a904aefec089c7b05e0b8fbead3187a8e4f5af4ba261e5e675b54679fae5dab90c5aca1f355aab596d27d2597b886be8d45181edf8948c51f28b89faacb1a6a18bb6ca5abd2e240cb36ef12ae75085df2e38a5a04b4a5030ee90beb2e7ff1ccf9b524c88aa6a36a1f5477f06806c746898c0e31403b509a50aafd65e837b0685b0d3e97cb4cd03ecf0ea93f33c6cf5d7e7a53356c2d8c72bb4a2c6a586e6c5cfff4bd8392b8706385bba779cdec9bcaf81f69597786daf4de324c731902c9b5adf2774a379a15b2131a0ea5d49301e3c6ede75380ec96dd5010533434b1ba1c6c5c0608542240dcfa80ec198929a0ecaccc8cf5a8efa4bd4027e6b80b2de81991a6ab6cc7b91f0fe3cf97af5d1e7d04b400078d13a058e8d4581dfb305ed9204b52421fc7ecd2df2826b147395a9343d4c297ccfe99a1c17b1e17c9b6c11edfb07e7af7aedebb68a9b05433c15cf93b8977b7f76cd060a725a20f887c9fa062f541f925e2dc3d52360a5e0b3453d01235429ac6784fe89e16079185ed5efcb21a8c32bfab7b46d49c4b2358e944fd5933c02c8f36cc3e5186eedc974a8f62bac7ad0cfde0f097e9fbdede9e78f11ceca3f0f66220cba90f017a3eb3df2e2f642d7f45980b84b99bea7e6101505c47ac947c0d73746a84c39f8ea945640aeed15146f11de633dc1ca44b55ce1825018e1df2e78eab28f31e06bdf93ebb7b392c096a2746b5dccce921400e03a2bcf1f25bd899775971855c8c12204f92745093162686f8393951d366546bfb6f1dc82866aba6a34e4a36b6494d26f9bc7fc9eca0ec96ccb701030e75b9bf28dbea1ebc87fb6583c5af017a0e33347793e1d4fcf8e24447f30e1f7d5f13da27b3629c2998a24c0dc72a96d489315f480c7815e61f8d232f3ae98d1ffcbdb587d8e5baef652f371ec916be75831d926684e50e4c06da82231ddc9fbf0d2560880cc7c254d3f71bfd05a031655e22a30e85f091e550c057200a78a256ac4eefbf92a861359c2a1c2c869a20963bea19334bfaa0826473cffec2774cb69f7e5311af2e46330573e4204a3ceebeeec93afddc3381846c108bfae81348649b68e4e007e68f30e00151cf21f20a5a2212fa3293bb90c08551f8f54b5f5a65e50b0292c072b5542ec885c087417bee767d4fd2f90958492d78394da9d961c4caa633df8d86f4afb3c84e8cfb10e4d0644c86186d8adc766d8db452939fbe63ceeb56720a86ca8b74e1b8833a6dbe100bbfb62649f09df30b90fd842f2263f332b0cd8146033075b99469f3030f159f2e5b2d1189b8bae87cfbfa72c72ef2d463e7759c16cc24c4a4e967e4272fe2fa6b42a1ace3cd82825c16e6315dead786354c180ca6040b15948a183bb51da26bde676e0ae7e1448fd1ff37247ee46a022dfe364df89ecc9f6c3998f3a90168c21450474e8280eef6edf65f7dbd74f5621d27e6b430ba9edeccd071b103c7cb76156082617eb5dd5fec27d942537326b89d80a3b851509729e471b4fce89cbd5454141993f71a205aae3400b4edefbbee06efec3d5087f2ce07aaa5bfa25f052f1afa60c5ff0a7f0393a5a758efa1cf0176015e74c595a0536e59f48970de8a7f1be4ed405fea471f154cba1214eeb66f82cd2fec307dea3d4a06d9a67fab88c6fa842413377ee37970ac447ca9c5b1c0e0cb998e9b7cc6efd5a21c14f946dd711c78b9810acac331089dca3a243e8cdd232e774380a2cb654cb1edd477d0c06b8e6d6e2f2223948319b84011f8b09f62d6b011098a66ec2b721f3a740ba444bad9e9397ff5a4dc04e0113fe9d66bb0bd8feca95d697584c24fc0b174e8d5f4e8d9ae03a6da465ec01f96e3465a296f445d86e0101465b9ce1b11e9e46d93931fc3671c2eeb28638efc37cc997f644420d165613acbb2dab5f08ffca171691f9b7009716c476034882d367e1bba545c011d6a9caedb86b408a5c3ec2cf1bf7d3c54deeb6f97498d80e1ff5cc333b4a47b93ca55b7c6d66dd3817312ecf01b96e46c64f708e92a638564cd22ba2975a450f861cfe66eb6a05f58d644cf44d34db4552196d629500d2aaaffbd08bca988ac5cc2a44bd95797fa77761c55d359bf71c9e0a4fea8ed122bd402a4f891ae7373badf6a193a3c1a12581e8c56b50061c833e32f07cf26489274aa22b221b9fa0583132fd7a19951b110e3a0b1774214318cafbde1eea3f94b0d4c5720885bf09115857ca60549056b023afafb27337ee4d6b9989347225f2dd181b1d24c7f7378bc749056138befda18df61e89dce17d2bd614203575f29d34644acd09a7eff803ddf915b60148ba44c33bb4d57c3af3de5c9420162cd2d2464a5f36f35c88b6a2595b57b09c333525cfc07e443c633d3f0cf6bd9eae9cb8ed6f9b25ff37f3dc8a305a61fea0138e5d5f3513999e74df8e9f8384f32ae8b31b8cdf1467025f13d237b65a49dbb87d681aa5865bc6b3bff22da7e797362d8e008733cfc0e032c8d3b777d0ee253eea3147c5d3d0b1dd6ccb7e20d684f079fcd90b18628ee8d71e722b5b34692ea41a5aa0757955a263b167abbd39e7b147ea6ecc0e8490b7e7430375ee664252895ee12f6322f66211a5f71d85c64804ca711f20159a526c9314e0a35d89d6a639d2853f73c8e743570d0d094d7db360da9907e4a6f4acba8f8700a77e320cc54e30484e1b2a69c20690c46b2d2675a8e8ead65770fa7168672bef85bb7d4ac17c1b3553ba469e218fc334bcad404c904cd017b6d96d114301f9ec7cb938e1bf090789a066a11fd2281bb91b5f5e8b53993561bce754ffeedb791365d9cff080edc26f1f870fcf235b54cfa21f9c05b51c80e0a1e59a037daf7422f1c9f12fd03585a108748cd45a448cc9b84059a43d5cd7dd1ed047518a28ee2893780dbe79873f0320d842913675d3b47af5599e10112dd93050284abf3995082a572392e75f86780eecd39fb30b650c33949f2b879ccfd144844e0e3f779876e2d34e06dc980d55d485191ce0ccbdc9e37b6c876d71ef0d44716883d41da15c0f30873bfc97291acf2e4d4a665f702856e2700cf80387aa2c12b46eaafd7db755d0848a82d399cf03b1713c9e7aba71773627def0d716c581fea73cb796ed9a3a17b988bc725778d24a8aa3df590d2d60f3997b0d4aa7e22fb3d685e533e98cadc432bb3dc48a590d359a17e0222fbf0991a32e3432c93fea3263f1bd15a486aeacae77b39a06409d3a545dd118523a16760faa577e1d65838acef9513b0928f7f6186065f704215fa6756f28ec2282081a915ff1ab913555f59694e26d3f61d26b5fd0877abccfb5f4bb7f2e68e775caedc2ef945236cb63f2f0cc12e25b5d33087a99ba6b7465ef5558f961977899460f4510e5099ec59176e4236e3469c251facc34976e1125336297e4d11ff4e39fd6a261763ebefffc5aa0c9a63eef07a177b79f27a8da730db2f78b2593bd02f6db3bb6401a75f84599d2ee1b1c43bc4b16a71be1675c94a7fb45bed5a4554623dc5987ed84a9c7f4f0f2f9b88308fa9f941375d47ddcdaa58d3bc6cf9bd64135a19d4c0fc8ff573adc47f1b94ff143487584a0528c64cb6f94a71acce298c6441f256a017cbe5c7a126ad02c195b5a96513c89b0643d844d8e28fd5020b6e65b80d0961a8c9fa6f283616beb3e0c3b9fb0e92dd36717275bbf64cc8f636abc731a269960463095543be428643785558d9faad3da3bf698b1be92f7957c065d7a0ea64814119f8aa76e33aba523418993cb743cddd64a5f3e2c6e2b5d252f3d5a5a4bf7a948c00352f0884d8b3e142c8a00253d5a3d308924ccd66e36cb0f1c48d72f5ef0ca38f588eb54a91a1530ca76b783700701dcf1292ffb948d3a09b3b4e051edb94da8bdbb148fbda39a48e298fe5f05645723aa62959a926c104b91ca0b9cfe628ce98e31c641d8684f4e81b8e2015bcbc530827eeee0f9cb130a87d7ea875991630e0ddb86d92480b8ef161f47087db83d12c924e048d360892fa86a444c28fd13e4fb29dd382c76ae2352c2ae319d4f758f09d40b97bc9614adc0fa66a9b0d58a4f5fd29114ff13e93fccc1f2bbac397fe26dd5ecce0e7ef00fcb1d980ff2eff0dc38f38527fc64adae0caee1b4957a51ca68341eb6976cf99b3a380b53bab6dd1b2b374d1affb6de7986c403be093fa780d560263a50bf215d938a65c125067976c515530c034a3717a1286d42a1a3ad0e1117a621c55c9d78f807721ede35470fecd320966d53e388bee4e4b2d2d5f928c1080c32e8552930df913cec5257791899e1d8f082da95c6f006afa7f293cf43cd78d7a635697245f23660cd5db71305c5a2057d4d154c0b3dc2f66bd3f85a6da558f3b172a061642efdf5deec03294afcacb4e26a52f143dd20b4b799a10a59e199e18599aa6c8b46c922744506e7b2d3a0f21ad2f08787f2cc30b3a92278a824958a65cdc01f471afa7b61202ced7c8e23477ac254eff0706dfe898be69c3b05d3aa04ce3798268093132196ee00088098f4b5a7919d62209fd49a10c472c75ee39b3a1c4ac84c3f16cd904d7bc94b5c507da92d59b696970d0c43d5ea817eaa24b8ad8ade0aff1404419627f9a8f379ed2564fc53b5b9f627a042bbdabd8370bdc48f45e99b21a5318b6e2e155c4ae64f7ef250bc8feb2c98e136b300623878b8b9e59d05e93ecd174c261d491a3667937fe5e0a4d029fee70e544a743b721b43dee37a9550f2071e59a081599e544b412920479bf42b449af26de1e70fe741a178de596d8643bea8023717a433cef4288552e5cd98d41f30932fbc667b579be4e2a1f6b134e54b1f483b71c7e49c10ea2fe01f32ce34497b1c9213e4de8599dbb007cf0a2e67ea5b7ffd372eb1c9b86a83354c4b856d0950ac98381cca7f9426fe261fa17f9bd2c3b03bb42f65c839cf1ec03332e118648a13e3e4b68d4c2db9874b59e3e64496e8a179f01e28aca49e4c394e3c2b785807fd61ab4e58c540677c06b7e8dc055098027c7e647e06c5cf1241baeebf28cd9115040978764489ac5e52e5a810f2c25126c590ec3b19e5c9257f100425db3034c05ce8aaa7f52e2e33e8a0df5767c2a390d0912405d6f70278f41fb3c3ffa9e184bee21d6948c209df4937d18c6eb215225c71cf59769ee35bf17019f12da786b4fb2d81c38477962d7c28d457eb98e7642230078b3a31e9f83f97396f566ca9b085d176f76bf8caca49a3ebb82bc1088e187287571c03e6f68fa0795fc9ae7ba1a3651dcdd8f899fa79fa8f4144228fda771f8460055dcbffa16132a91cdaa90c09de98a6e948ebf3c466f844610ee3a7a64f57386f300a2c8e88b60122ea196e431baa91bb29831d7ba39ac25306579245e343141ed1fe711dc844df72682f3b55c38303f7dc8dac0237d7f0a75de8c8ff512e01e7825c8357011b8b861bef999d806523aca3ef2718ba78d277fa250c48780f243ab415b483c256e673a23a9c4e098af55fe1b8059bcb3eb341ee2a8180a97bfbcb530526bbd72d4484b60c047721e19ba7cbce7327dc381bb1527e1d62c3ea69c28aaff86b49f0fb6229580780dfde294448e096b35f4410a43951847a1c1ac3e628eb07de34e520c2ac059badd7d4d0380bb239493a8c17042d8b058af9afa7208b1774c5d6a2162df64b7ea7afd7a5d587e2e745ef6b9c4c4fc01dfe74b0da6663826484c8835ab86854f0f3e897bf5d4bb97cdd7b5b865fda1c500b135582c72f4784f82f1f294f337834f1d014b9200c7628bfa49cb17c5be62fffec1ff743610f7af1c6a1c5cdfe460ae2b8c593b4bd25db96ef01b95f2bcf2dae4c0a9069abde56ed535378f03f3755c689b839081bb6020b834a42dfa742e739563e6dfa8293c6a98ebf02e67079a66aff4fcb0cdb0c933f4df2400c510587f820c529fb7800a7848adda519d1c1c79b16ac37eec251c7b30c627fee700a48fad829a0362000f70b1fccf1f64769e98409fe76a1c68dbe8803dde72037efcf51a5851948cd8fb6620679c5f38794d15b0c1db35929289d98b692a09c00b139e651168be02ce052821d3764cd290e0c330d846ff6482177ab74f6c9fd66edd71bd0ef5c64e499ed22d88d27d1a8805199199ef2d1113689ebf6b577efce13bff83904dc92f9245d0b882da07ec31efd73f3d3a6327e92daa7ced97cd656c3ddb7d7049ee4ff5987c2cc14416587db6a09f0e98f5aacf8ae6982c81e4506d10deef39b886d540e1fdd6df10382ca45397a6305a977dce389e331e805181f437a09465fdf8e51747dcb2e00b9cd78dd1a18c306d29e2941f8c6b3fd1cba08088858faa85c670e3608cbe94458941032b4fbc417a1ab0f69586403819b43c3abb2022209176cd1f6d7e4b188d8fba0c5d232e63e880af75bee18d25a46ca57980161d93726acbc7f2cb6165115f7cb40d03141be1ed09dcee460072cd6dbfd46ee6c03ea4152e6efc464f21ffb354c08d49e78f94ade8272b303a79f63b5d1f60f97ad8e394b483145937d046c331ff0d6253f6277902aaef6f620e43908a23175142ee49ff1086f784ac70a007bf667f47efebd5646890ada7dcbe83b341e9e4b837b8669de36b802a6aae9a7a148bf599a049f0d33ae9492250cf15213fc27b218ee7683aaca58fff07849d3005937d8212b4886857e885f45ad144d0ef1042dc24604b7e49024cf0d823c7283d895ce08eee0fca7c0ad426147621846faf1c2f6253372319c3fe50e5b627b360f4daf3f072fc28923b292e81268376e47c03fcd72048377dff29373bb7038c9e2cc24c07048b1fb20e75f6117480166339629fbd08e92113479a24c07ed25e4b3a4942251590cad812c7916888a2b8800a2a3d5c84fc909408f6bbc79a5add7b3bca6d39c2755cd46113270c31ed98711f079b8a9e2828d9d2b48a6b85c85fceaeeac9e7587bfbabe47d716a08153b0826c9c36932d653a54f071e59710c5338e6002b501d9007ed583c3480094d91573f69a4e894b18827135b5d0e96cbf799901c98a327060652c5263bebda436812402a52a0ffffd966c591917f3643051baa5e58db73a680f9f6b0e6926a03fa5b737c6872a5b59a9d33349fa47109be3a32acd33951ed40b451474987bfd8eb80b12c2519a2df6ecfbfc70d0dcd059f4a02e3929a3193a01e3caf1300b12bd52cf0072a963b4272cf9932366925780584b56be65c77a6d46d7bd762697929bcce0a22bf8e5f75a47efcec9a3e73d08ffb9227e9fbea6fcd2c440756e2e9a04b9dad366dbe070e2600eacdf240b5c83278c1c665ad5953da3bf4310362ecf8245f46bcd0180ca79e4460537aa00f2d9202e389ca9f022f49077fe9b908bdec9c93a1282ef6f694017650e8c81848056feb1f4534e6f8363f253f03ca399378d7c807a775e7251fdec354419a72bc173661b6c05cc0831d5582cd7563875cf8bed37a9914e1137f2ac74eac7f8a1943ccf343a04e01af09e2e5c30ed4dd755f9704dea137766a488610a4f6d3d7a3d0c4dd0829381bed9617f3de846d70bde455d50d83dd6b0f8bd52c17731f197166c5d39da52d7f4a15a360cab58c1d3049ae286b56b24d3687b49703a4b5fcfcb3ef00cc0653ea69c5a5a9ea1cc09257fbb0b5b197bc91c7e1122b0de13011815d2482ff79b7ba46b68b7fce6fa9f82f7554437857afc9c06ff1d223b3544afad978f"
++  }
++ }
++}
+\ No newline at end of file

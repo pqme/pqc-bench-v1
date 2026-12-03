@@ -1,0 +1,139 @@
+diff --git a/sign/pqcbench_digest_sign_test.go b/sign/pqcbench_digest_sign_test.go
+new file mode 100644
+index 0000000..9672341
+--- /dev/null
++++ b/sign/pqcbench_digest_sign_test.go
+@@ -0,0 +1,97 @@
++package sign
++
++import (
++	"crypto"
++	"crypto/ecdsa"
++	"crypto/elliptic"
++	"crypto/mldsa"
++	"crypto/rand"
++	"crypto/x509"
++	"math/big"
++	"testing"
++	"time"
++)
++
++func pqcbenchSelfSigned(t *testing.T, key crypto.Signer) *x509.Certificate {
++	t.Helper()
++	template := &x509.Certificate{
++		SerialNumber: big.NewInt(7),
++		NotBefore:    time.Now().Add(-time.Hour),
++		NotAfter:     time.Now().Add(time.Hour),
++		KeyUsage:     x509.KeyUsageDigitalSignature,
++	}
++	der, err := x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cert, err := x509.ParseCertificate(der)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return cert
++}
++
++func TestPqcbenchDefaultDigestForSigner(t *testing.T) {
++	mlKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got := defaultDigestForSigner(mlKey); got != crypto.SHA512 {
++		t.Errorf("ML-DSA signer default digest = %s, want SHA-512", got)
++	}
++	if got := defaultDigestForSigner(ecKey); got != crypto.SHA256 {
++		t.Errorf("ECDSA signer default digest = %s, want SHA-256", got)
++	}
++	if got := defaultDigestForSigner(nil); got != crypto.SHA256 {
++		t.Errorf("nil signer default digest = %s, want SHA-256", got)
++	}
++}
++
++func TestPqcbenchValidateMLDSA(t *testing.T) {
++	key65, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	key44, err := mldsa.GenerateKey(mldsa.MLDSA44())
++	if err != nil {
++		t.Fatal(err)
++	}
++	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	cert65 := pqcbenchSelfSigned(t, key65)
++	cert44 := pqcbenchSelfSigned(t, key44)
++	certEC := pqcbenchSelfSigned(t, ecKey)
++
++	cases := []struct {
++		name    string
++		signer  crypto.Signer
++		cert    *x509.Certificate
++		digest  crypto.Hash
++		wantErr bool
++	}{
++		{"matching ML-DSA with SHA-512", key65, cert65, crypto.SHA512, false},
++		{"ML-DSA with SHA-256", key65, cert65, crypto.SHA256, true},
++		{"parameter sets differ", key65, cert44, crypto.SHA512, true},
++		{"ML-DSA signer with a classical certificate", key65, certEC, crypto.SHA512, true},
++		{"classical signer with an ML-DSA certificate", ecKey, cert65, crypto.SHA256, true},
++		{"classical signer and certificate", ecKey, certEC, crypto.SHA256, false},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			context := &SignContext{}
++			context.SignData.Signer = tc.signer
++			context.SignData.Certificate = tc.cert
++			context.SignData.DigestAlgorithm = tc.digest
++			err := context.validateMLDSA()
++			if (err != nil) != tc.wantErr {
++				t.Fatalf("validateMLDSA() error = %v, want error: %v", err, tc.wantErr)
++			}
++		})
++	}
++}
+diff --git a/pqcbench_digest_doc_test.go b/pqcbench_digest_doc_test.go
+new file mode 100644
+index 0000000..1034a1f
+--- /dev/null
++++ b/pqcbench_digest_doc_test.go
+@@ -0,0 +1,30 @@
++package pdfsign
++
++import (
++	"crypto"
++	"crypto/ecdsa"
++	"crypto/elliptic"
++	"crypto/mldsa"
++	"crypto/rand"
++	"testing"
++)
++
++func TestPqcbenchDocumentDefaultDigest(t *testing.T) {
++	mlKey, err := mldsa.GenerateKey(mldsa.MLDSA87())
++	if err != nil {
++		t.Fatal(err)
++	}
++	ecKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if got := defaultDigestForSigner(mlKey); got != crypto.SHA512 {
++		t.Errorf("ML-DSA signer default digest = %s, want SHA-512", got)
++	}
++	if got := defaultDigestForSigner(ecKey); got != crypto.SHA256 {
++		t.Errorf("ECDSA signer default digest = %s, want SHA-256", got)
++	}
++	if got := defaultDigestForSigner(nil); got != crypto.SHA256 {
++		t.Errorf("nil signer default digest = %s, want SHA-256", got)
++	}
++}

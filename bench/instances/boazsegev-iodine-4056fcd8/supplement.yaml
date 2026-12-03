@@ -1,0 +1,26 @@
+languages: []
+bucket: mechanical
+crypto_change:
+  before: [X25519]
+  after: [ML-KEM]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: https://github.com/boazsegev/iodine
+split_provenance:
+  upstream_base_commit: 483ca26511df39b20944e3944e712932f6fbfb45
+  upstream_gold_commit: 22f55145ebf638d03c09c43fc1e9e945f89040e2
+  included:
+  - ML-KEM
+  excluded: []
+  notes: >-
+    Base is a synthetic prelude commit on top of upstream's parent: CI files removed, plus
+    everything in the upstream commit except the X25519MLKEM768 binding: the vendored
+    fio-stl.h/fio-stl.md update, the new SHA3/SHAKE/SHA1/risky hash utilities,
+    secure_random, Ed25519-to-X25519 key conversion, examples, CLI and connection changes,
+    and their docs. fio-stl.h already implemented X25519MLKEM768 before the upstream commit,
+    so the instance is the Ruby binding only. Gold's tree equals the upstream commit's minus
+    CI files. Upstream added no tests; enrichment.patch adds the X25519MLKEM768 specs and
+    a small classical regression spec (X25519, Ed25519, HKDF).
+problem_statement: Add the X25519MLKEM768 hybrid KEM to Iodine::Base::Crypto.

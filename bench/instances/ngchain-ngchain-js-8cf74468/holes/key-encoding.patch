@@ -1,0 +1,26 @@
+diff --git a/packages/sdk/src/crypto.ts b/packages/sdk/src/crypto.ts
+index 794aab1..fd8d2bf 100644
+--- a/packages/sdk/src/crypto.ts
++++ b/packages/sdk/src/crypto.ts
+@@ -172,17 +172,14 @@ export class KeyPair {
+     return KeyPair.fromSeed(scheme, randomBytes(KEY_SEED_SIZE));
+   }
+ 
+-  /** wallet serialization: scheme(1) ‖ seed(32). */
++  /** The wallet serialization of this key. */
+   serialize(): Uint8Array {
+-    if (!this.seed) throw new Error('this key has no seed (raw private key) and cannot be serialized');
+-    return concatBytes(new Uint8Array([this.scheme]), this.seed);
++    throw new Error('unimplemented');
+   }
+ 
+-  /** Parse the wallet format scheme(1) ‖ seed(32). */
++  /** Parse the wallet serialization. */
+   static deserialize(raw: Uint8Array): KeyPair {
+-    if (raw.length !== 1 + KEY_SEED_SIZE)
+-      throw new Error(`serialized key must be ${1 + KEY_SEED_SIZE} bytes (scheme ‖ seed)`);
+-    return KeyPair.fromSeed(raw[0] as SigScheme, raw.slice(1));
++    throw new Error('unimplemented');
+   }
+ 
+   /** The secp256k1 private scalar (secp keys only). */

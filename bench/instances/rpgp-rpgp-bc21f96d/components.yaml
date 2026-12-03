@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      Key generation of the ML-KEM-768+X25519 and ML-KEM-1024+X448 composite encryption keys of
+      draft-ietf-openpgp-pqc-08: `SecretKey::generate` draws a classical X25519/X448 secret and an
+      ML-KEM seed (`d`, `z`) from the random source, and the public parameters derived from it
+      hold the matching X25519/X448 public key and ML-KEM-768/1024 encapsulation key.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      Encapsulation of the two composite encryption algorithms: the X25519/X448 ECDH-KEM step
+      (a fresh ephemeral key pair and the shared coordinate with the recipient key) and
+      ML-KEM-768/1024 `Encaps` (FIPS 203), whose ciphertexts and key shares `encrypt` combines
+      into the KEK that wraps the session key.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      Decapsulation of the two composite encryption algorithms: the X25519/X448 ECDH-KEM step
+      (the shared coordinate from the sender's ephemeral public key and the recipient's secret
+      key) and ML-KEM-768/1024 `Decaps` (FIPS 203), whose key shares `decrypt` combines into the
+      KEK that unwraps the session key.
+    hole_patch_path: holes/decaps.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The OpenPGP wire encoding of the ML-KEM-768+X25519 and ML-KEM-1024+X448 key material
+      (draft-ietf-openpgp-pqc): reading and writing the public key parameters
+      (`try_from_reader`, `to_writer`, `write_len` in `src/types/params/public/ml_kem768_x25519.rs`
+      and `ml_kem1024_x448.rs`) and writing the secret key (`Serialize for SecretKey` in
+      `src/crypto/ml_kem768_x25519.rs` and `ml_kem1024_x448.rs`). What is written must read back
+      unchanged, and keys from the draft's test vectors must parse and re-serialize byte for byte.
+    hole_patch_path: holes/key-encoding.patch

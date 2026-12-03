@@ -1,0 +1,31 @@
+diff --git a/packages/sdk/test/own_envelope.test.mjs b/packages/sdk/test/own_envelope.test.mjs
+new file mode 100644
+index 0000000..a19c70e
+--- /dev/null
++++ b/packages/sdk/test/own_envelope.test.mjs
+@@ -0,0 +1,25 @@
++import assert from 'node:assert/strict';
++import { describe, test } from 'node:test';
++import { SigScheme, buildEnvelope } from '../dist/index.js';
++
++// buildEnvelope is given hand-made signers, so these tests do not depend on key derivation
++// or on signing.
++const digest = new Uint8Array(32);
++const publicKey = Uint8Array.from({ length: 1312 }, (_, i) => i % 251);
++const signature = Uint8Array.from({ length: 2420 }, (_, i) => (i * 7) % 253);
++
++describe('own_envelope', () => {
++  test('a post-quantum signature travels in the full envelope with the public key', async () => {
++    const signer = { scheme: SigScheme.MLDSA44, publicKey, signHash: async () => signature };
++    const env = await buildEnvelope(signer, digest);
++    assert.equal(env[0], 0x01);
++    assert.equal(env[1], SigScheme.MLDSA44);
++    assert.deepEqual(env.slice(2, 2 + publicKey.length), publicKey);
++    assert.deepEqual(env.slice(2 + publicKey.length), signature);
++  });
++
++  test('a post-quantum signer without a public key is refused', async () => {
++    const signer = { scheme: SigScheme.SLHDSA128, signHash: () => signature };
++    await assert.rejects(() => buildEnvelope(signer, digest), /publicKey|key recovery/i);
++  });
++});

@@ -1,0 +1,348 @@
+diff --git a/ssh/certs.go b/ssh/certs.go
+index a3b802e..bad08fd 100644
+--- a/ssh/certs.go
++++ b/ssh/certs.go
+@@ -267,6 +267,9 @@ type algorithmOpenSSHCertSigner struct {
+ // private key is held by signer. It returns an error if the public key in cert
+ // doesn't match the key used by signer.
+ func NewCertSigner(cert *Certificate, signer Signer) (Signer, error) {
++	if err := checkCertifiableKey(cert.Key); err != nil {
++		return nil, err
++	}
+ 	if !bytes.Equal(cert.Key.Marshal(), signer.PublicKey().Marshal()) {
+ 		return nil, errors.New("ssh: signer and cert have different public key")
+ 	}
+@@ -409,6 +412,9 @@ func (c *CertChecker) Authenticate(conn ConnMetadata, pubKey PublicKey) (*Permis
+ // the signature of the certificate. Critical options that are not listed in
+ // SupportedCriticalOptions are rejected.
+ func (c *CertChecker) CheckCert(principal string, cert *Certificate) error {
++	if err := checkCertifiableKey(cert.Key); err != nil {
++		return err
++	}
+ 	if c.IsRevoked != nil && c.IsRevoked(cert) {
+ 		return fmt.Errorf("ssh: certificate serial %d revoked", cert.Serial)
+ 	}
+@@ -468,6 +474,9 @@ func (c *CertChecker) CheckCert(principal string, cert *Certificate) error {
+ // is useful if you want to sign with a specific algorithm. As specified in
+ // [SSH-CERTS], Section 2.1.1, authority can't be a [Certificate].
+ func (c *Certificate) SignCert(rand io.Reader, authority Signer) error {
++	if err := checkCertifiableKey(c.Key); err != nil {
++		return err
++	}
+ 	c.Nonce = make([]byte, 32)
+ 	if _, err := io.ReadFull(rand, c.Nonce); err != nil {
+ 		return err
+@@ -598,6 +607,18 @@ func (c *Certificate) Type() string {
+ 	return certName
+ }
+ 
++// checkCertifiableKey returns an error if no certificate algorithm is defined
++// for the type of key, as is the case for ML-DSA.
++func checkCertifiableKey(key PublicKey) error {
++	if key == nil {
++		return errors.New("ssh: certificate has no key")
++	}
++	if _, ok := certificateAlgo(key.Type()); !ok {
++		return fmt.Errorf("ssh: no certificate algorithm defined for key type %q", key.Type())
++	}
++	return nil
++}
++
+ // Verify verifies a signature against the certificate's public
+ // key. It is part of the PublicKey interface.
+ func (c *Certificate) Verify(data []byte, sig *Signature) error {
+diff --git a/ssh/common.go b/ssh/common.go
+index aed0fd9..dbd110f 100644
+--- a/ssh/common.go
++++ b/ssh/common.go
+@@ -258,6 +258,11 @@ type Algorithms struct {
+ }
+ 
+ func init() {
++	supportedHostKeyAlgos = slices.Concat(supportedHostKeyAlgos, mldsaKeyAlgos)
++	defaultHostKeyAlgos = slices.Concat(defaultHostKeyAlgos, mldsaKeyAlgos)
++	supportedPubKeyAuthAlgos = slices.Concat(supportedPubKeyAuthAlgos, mldsaKeyAlgos)
++	defaultPubKeyAuthAlgos = slices.Concat(defaultPubKeyAuthAlgos, mldsaKeyAlgos)
++
+ 	if fips140.Enabled() {
+ 		defaultHostKeyAlgos = slices.DeleteFunc(defaultHostKeyAlgos, func(algo string) bool {
+ 			_, err := hashFunc(underlyingAlgo(algo))
+@@ -281,6 +286,10 @@ func hashFunc(format string) (crypto.Hash, error) {
+ 	case KeyAlgoED25519:
+ 		// KeyAlgoED25519 doesn't pre-hash.
+ 		return 0, nil
++	case KeyAlgoMLDSA44, KeyAlgoMLDSA65, KeyAlgoMLDSA87:
++		// ML-DSA doesn't pre-hash. This case is not build tagged, availability
++		// is decided by mldsaKeyAlgos.
++		return 0, nil
+ 	case KeyAlgoRSA, InsecureKeyAlgoDSA:
+ 		if fips140.Enabled() {
+ 			return 0, fmt.Errorf("ssh: hash algorithm for format %q not allowed in FIPS 140 mode", format)
+@@ -354,7 +363,10 @@ func keyFormatForAlgorithm(sigAlgo string) string {
+ 		CertAlgoECDSA521v01,
+ 		CertAlgoSKECDSA256v01,
+ 		CertAlgoED25519v01,
+-		CertAlgoSKED25519v01:
++		CertAlgoSKED25519v01,
++		KeyAlgoMLDSA44,
++		KeyAlgoMLDSA65,
++		KeyAlgoMLDSA87:
+ 		return sigAlgo
+ 	default:
+ 		return ""
+diff --git a/ssh/doc.go b/ssh/doc.go
+index 5b4de9e..39ac133 100644
+--- a/ssh/doc.go
++++ b/ssh/doc.go
+@@ -17,6 +17,7 @@ References:
+ 	[PROTOCOL.certkeys]: http://cvsweb.openbsd.org/cgi-bin/cvsweb/src/usr.bin/ssh/PROTOCOL.certkeys?rev=HEAD
+ 	[SSH-PARAMETERS]:    http://www.iana.org/assignments/ssh-parameters/ssh-parameters.xml#ssh-parameters-1
+ 	[SSH-CERTS]:	https://datatracker.ietf.org/doc/html/draft-miller-ssh-cert-01
++	[SSH-MLDSA]:	https://datatracker.ietf.org/doc/html/draft-sfluhrer-ssh-mldsa-08
+ 	[FIPS 140-3 mode]: https://go.dev/doc/security/fips140
+ 
+ This package does not fall under the stability promise of the Go language itself,
+diff --git a/ssh/keys.go b/ssh/keys.go
+index 51c2d5a..3180401 100644
+--- a/ssh/keys.go
++++ b/ssh/keys.go
+@@ -51,6 +51,14 @@ const (
+ 	KeyAlgoED25519     = "ssh-ed25519"
+ 	KeyAlgoSKED25519   = "sk-ssh-ed25519@openssh.com"
+ 
++	// KeyAlgoMLDSA44, KeyAlgoMLDSA65 and KeyAlgoMLDSA87 are the ML-DSA
++	// algorithms of [SSH-MLDSA]. ML-DSA keys can't be used in certificates,
++	// since no certificate algorithm is defined for them, but they can be used
++	// to sign one.
++	KeyAlgoMLDSA44 = "ssh-mldsa-44"
++	KeyAlgoMLDSA65 = "ssh-mldsa-65"
++	KeyAlgoMLDSA87 = "ssh-mldsa-87"
++
+ 	// KeyAlgoRSASHA256 and KeyAlgoRSASHA512 are only public key algorithms, not
+ 	// public key formats, so they can't appear as a PublicKey.Type. The
+ 	// corresponding PublicKey.Type is KeyAlgoRSA. See RFC 8332, Section 2.
+@@ -83,6 +91,8 @@ func parsePubKey(in []byte, algo string) (pubKey PublicKey, rest []byte, err err
+ 		return parseED25519(in)
+ 	case KeyAlgoSKED25519:
+ 		return parseSKEd25519(in)
++	case KeyAlgoMLDSA44, KeyAlgoMLDSA65, KeyAlgoMLDSA87:
++		return parseMLDSA(in, algo)
+ 	case CertAlgoRSAv01, InsecureCertAlgoDSAv01, CertAlgoECDSA256v01, CertAlgoECDSA384v01, CertAlgoECDSA521v01, CertAlgoSKECDSA256v01, CertAlgoED25519v01, CertAlgoSKED25519v01:
+ 		cert, err := parseCert(in, certKeyAlgoNames[algo])
+ 		if err != nil {
+@@ -349,7 +359,8 @@ func MarshalAuthorizedKey(key PublicKey) []byte {
+ }
+ 
+ // MarshalPrivateKey returns a PEM block with the private key serialized in the
+-// OpenSSH format.
++// OpenSSH format. ML-DSA keys are not supported, since no OpenSSH format is
++// defined for them: use [x509.MarshalPKCS8PrivateKey] instead.
+ func MarshalPrivateKey(key crypto.PrivateKey, comment string) (*pem.Block, error) {
+ 	return marshalOpenSSHPrivateKey(key, comment, unencryptedOpenSSHMarshaler)
+ }
+@@ -1188,9 +1199,9 @@ func (k *skEd25519PublicKey) CryptoPublicKey() crypto.PublicKey {
+ }
+ 
+ // NewSignerFromKey takes an *rsa.PrivateKey, *dsa.PrivateKey,
+-// *ecdsa.PrivateKey or any other crypto.Signer and returns a
+-// corresponding Signer instance. ECDSA keys must use P-256, P-384 or
+-// P-521. DSA keys must use parameter size L1024N160.
++// *ecdsa.PrivateKey, *mldsa.PrivateKey, or any other crypto.Signer and returns
++// a corresponding Signer instance. ECDSA keys must use P-256, P-384 or P-521.
++// DSA keys must use parameter size L1024N160.
+ func NewSignerFromKey(key interface{}) (Signer, error) {
+ 	switch key := key.(type) {
+ 	case crypto.Signer:
+@@ -1300,8 +1311,8 @@ func (s *wrappedSigner) SignWithAlgorithm(rand io.Reader, data []byte, algorithm
+ }
+ 
+ // NewPublicKey takes an *rsa.PublicKey, *dsa.PublicKey, *ecdsa.PublicKey,
+-// or ed25519.PublicKey returns a corresponding PublicKey instance.
+-// ECDSA keys must use P-256, P-384 or P-521.
++// ed25519.PublicKey, or an *mldsa.PublicKey, and returns a corresponding
++// PublicKey instance. ECDSA keys must use P-256, P-384 or P-521.
+ func NewPublicKey(key interface{}) (PublicKey, error) {
+ 	switch key := key.(type) {
+ 	case *rsa.PublicKey:
+@@ -1319,7 +1330,13 @@ func NewPublicKey(key interface{}) (PublicKey, error) {
+ 		}
+ 		return ed25519PublicKey(key), nil
+ 	default:
+-		return nil, fmt.Errorf("ssh: unsupported key type %T", key)
++		pub, err := newMLDSAPublicKey(key)
++		if errors.Is(err, errNotMLDSAKey) {
++			return nil, fmt.Errorf("ssh: unsupported key type %T", key)
++		} else if err != nil {
++			return nil, err
++		}
++		return pub, nil
+ 	}
+ }
+ 
+diff --git a/ssh/mldsa.go b/ssh/mldsa.go
+new file mode 100644
+index 0000000..12e7c1b
+--- /dev/null
++++ b/ssh/mldsa.go
+@@ -0,0 +1,126 @@
++// Copyright 2026 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++//go:build go1.27 && !fips140v1.0
++
++package ssh
++
++import (
++	"crypto"
++	"crypto/mldsa"
++	"errors"
++	"fmt"
++)
++
++// mldsaKeyAlgos are the ML-DSA public key algorithms implemented by this
++// package.
++var mldsaKeyAlgos = []string{
++	KeyAlgoMLDSA44,
++	KeyAlgoMLDSA65,
++	KeyAlgoMLDSA87,
++}
++
++var errNotMLDSAKey = errors.New("ssh: not an ML-DSA key")
++
++// mldsaParameters returns the ML-DSA parameter set for the given public key
++// algorithm name.
++func mldsaParameters(algo string) (mldsa.Parameters, error) {
++	switch algo {
++	case KeyAlgoMLDSA44:
++		return mldsa.MLDSA44(), nil
++	case KeyAlgoMLDSA65:
++		return mldsa.MLDSA65(), nil
++	case KeyAlgoMLDSA87:
++		return mldsa.MLDSA87(), nil
++	default:
++		return mldsa.Parameters{}, fmt.Errorf("ssh: not an ML-DSA algorithm: %q", algo)
++	}
++}
++
++// mldsaKeyAlgo returns the public key algorithm name for the given ML-DSA
++// parameter set.
++func mldsaKeyAlgo(params mldsa.Parameters) string {
++	switch params {
++	case mldsa.MLDSA44():
++		return KeyAlgoMLDSA44
++	case mldsa.MLDSA65():
++		return KeyAlgoMLDSA65
++	case mldsa.MLDSA87():
++		return KeyAlgoMLDSA87
++	default:
++		panic("ssh: internal error: unknown ML-DSA parameter set: " + params.String())
++	}
++}
++
++// mldsaPublicKey implements PublicKey for the ML-DSA algorithms of [SSH-MLDSA].
++type mldsaPublicKey struct {
++	key *mldsa.PublicKey
++}
++
++func (k *mldsaPublicKey) Type() string {
++	return mldsaKeyAlgo(k.key.Parameters())
++}
++
++func parseMLDSA(in []byte, algo string) (out PublicKey, rest []byte, err error) {
++	params, err := mldsaParameters(algo)
++	if err != nil {
++		return nil, nil, err
++	}
++
++	var w struct {
++		KeyBytes []byte
++		Rest     []byte `ssh:"rest"`
++	}
++
++	if err := Unmarshal(in, &w); err != nil {
++		return nil, nil, err
++	}
++
++	key, err := mldsa.NewPublicKey(params, w.KeyBytes)
++	if err != nil {
++		return nil, nil, fmt.Errorf("ssh: invalid %s public key: %v", params, err)
++	}
++
++	return &mldsaPublicKey{key: key}, w.Rest, nil
++}
++
++func (k *mldsaPublicKey) Marshal() []byte {
++	w := struct {
++		Name     string
++		KeyBytes []byte
++	}{
++		k.Type(),
++		k.key.Bytes(),
++	}
++	return Marshal(&w)
++}
++
++func (k *mldsaPublicKey) Verify(b []byte, sig *Signature) error {
++	if sig.Format != k.Type() {
++		return fmt.Errorf("ssh: signature type %s for key type %s", sig.Format, k.Type())
++	}
++	// nil options select pure ML-DSA with an empty context, as required by
++	// [SSH-MLDSA], Sections 6 and 8.
++	if err := mldsa.Verify(k.key, b, sig.Blob, nil); err != nil {
++		return errors.New("ssh: signature did not verify")
++	}
++
++	return nil
++}
++
++func (k *mldsaPublicKey) CryptoPublicKey() crypto.PublicKey {
++	return k.key
++}
++
++// newMLDSAPublicKey returns a PublicKey wrapping key.
++func newMLDSAPublicKey(key crypto.PublicKey) (PublicKey, error) {
++	k, ok := key.(*mldsa.PublicKey)
++	if !ok {
++		return nil, errNotMLDSAKey
++	}
++	if k == nil || *k == (mldsa.PublicKey{}) {
++		return nil, errors.New("ssh: invalid ML-DSA public key")
++	}
++	return &mldsaPublicKey{key: k}, nil
++}
+diff --git a/ssh/mldsa_unsupported.go b/ssh/mldsa_unsupported.go
+new file mode 100644
+index 0000000..3f2f3b4
+--- /dev/null
++++ b/ssh/mldsa_unsupported.go
+@@ -0,0 +1,29 @@
++// Copyright 2026 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++//go:build !go1.27 || fips140v1.0
++
++package ssh
++
++import (
++	"crypto"
++	"errors"
++	"fmt"
++)
++
++var mldsaKeyAlgos []string
++
++var errMLDSAUnsupported = fmt.Errorf("ssh: ML-DSA is not available in this build: %w",
++	errors.ErrUnsupported)
++
++var errNotMLDSAKey = errors.New("ssh: not an ML-DSA key")
++
++func parseMLDSA(in []byte, algo string) (out PublicKey, rest []byte, err error) {
++	return nil, nil, errMLDSAUnsupported
++}
++
++func newMLDSAPublicKey(key crypto.PublicKey) (PublicKey, error) {
++	// In this version of Go, *mldsa.PublicKey does not exist.
++	return nil, errNotMLDSAKey
++}

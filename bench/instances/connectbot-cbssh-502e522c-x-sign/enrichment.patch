@@ -1,0 +1,63 @@
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/PqcbenchMldsaSignTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/PqcbenchMldsaSignTest.kt
+new file mode 100644
+index 0000000..3c3d8b4
+--- /dev/null
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/PqcbenchMldsaSignTest.kt
+@@ -0,0 +1,57 @@
++/*
++ * ConnectBot SSH Library
++ * Copyright 2026 Kenny Root
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package org.connectbot.sshlib.crypto
++
++import io.kaitai.struct.ByteBufferKaitaiStream
++import org.connectbot.sshlib.SshException
++import org.connectbot.sshlib.SshSigning
++import org.connectbot.sshlib.protocol.SshMldsaSignatureBlob
++import org.connectbot.sshlib.protocol.SshSignature
++import org.junit.jupiter.api.parallel.ResourceLock
++import org.junit.jupiter.params.ParameterizedTest
++import org.junit.jupiter.params.provider.EnumSource
++import java.security.KeyPairGenerator
++import kotlin.test.assertEquals
++import kotlin.test.assertFailsWith
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++
++/** Signing alone: the signature is checked with the provider directly, not through SignatureVerifier. */
++@ResourceLock("JCA_PROVIDERS")
++internal class PqcbenchMldsaSignTest {
++    private val message = "SSH ML-DSA signing only".toByteArray()
++
++    @ParameterizedTest
++    @EnumSource(MldsaAlgorithm::class)
++    fun `signature blob carries a valid raw signature`(parameter: MldsaAlgorithm) = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++        val blob = SshSigning.signWithKeyPair(parameter.sshName, pair, message)
++        val parsed = SshSignature(ByteBufferKaitaiStream(blob)).apply { _read() }
++        assertEquals(parameter.sshName, parsed.algorithmName())
++        val raw = (parsed.signatureBlob() as SshMldsaSignatureBlob).signature()
++        assertEquals(parameter.signatureSize, raw.size)
++        val verifier = parameter.verifier(MldsaAlgorithm.decodePublicKey(pair.public).second)
++        verifier.update(message)
++        assertTrue(verifier.verify(raw))
++        val other = parameter.verifier(MldsaAlgorithm.decodePublicKey(pair.public).second)
++        other.update(message + 1)
++        assertFalse(other.verify(raw))
++        assertFailsWith<SshException> { MldsaSignatureAlgorithm(parameter).sign("ssh-ed25519", pair.private, message) }
++        Unit
++    }
++}

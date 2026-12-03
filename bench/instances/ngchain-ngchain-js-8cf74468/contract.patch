@@ -1,0 +1,81 @@
+diff --git a/packages/sdk/test/pq-contract.test.mjs b/packages/sdk/test/pq-contract.test.mjs
+new file mode 100644
+index 0000000..4892585
+--- /dev/null
++++ b/packages/sdk/test/pq-contract.test.mjs
+@@ -0,0 +1,75 @@
++import assert from 'node:assert/strict';
++import { describe, test } from 'node:test';
++import { secp256k1 } from '@noble/curves/secp256k1';
++import { shake256 } from '@noble/hashes/sha3';
++import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
++import { slh_dsa_shake_128s } from '@noble/post-quantum/slh-dsa.js';
++import { KeyPair, buildEnvelope, SigScheme, TX_DOMAIN } from '../dist/index.js';
++
++const seed = new Uint8Array(32).fill(7);
++const digest = new Uint8Array(32).fill(1);
++const hex = (u) => Buffer.from(u).toString('hex');
++const utf8 = (s) => new TextEncoder().encode(s);
++
++// Keys must match ngcore's NewKeyFromSeed, for every scheme (secp256k1 included): a scheme
++// takes the first n bytes of SHAKE256("ngcore-keygen" ‖ scheme byte ‖ seed), n = 32 for
++// secp256k1 and ML-DSA-44, 48 for SLH-DSA-128s. SLH-DSA-128s is the SHAKE parameter set.
++const keygenStream = (scheme, n) =>
++  shake256(Uint8Array.from([...utf8('ngcore-keygen'), scheme, ...seed]), { dkLen: n });
++// PQ signatures are FIPS 204/205 deterministic signatures with context TX_DOMAIN ("ngcore").
++const pqSignOptions = { context: utf8(TX_DOMAIN), extraEntropy: false };
++
++describe('PQWalletContract', () => {
++  test('fromSeed derives a key exposing publicKey and address', () => {
++    const kp = KeyPair.fromSeed(SigScheme.MLDSA44, seed);
++    assert.ok(kp.publicKey instanceof Uint8Array);
++    assert.equal(typeof kp.address, 'string');
++  });
++
++  test('fromSeed with FN-DSA-512 throws a clear rejection message', () => {
++    assert.throws(
++      () => KeyPair.fromSeed(SigScheme.FNDSA512, seed),
++      /Falcon|FN-DSA|go-fn-dsa/i,
++    );
++  });
++
++  test('buildEnvelope wraps a secp256k1 signature in the recover envelope', async () => {
++    const kp = KeyPair.fromSeed(SigScheme.Secp256k1, seed);
++    const env = await buildEnvelope(kp, digest);
++    assert.equal(env[0], 0x03);
++  });
++
++  test('buildEnvelope wraps a post-quantum signature in the full envelope', async () => {
++    const kp = KeyPair.fromSeed(SigScheme.MLDSA44, seed);
++    const env = await buildEnvelope(kp, digest);
++    assert.equal(env[0], 0x01);
++  });
++});
++
++describe('PQKeyDerivationContract', () => {
++  test('secp256k1 key is the first 32 stream bytes as a big-endian scalar mod n', () => {
++    const scalar = BigInt(`0x${hex(keygenStream(SigScheme.Secp256k1, 32))}`) % secp256k1.CURVE.n;
++    const priv = Uint8Array.from(Buffer.from(scalar.toString(16).padStart(64, '0'), 'hex'));
++    const kp = KeyPair.fromSeed(SigScheme.Secp256k1, seed);
++    assert.equal(hex(kp.publicKey), hex(secp256k1.getPublicKey(priv, true)));
++  });
++
++  test('ML-DSA-44 key and signature follow ngcore', () => {
++    const { publicKey, secretKey } = ml_dsa44.keygen(keygenStream(SigScheme.MLDSA44, 32));
++    const kp = KeyPair.fromSeed(SigScheme.MLDSA44, seed);
++    assert.equal(hex(kp.publicKey), hex(publicKey));
++    assert.equal(hex(kp.signHash(digest)), hex(ml_dsa44.sign(digest, secretKey, pqSignOptions)));
++  });
++
++  test('SLH-DSA-128s key and signature follow ngcore', () => {
++    const { publicKey, secretKey } = slh_dsa_shake_128s.keygen(
++      keygenStream(SigScheme.SLHDSA128, 48),
++    );
++    const kp = KeyPair.fromSeed(SigScheme.SLHDSA128, seed);
++    assert.equal(hex(kp.publicKey), hex(publicKey));
++    assert.equal(
++      hex(kp.signHash(digest)),
++      hex(slh_dsa_shake_128s.sign(digest, secretKey, pqSignOptions)),
++    );
++  });
++});

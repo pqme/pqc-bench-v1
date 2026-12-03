@@ -1,0 +1,31 @@
+diff --git a/test/test_pqcbench_encaps.py b/test/test_pqcbench_encaps.py
+new file mode 100644
+index 00000000..bfdd88fd
+--- /dev/null
++++ b/test/test_pqcbench_encaps.py
+@@ -0,0 +1,25 @@
++import json
++from pathlib import Path
++
++import pytest
++import testcrypt as tc
++
++CASES = [c for c in json.loads(Path(__file__).with_name('pqcbench_vectors.json').read_text())
++         if c['function'] == 'encapsulation']
++
++
++@pytest.mark.parametrize('case', CASES, ids=lambda c: f"{c['parameter']}-{c['tcId']}")
++def test_encaps_vector_only(case):
++    b = lambda name: bytes.fromhex(case[name])
++    assert tc.mlkem_encaps_internal(case['parameter'], b('ek'), b('m')) == (True, b('c'), b('k'))
++
++
++@pytest.mark.parametrize('params,eklen', [('mlkem512', 800), ('mlkem768', 1184), ('mlkem1024', 1568)])
++def test_encaps_rejects_malformed_key(params, eklen):
++    m = bytes(range(64, 96))
++    for bad in (b'', bytes(eklen - 1), bytes(eklen + 1)):
++        assert tc.mlkem_encaps_internal(params, bad, m) == (False, b'', b'')
++    bad = bytearray(eklen)
++    bad[0] = 1
++    bad[1] = 13  # first coefficient = q = 3329, not canonical
++    assert tc.mlkem_encaps_internal(params, bytes(bad), m) == (False, b'', b'')

@@ -1,0 +1,122 @@
+diff --git a/src/crypto/ml_kem1024_x448.rs b/src/crypto/ml_kem1024_x448.rs
+index 1252b96..f636c98 100644
+--- a/src/crypto/ml_kem1024_x448.rs
++++ b/src/crypto/ml_kem1024_x448.rs
+@@ -50,12 +50,14 @@ impl Eq for SecretKey {}
+ 
+ impl Serialize for SecretKey {
+     fn to_writer<W: std::io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(self.x448.as_bytes())?;
++        writer.write_all(&self.ml_kem_seed.0[..])?;
++        writer.write_all(&self.ml_kem_seed.1[..])?;
++        Ok(())
+-        let _ = writer;
+-        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
++        56 + 64
+-        unimplemented!()
+     }
+ }
+ 
+diff --git a/src/crypto/ml_kem768_x25519.rs b/src/crypto/ml_kem768_x25519.rs
+index c2f50a9..94795c7 100644
+--- a/src/crypto/ml_kem768_x25519.rs
++++ b/src/crypto/ml_kem768_x25519.rs
+@@ -50,12 +50,14 @@ impl Eq for SecretKey {}
+ 
+ impl Serialize for SecretKey {
+     fn to_writer<W: std::io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(&self.x25519.to_bytes())?;
++        writer.write_all(&self.ml_kem_seed.0[..])?;
++        writer.write_all(&self.ml_kem_seed.1[..])?;
++        Ok(())
+-        let _ = writer;
+-        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
++        32 + 64
+-        unimplemented!()
+     }
+ }
+ 
+diff --git a/src/types/params/public/ml_kem1024_x448.rs b/src/types/params/public/ml_kem1024_x448.rs
+index e650076..a872c88 100644
+--- a/src/types/params/public/ml_kem1024_x448.rs
++++ b/src/types/params/public/ml_kem1024_x448.rs
+@@ -23,19 +23,28 @@ pub struct MlKem1024X448PublicParams {
+ impl Eq for MlKem1024X448PublicParams {}
+ 
+ impl MlKem1024X448PublicParams {
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        let x448_public_raw = i.read_array::<{ X448_PUB_KEY_LENGTH }>()?;
++
++        let ml_kem_raw = i.read_array::<ML_KEM_PUB_KEY_LENGTH>()?;
++        let ml_kem_key = EncapsulationKey::from_bytes(&ml_kem_raw.into());
++
++        Ok(Self {
++            x448_key: x448::PublicKey::from_bytes(&x448_public_raw)
++                .ok_or_else(|| format_err!("invalid x448 public key"))?,
++            ml_kem_key: Box::new(ml_kem_key),
++        })
+-    pub fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
+-        drop(i);
+-        unimplemented!()
+     }
+ }
+ 
+ impl Serialize for MlKem1024X448PublicParams {
+     fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(self.x448_key.as_bytes())?;
++        writer.write_all(&self.ml_kem_key.as_bytes())?;
++        Ok(())
+-        let _ = writer;
+-        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
++        X448_PUB_KEY_LENGTH + ML_KEM_PUB_KEY_LENGTH
+-        unimplemented!()
+     }
+ }
+diff --git a/src/types/params/public/ml_kem768_x25519.rs b/src/types/params/public/ml_kem768_x25519.rs
+index b0f6a58..5d7d7a5 100644
+--- a/src/types/params/public/ml_kem768_x25519.rs
++++ b/src/types/params/public/ml_kem768_x25519.rs
+@@ -17,19 +17,28 @@ pub struct MlKem768X25519PublicParams {
+ impl Eq for MlKem768X25519PublicParams {}
+ 
+ impl MlKem768X25519PublicParams {
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        // 32 bytes of x25519 public key
++        let x25519_public_raw = i.read_array::<32>()?;
++
++        let ml_kem_raw = i.read_array::<ML_KEM_PUB_KEY_LENGTH>()?;
++        let ml_kem_key = EncapsulationKey::from_bytes(&ml_kem_raw.into());
++
++        Ok(Self {
++            x25519_key: x25519_dalek::PublicKey::from(x25519_public_raw),
++            ml_kem_key: Box::new(ml_kem_key),
++        })
+-    pub fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
+-        drop(i);
+-        unimplemented!()
+     }
+ }
+ 
+ impl Serialize for MlKem768X25519PublicParams {
+     fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(self.x25519_key.as_bytes())?;
++        writer.write_all(&self.ml_kem_key.as_bytes())?;
++        Ok(())
+-        let _ = writer;
+-        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
++        32 + ML_KEM_PUB_KEY_LENGTH
+-        unimplemented!()
+     }
+ }

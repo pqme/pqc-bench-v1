@@ -1,0 +1,59 @@
+{
+  "id": "rustls-rustls-010aa1a4",
+  "repo_url": "https://github.com/pqme/rustls___rustls",
+  "languages": [
+    "rust"
+  ],
+  "base_commit": "18d3f6903c2f74b78eec8b8d9fa0dd5d4891d1bf",
+  "gold_commit": "010aa1a4e9015a569540c1b1527bb8f470113b49",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add ML-DSA-44, ML-DSA-65 and ML-DSA-87 signature verification to provider() under the aws-lc-rs-unstable feature.",
+  "bucket": "mechanical",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "mldsa#ml_dsa_44_signature_verifies",
+    "mldsa#ml_dsa_65_signature_verifies",
+    "mldsa#ml_dsa_87_signature_verifies",
+    "mldsa#ml_dsa_schemes_are_supported"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "mldsa#classical_schemes_are_still_supported",
+    "mldsa#ml_dsa_signature_is_rejected_under_another_parameter_set",
+    "mldsa#ml_kem_groups_are_still_exported",
+    "mldsa#tampered_ml_dsa_signature_is_rejected"
+  ],
+  "crypto_change": {
+    "before": [
+      "ECDSA",
+      "Ed25519",
+      "RSA"
+    ],
+    "after": [
+      "ML-DSA"
+    ]
+  },
+  "source_url": "https://github.com/pqme/rustls___rustls/compare/18d3f6903c2f74b78eec8b8d9fa0dd5d4891d1bf...010aa1a4e9015a569540c1b1527bb8f470113b49",
+  "upstream_url": "https://github.com/rustls/rustls",
+  "split_provenance": null,
+  "parent_id": null,
+  "component": null,
+  "component_role": null,
+  "hole_patch_path": null,
+  "discovery_fingerprint": "94c7bebe7238deed7d5206bb0ab42610576a261d94c266953a773e4446383894",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [
+    "Cargo.lock",
+    "rustls-post-quantum/Cargo.toml",
+    "rustls-post-quantum/README.md",
+    "rustls-post-quantum/src/lib.rs"
+  ],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

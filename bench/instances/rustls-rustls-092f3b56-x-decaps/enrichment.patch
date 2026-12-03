@@ -1,0 +1,44 @@
+diff --git a/rustls-post-quantum/tests/own_decaps.rs b/rustls-post-quantum/tests/own_decaps.rs
+new file mode 100644
+index 0000000..1d1e805
+--- /dev/null
++++ b/rustls-post-quantum/tests/own_decaps.rs
+@@ -0,0 +1,38 @@
++use aws_lc_rs::kem::EncapsulationKey;
++use aws_lc_rs::unstable::kem::{get_algorithm, AlgorithmId};
++use rustls::crypto::aws_lc_rs::kx_group;
++use rustls::crypto::{ActiveKeyExchange, SupportedKxGroup};
++use rustls_post_quantum::X25519Kyber768Draft00;
++
++// cargo2junit reports a top-level #[test] with an empty classname, which the harness can't
++// attribute, so the test lives in a module named after the file (as tests/kx.rs does).
++mod own_decaps {
++    use super::*;
++
++    /// The client side (`complete`) checked against a server built directly from aws-lc-rs, so it
++    /// does not depend on the group's own `start_and_complete`.
++    #[test]
++    fn client_completes_against_an_independent_server() {
++        let client = X25519Kyber768Draft00.start().unwrap();
++        let share = client.pub_key().to_vec();
++        let (client_x25519, client_kyber) = share.split_at(32);
++
++        let server_x25519 = kx_group::X25519.start_and_complete(client_x25519).unwrap();
++        let algorithm = get_algorithm(AlgorithmId::Kyber768_R3).unwrap();
++        let (kyber_ciphertext, kyber_secret) = EncapsulationKey::new(algorithm, client_kyber)
++            .unwrap()
++            .encapsulate()
++            .unwrap();
++
++        let mut ciphertext = Vec::new();
++        ciphertext.extend_from_slice(&server_x25519.pub_key);
++        ciphertext.extend_from_slice(kyber_ciphertext.as_ref());
++
++        let secret = client.complete(&ciphertext).unwrap();
++
++        let mut expected = Vec::new();
++        expected.extend_from_slice(server_x25519.secret.secret_bytes());
++        expected.extend_from_slice(kyber_secret.as_ref());
++        assert_eq!(secret.secret_bytes(), &expected[..]);
++    }
++}

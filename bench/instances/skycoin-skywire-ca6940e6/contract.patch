@@ -1,0 +1,81 @@
+diff --git a/pkg/dmsg/noise/contract_test.go b/pkg/dmsg/noise/contract_test.go
+new file mode 100644
+index 000000000..1649c780e
+--- /dev/null
++++ b/pkg/dmsg/noise/contract_test.go
+@@ -0,0 +1,75 @@
++package noise
++
++import (
++	"testing"
++
++	"github.com/skycoin/skywire/pkg/cipher"
++)
++
++func TestPQActiveContract(t *testing.T) {
++	pk, sk := cipher.GenerateKeyPair()
++	n, err := KKAndSecp256k1(Config{LocalPK: pk, LocalSK: sk, RemotePK: pk, Initiator: true})
++	if err != nil {
++		t.Fatal(err)
++	}
++	if n.PQActive() {
++		t.Fatal("PQActive must be false before any handshake")
++	}
++}
++
++func TestPQHybridSizesContract(t *testing.T) {
++	if pqPublicKeySize != 1184 {
++		t.Fatalf("got %d", pqPublicKeySize)
++	}
++	if pqCiphertextSize != 1088 {
++		t.Fatalf("got %d", pqCiphertextSize)
++	}
++	if pqSharedKeySize != 32 {
++		t.Fatalf("got %d", pqSharedKeySize)
++	}
++
++	ini, err := newPQInitiator()
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(ini.PublicKey) != pqPublicKeySize {
++		t.Fatalf("got %d", len(ini.PublicKey))
++	}
++
++	ct, ss, err := pqEncapsulate(ini.PublicKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(ct) != pqCiphertextSize || len(ss) != pqSharedKeySize {
++		t.Fatalf("got ct=%d ss=%d", len(ct), len(ss))
++	}
++
++	ss2, err := ini.decapsulate(ct)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	k, err := combineHybridKey(make([]byte, 32), ss2, make([]byte, 32), 32)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if len(k) != 32 {
++		t.Fatalf("got %d", len(k))
++	}
++}
++
++func TestPQRejectsBadSizesContract(t *testing.T) {
++	ini, err := newPQInitiator()
++	if err != nil {
++		t.Fatal(err)
++	}
++	if _, _, err := pqEncapsulate(make([]byte, pqPublicKeySize-1)); err == nil {
++		t.Fatal()
++	}
++	if _, err := ini.decapsulate(make([]byte, pqCiphertextSize-1)); err == nil {
++		t.Fatal()
++	}
++	if _, err := combineHybridKey(make([]byte, 32), make([]byte, pqSharedKeySize-1), make([]byte, 32), 32); err == nil {
++		t.Fatal()
++	}
++}

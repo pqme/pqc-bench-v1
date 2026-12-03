@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: keycloak-maven
+description: >-
+  Java 17 + Maven, built for Keycloak's `core`/`crypto/default` modules
+  (`-pl core,crypto/default -am`). Tests are scoped to the crypto-related classes: JOSE/JWK
+  (`org.keycloak.jose.**`, where gold's AKP key type lives) and crypto/default's own
+  crypto tests (`org.keycloak.crypto.def.test`, not its sdjwt subpackage). A new test file
+  that doesn't compile at base_commit still fails every selected test in its module, so
+  those count as fail_to_pass.
+base_image: maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git python3 && rm -rf /var/lib/apt/lists/*
+build_command: mvn -q -pl core,crypto/default -am install -DskipTests
+# Same Maven invocation as test_command, but running one cheap test class instead of the
+# scoped suite: Surefire only resolves its JUnit provider when it has a test to run, and a
+# -Dtest that matches nothing left the offline test run failing to download it.
+warmup_command: >-
+  mvn -q -pl core,crypto/default test -Dsurefire.failIfNoSpecifiedTests=false -Dtest='org/keycloak/jose/JsonWebTokenTest'
+test_command: >-
+  mvn -q -pl core,crypto/default test -Dsurefire.failIfNoSpecifiedTests=false
+  -Dtest='org/keycloak/jose/**/*Test,org/keycloak/crypto/def/test/*Test'
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - java
+  - maven
+  - keycloak

@@ -1,0 +1,228 @@
+diff --git a/src/hazardous/dsa/ml_dsa/internal/mod.rs b/src/hazardous/dsa/ml_dsa/internal/mod.rs
+index 209b77c..28854df 100644
+--- a/src/hazardous/dsa/ml_dsa/internal/mod.rs
++++ b/src/hazardous/dsa/ml_dsa/internal/mod.rs
+@@ -964,8 +964,99 @@ impl<
+         rnd: &[u8],
+     ) -> Result<InternalSignature<SIG_ENCODED_SIZE, COMMITHASH_LEN, K, L, P>, UnknownCryptoError>
+     {
++        debug_assert_eq!(mu.len(), 64);
++        debug_assert_eq!(rnd.len(), 32);
++
++        let mut h = Shake256::new();
++        h.absorb(&self.k)?;
++        h.absorb(rnd)?;
++        h.absorb(mu)?;
++        let mut rhoprimeprime = zeroize_wrap!([0u8; 64]);
++        h.squeeze(rhoprimeprime.as_mut())?;
++
++        let mut counter = 0u32;
++        let mut valid_sample = false;
++
++        let mut w1_bytes = zeroize_wrap!([0u8; W1_ENCODE_SIZE]);
++
++        // Commitment hash
++        let mut c_tilde = [0u8; COMMITHASH_LEN];
++        let mut hint = Hint::<K>::zero();
++        let mut z = Vector::<L>::zero();
++
++        let mat_a_hat = MatrixNTT::<K, L>::expand_a::<P>(&self.rho)?;
++
++        while !valid_sample {
++            let y = zeroize_wrap!(expand_mask::<CLEN, K, L, P>(
++                rhoprimeprime.as_slice(),
++                counter
++            )?);
++            let w = zeroize_wrap!((&mat_a_hat * &y.ntt()).inverse_ntt_mont());
++            let w1 = zeroize_wrap!(w.high_bits::<P>());
++            P::w1_encode(&w1, w1_bytes.as_mut());
++
++            // Commitment hash
++            h.reset();
++            h.absorb(mu)?;
++            h.absorb(w1_bytes.as_slice())?;
++            h.squeeze(&mut c_tilde)?;
++
++            let c = sample_in_ball::<P>(&c_tilde)?;
++            let c_hat = c.into_ntt();
++            let c_mul_s1 = zeroize_wrap!((&c_hat * &self.s1_hat).inverse_ntt_mont());
++            let c_mul_s2 = zeroize_wrap!((&c_hat * &self.s2_hat).inverse_ntt_mont());
++
++            let w_sub_cs2;
++            #[cfg(feature = "zeroize")]
++            {
++                z = *y + &*c_mul_s1;
++                w_sub_cs2 = zeroize_wrap!(*w - &*c_mul_s2);
++            }
++            #[cfg(not(feature = "zeroize"))]
++            {
++                z = y + &c_mul_s1;
++                w_sub_cs2 = zeroize_wrap!(w - &c_mul_s2);
++            }
++
++            let r0 = w_sub_cs2.low_bits::<P>();
++            if bool::from(
++                z.is_outside_bound(P::GAMMA_1 - P::BETA)
++                    | r0.is_outside_bound(P::GAMMA_2 - P::BETA),
++            ) {
++                // Rejected
++                counter += L as u32;
++                continue;
++            }
++
++            let c_mul_t0 = (&c_hat * &self.t0_hat).inverse_ntt_mont();
++            #[cfg(feature = "zeroize")]
++            {
++                hint = Hint::<K>::make::<P>(&-c_mul_t0, &(*w_sub_cs2 + &c_mul_t0));
++            }
++            #[cfg(not(feature = "zeroize"))]
++            {
++                hint = Hint::<K>::make::<P>(&-c_mul_t0, &(w_sub_cs2 + &c_mul_t0));
++            }
++
++            if bool::from(c_mul_t0.is_outside_bound(P::GAMMA_2) | hint.weight().ct_gt(&P::OMEGA)) {
++                // Rejected
++                counter += L as u32;
++                continue;
++            }
++
++            valid_sample = true;
++        }
++
++        let mut sigma = [0u8; SIG_ENCODED_SIZE];
++        P::sig_encode::<K, L, COMMITHASH_LEN>(&c_tilde, &z, &hint, &mut sigma);
++
++        Ok(InternalSignature {
++            sig: sigma,
++            c: c_tilde,
++            z,
++            h: hint,
++            _phantom: PhantomData,
++        })
+-        let _ = (mu, rnd);
+-        Err(UnknownCryptoError)
+     }
+ 
+     /// FIPS-204, Algorithm 7.
+@@ -975,8 +1066,17 @@ impl<
+         rnd: &[u8],
+     ) -> Result<InternalSignature<SIG_ENCODED_SIZE, COMMITHASH_LEN, K, L, P>, UnknownCryptoError>
+     {
++        debug_assert_eq!(rnd.len(), 32);
++
++        let mut h = Shake256::new();
++        h.absorb(&self.tr_hash)?;
++        for mpart in mprime {
++            h.absorb(mpart)?;
++        }
++        let mut mu = [0u8; 64];
++        h.squeeze(&mut mu)?;
++
++        self.sign_internal_with_mu(&mu, rnd)
+-        let _ = (mprime, rnd);
+-        Err(UnknownCryptoError)
+     }
+ 
+     /// FIPS-204, Algorithm 2.
+@@ -987,8 +1087,12 @@ impl<
+         rnd: &[u8],
+     ) -> Result<InternalSignature<SIG_ENCODED_SIZE, COMMITHASH_LEN, K, L, P>, UnknownCryptoError>
+     {
++        debug_assert_eq!(rnd.len(), 32);
++        if ctx.len() > 255 {
++            return Err(UnknownCryptoError);
++        }
++
++        self.sign_internal(&[&[0u8, ctx.len() as u8], ctx, m], rnd)
+-        let _ = (m, ctx, rnd);
+-        Err(UnknownCryptoError)
+     }
+ 
+     /// FIPS-204, HashML-DSA.
+@@ -1000,8 +1104,84 @@ impl<
+         ph: &PreHash,
+     ) -> Result<InternalSignature<SIG_ENCODED_SIZE, COMMITHASH_LEN, K, L, P>, UnknownCryptoError>
+     {
++        debug_assert_eq!(rnd.len(), 32);
++        if ctx.len() > 255 {
++            return Err(UnknownCryptoError);
++        }
++
++        match ph {
++            // 2.16.840.1.101.3.4.2.1
++            PreHash::SHA256 => {
++                let hash = Sha256::digest(m)?;
++                self.sign_internal(
++                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
++                    rnd,
++                )
++            }
++            // 2.16.840.1.101.3.4.2.2
++            PreHash::SHA384 => {
++                let hash = Sha384::digest(m)?;
++                self.sign_internal(
++                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
++                    rnd,
++                )
++            }
++            // 2.16.840.1.101.3.4.2.3
++            PreHash::SHA512 => {
++                let hash = Sha512::digest(m)?;
++                self.sign_internal(
++                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
++                    rnd,
++                )
++            }
++            PreHash::SHA3_224 => {
++                let hash = Sha3_224::digest(m)?;
++                self.sign_internal(
++                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
++                    rnd,
++                )
++            }
++            // 2.16.840.1.101.3.4.2.8
++            PreHash::SHA3_256 => {
++                let hash = Sha3_256::digest(m)?;
++                self.sign_internal(
++                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
++                    rnd,
++                )
++            }
++            // 2.16.840.1.101.3.4.2.9
++            PreHash::SHA3_384 => {
++                let hash = Sha3_384::digest(m)?;
++                self.sign_internal(
++                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
++                    rnd,
++                )
++            }
++            // 2.16.840.1.101.3.4.2.10
++            PreHash::SHA3_512 => {
++                let hash = Sha3_512::digest(m)?;
++                self.sign_internal(
++                    &[&[1u8, ctx.len() as u8], ctx, ph.oid(), hash.as_ref()],
++                    rnd,
++                )
++            }
++            // 2.16.840.1.101.3.4.2.11
++            PreHash::SHAKE128 => {
++                let mut ph_m = [0u8; 256 / 8];
++                let mut shake128 = Shake128::new();
++                shake128.absorb(m)?;
++                shake128.squeeze(&mut ph_m)?;
++                self.sign_internal(&[&[1u8, ctx.len() as u8], ctx, ph.oid(), &ph_m], rnd)
++            }
++            // 2.16.840.1.101.3.4.2.12
++            PreHash::SHAKE256 => {
++                let mut ph_m = [0u8; 512 / 8];
++                let mut shake256 = Shake256::new();
++                shake256.absorb(m)?;
++                shake256.squeeze(&mut ph_m)?;
++                self.sign_internal(&[&[1u8, ctx.len() as u8], ctx, ph.oid(), &ph_m], rnd)
++            }
++        }
+-        let _ = (m, ctx, rnd, ph);
+-        Err(UnknownCryptoError)
+     }
+ }
+ 

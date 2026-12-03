@@ -1,0 +1,356 @@
+{
+  "metadata": {
+    "started_at": "2026-09-25T04:31:36.107973+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "openai/gpt-6-luna-pro"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/openai/gpt-6-luna-pro",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.022333794999999997,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "skycoin-skywire-ca6940e6": {
+                  "id": "skycoin-skywire-ca6940e6",
+                  "repo_url": "https://github.com/pqme/skycoin___skywire",
+                  "languages": [
+                    "go"
+                  ],
+                  "base_commit": "a0a54e8d8c1cc26134e64abc7e524a140af375ec",
+                  "gold_commit": "ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": null,
+                  "dependency_paths": [],
+                  "problem_statement": "feat(noise): post-quantum hybrid key-agreement layer (ML-KEM-768) \u2014 phase 1 (#3121)\nfeat(noise): wire post-quantum hybrid (ML-KEM-768) into the handshake \u2014 phase 2 (#3125)",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+                  ],
+                  "none_to_pass": [
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "DH",
+                      "X25519"
+                    ],
+                    "after": [
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/skycoin___skywire/compare/a0a54e8d8c1cc26134e64abc7e524a140af375ec...ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+                  "discovery_fingerprint": "c6efab8da1eb2235d921ccc4dffc7c99742d0da9049a57cefc9c2ec4419346f5",
+                  "last_pushed_discovery_fingerprint": "f931f93b8a6991f71bb2ca44a7bcfe5de9c7925b0351018b0484aa039dfa69c1"
+                }
+              },
+              "environments_by_instance_id": {
+                "skycoin-skywire-ca6940e6": {
+                  "id": "skycoin-skywire-go",
+                  "description": "Go 1.26 for `skywire`'s `pkg/dmsg/noise` package \u2014 needs `crypto/mlkem`/`crypto/hkdf` (stdlib, go1.24+). Repo vendors its deps; built/tested with `-mod=vendor`, matching upstream CI (`.github/workflows/test.yml`'s darwin job). Tests via `gotestsum --junitfile`, scoped to `./pkg/dmsg/noise/...`. `go`/`gotestsum` symlinked into `/usr/local/bin` since the agent's login-shell PATH reset otherwise makes them unreachable. `-count=1` disables Go's test-result cache, so the harness's warm-up run isn't replayed: `TestConn/TestLargeDataIO` names subtests by a clock-seeded random size.",
+                  "base_image": "golang:1.26-bookworm",
+                  "setup_commands": [
+                    "ln -sf /usr/local/go/bin/* /usr/local/bin/",
+                    "go install gotest.tools/gotestsum@latest",
+                    "ln -sf /go/bin/* /usr/local/bin/"
+                  ],
+                  "build_command": "go build -mod=vendor ./pkg/dmsg/noise/...",
+                  "test_command": "gotestsum --junitfile pqcbench-junit-report.xml --format testname -- -count=1 -mod=vendor -tags 'no_ci' ./pkg/dmsg/noise/...",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "go",
+                    "gotestsum",
+                    "dmsg",
+                    "noise"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260925T043136Z-47b84e",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 0.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "skycoin-skywire-ca6940e6",
+          "score": "I",
+          "agent": "react",
+          "fail_to_pass": "28/29",
+          "none_to_pass": "28/29",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": "tests_failed",
+          "total_tokens": 499462,
+          "input_tokens": 73214,
+          "output_tokens": 19943,
+          "total_cost_usd": 0.022333794999999997,
+          "total_time_s": 269.255,
+          "working_time_s": 268.754,
+          "turn_count": 17,
+          "turns": [
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3062,
+              "output_tokens": 509,
+              "total_tokens": 7031,
+              "cost_usd": 0.0007942499999999999
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4629,
+              "output_tokens": 1036,
+              "total_tokens": 10534,
+              "cost_usd": 0.00102959
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3062,
+              "output_tokens": 461,
+              "total_tokens": 15471,
+              "cost_usd": 0.0009822049999999999
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3148,
+              "output_tokens": 548,
+              "total_tokens": 18326,
+              "cost_usd": 0.000889315
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5264,
+              "output_tokens": 1130,
+              "total_tokens": 22505,
+              "cost_usd": 0.00125251
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4582,
+              "output_tokens": 721,
+              "total_tokens": 24059,
+              "cost_usd": 0.00100626
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3826,
+              "output_tokens": 480,
+              "total_tokens": 24966,
+              "cost_usd": 0.0008292
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5707,
+              "output_tokens": 2150,
+              "total_tokens": 30460,
+              "cost_usd": 0.0018717299999999998
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4789,
+              "output_tokens": 1333,
+              "total_tokens": 31098,
+              "cost_usd": 0.0013951599999999999
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 7200,
+              "output_tokens": 5640,
+              "total_tokens": 38986,
+              "cost_usd": 0.0038014599999999996
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3504,
+              "output_tokens": 1009,
+              "total_tokens": 35853,
+              "cost_usd": 0.0014669549999999998
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3480,
+              "output_tokens": 305,
+              "total_tokens": 35618,
+              "cost_usd": 0.00081883
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3655,
+              "output_tokens": 944,
+              "total_tokens": 37446,
+              "cost_usd": 0.00116597
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4172,
+              "output_tokens": 1778,
+              "total_tokens": 39318,
+              "cost_usd": 0.00163988
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4846,
+              "output_tokens": 719,
+              "total_tokens": 40446,
+              "cost_usd": 0.00119291
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4847,
+              "output_tokens": 711,
+              "total_tokens": 43571,
+              "cost_usd": 0.00122033
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3441,
+              "output_tokens": 469,
+              "total_tokens": 43774,
+              "cost_usd": 0.0009772399999999999
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

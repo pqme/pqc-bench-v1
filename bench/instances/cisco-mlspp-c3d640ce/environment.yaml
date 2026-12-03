@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: mlspp-cmake
+description: >-
+  Ubuntu 22.04 + CMake/Ninja/vcpkg/Clang for Cisco's mlspp (C++17), extended with an
+  ML-KEM `hpke::KEM` backed by liboqs. Requires OpenSSL 1.1.1 (`-DVCPKG_MANIFEST_DIR=
+  alternatives/openssl_1.1`) — the default/OpenSSL-3 manifest disables
+  `MLSPP_USING_LIBOQS` entirely, making the migration unreachable. Built with Clang, not
+  GCC: `gold_patch`'s `mlkem.cpp` fails to compile under GCC (`-Wno-dangling-reference`
+  needs GCC 13+; its free functions also trip `-Wmissing-declarations`, which Clang
+  doesn't flag the same way). liboqs scoped to `OQS_MINIMAL_BUILD=KEM_ml_kem_512/768/1024`
+  with x86_64-optimized variants off, avoiding both an unrelated Clang/assembler flag
+  incompatibility in liboqs's other algorithms and a much larger build.
+
+  `vcpkg` (pre-existing submodule) and `third_party/liboqs` (added by `gold_patch`, but
+  `git apply` can't populate real submodule content) are both cloned manually at their
+  pinned commits in `build_command`, keeping each one's own `.git` so it collapses to a
+  single gitlink from the parent's perspective — any change anywhere inside either tree
+  then shows up as a change to just that one path, which is what makes
+  `Instance.dependency_paths` (`"vcpkg"`, `"third_party/liboqs"`) block tampering
+  anywhere inside them, not just at the top level. Both get folded into the sandbox's
+  single squashed history via `git commit --amend --no-edit` right after cloning —
+  `build_command` runs after that squash, so without amending, both would show up as
+  spurious new content in every submission's diff regardless of what the agent did.
+
+  Tests via Catch2's `--filenames-as-tags --reporter junit --out
+  pqcbench-junit-report.xml` — `--filenames-as-tags` makes `classname` = the source
+  file's own basename (see `CONTRACT_PATCH_GUIDE.md`'s C++ section; never write a literal
+  `[#name]` tag in a `TEST_CASE`, Catch2 rejects it). Only the `hpke_test` target is
+  built, not the larger top-level `mlspp_test` — `lib/hpke/src/mlkem.{cpp,h}` and the
+  `hpke.h` enum additions are the only files this migration touches, and `lib/hpke/test/
+  CMakeLists.txt`'s glob picks up a new test file with no edit needed.
+
+  `test_patch`/`enrichment_patch` are hand-authored (real upstream tests exist 2 commits
+  later in the same PR, but pulling them in would widen `base_commit`→`gold_commit` to
+  cover unrelated churn), scoped strictly to `c3d640ce`'s own new API surface.
+base_image: ubuntu:22.04@sha256:9abcaffc92a5279fff3a6a41635c0800ea33e528425fb389658806476e7defde
+setup_commands:
+  - >-
+    apt-get update && apt-get install -y --no-install-recommends
+    build-essential clang cmake ninja-build git ca-certificates curl zip unzip tar
+    pkg-config perl python3
+    && rm -rf /var/lib/apt/lists/*
+build_command: >-
+  export CC=clang CXX=clang++
+  && rm -rf vcpkg
+  && git clone https://github.com/microsoft/vcpkg.git vcpkg
+  && git -C vcpkg checkout acd65983f2e668c0bc44a117575e6073681fa8e3
+  && ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+  && rm -rf third_party/liboqs
+  && git clone https://github.com/open-quantum-safe/liboqs.git third_party/liboqs
+  && git -C third_party/liboqs checkout 563e3ec07af77c8426bade6b8de0555dd97899c5
+  && git config user.email pqcbench@localhost && git config user.name pqcbench
+  && git add -A && git commit --amend -q --no-edit
+  && cmake -B build -GNinja -DTESTING=ON -DCMAKE_BUILD_TYPE=Debug
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+  -DVCPKG_MANIFEST_DIR=alternatives/openssl_1.1
+  -DCMAKE_TOOLCHAIN_FILE=vcpkg/scripts/buildsystems/vcpkg.cmake
+  -DOQS_MINIMAL_BUILD="KEM_ml_kem_512;KEM_ml_kem_768;KEM_ml_kem_1024;"
+  -DOQS_ENABLE_KEM_ml_kem_512_x86_64=OFF
+  -DOQS_ENABLE_KEM_ml_kem_768_x86_64=OFF
+  -DOQS_ENABLE_KEM_ml_kem_1024_x86_64=OFF
+  && cmake --build build --target hpke_test
+test_command: >-
+  ./build/lib/hpke/test/hpke_test --filenames-as-tags
+  --reporter junit --out pqcbench-junit-report.xml
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - cpp
+  - cmake
+  - vcpkg
+  - catch2
+  - liboqs
+  - mlspp
+# Grading's offline build of the submission (see Environment.rebuild_command).
+# Recompile the test target in the build tree build_command configured; build_command
+# re-clones vcpkg and liboqs, which can't run offline.
+rebuild_command: export CC=clang CXX=clang++ && cmake --build build --target hpke_test

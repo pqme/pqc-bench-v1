@@ -1,0 +1,96 @@
+diff --git a/src/types/params/public/slh_dsa_shake128f.rs b/src/types/params/public/slh_dsa_shake128f.rs
+index 7c4c0c6..e22e284 100644
+--- a/src/types/params/public/slh_dsa_shake128f.rs
++++ b/src/types/params/public/slh_dsa_shake128f.rs
+@@ -13,19 +13,21 @@ pub struct SlhDsaShake128fPublicParams {
+ impl Eq for SlhDsaShake128fPublicParams {}
+ 
+ impl SlhDsaShake128fPublicParams {
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        let p = i.read_array::<32>()?;
++        let key = slh_dsa::VerifyingKey::try_from(&p[..])?;
++
++        Ok(Self { key })
+-    pub fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
+-        drop(i);
+-        unimplemented!()
+     }
+ }
+ 
+ impl Serialize for SlhDsaShake128fPublicParams {
+     fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(&self.key.to_bytes()[..])?;
++        Ok(())
+-        let _ = writer;
+-        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
++        32
+-        unimplemented!()
+     }
+ }
+diff --git a/src/types/params/public/slh_dsa_shake128s.rs b/src/types/params/public/slh_dsa_shake128s.rs
+index 89e79c6..502a42c 100644
+--- a/src/types/params/public/slh_dsa_shake128s.rs
++++ b/src/types/params/public/slh_dsa_shake128s.rs
+@@ -13,19 +13,21 @@ pub struct SlhDsaShake128sPublicParams {
+ impl Eq for SlhDsaShake128sPublicParams {}
+ 
+ impl SlhDsaShake128sPublicParams {
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        let p = i.read_array::<32>()?;
++        let key = slh_dsa::VerifyingKey::try_from(&p[..])?;
++
++        Ok(Self { key })
+-    pub fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
+-        drop(i);
+-        unimplemented!()
+     }
+ }
+ 
+ impl Serialize for SlhDsaShake128sPublicParams {
+     fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(&self.key.to_bytes()[..])?;
++        Ok(())
+-        let _ = writer;
+-        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
++        32
+-        unimplemented!()
+     }
+ }
+diff --git a/src/types/params/public/slh_dsa_shake256s.rs b/src/types/params/public/slh_dsa_shake256s.rs
+index e3f650b..9bf4642 100644
+--- a/src/types/params/public/slh_dsa_shake256s.rs
++++ b/src/types/params/public/slh_dsa_shake256s.rs
+@@ -13,19 +13,21 @@ pub struct SlhDsaShake256sPublicParams {
+ impl Eq for SlhDsaShake256sPublicParams {}
+ 
+ impl SlhDsaShake256sPublicParams {
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        let p = i.read_array::<64>()?;
++        let key = slh_dsa::VerifyingKey::try_from(&p[..])?;
++
++        Ok(Self { key })
+-    pub fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
+-        drop(i);
+-        unimplemented!()
+     }
+ }
+ 
+ impl Serialize for SlhDsaShake256sPublicParams {
+     fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(&self.key.to_bytes()[..])?;
++        Ok(())
+-        let _ = writer;
+-        unimplemented!()
+     }
+ 
+     fn write_len(&self) -> usize {
++        64
+-        unimplemented!()
+     }
+ }

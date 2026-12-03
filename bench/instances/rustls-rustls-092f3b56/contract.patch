@@ -1,0 +1,27 @@
+diff --git a/rustls-post-quantum/tests/contract.rs b/rustls-post-quantum/tests/contract.rs
+new file mode 100644
+index 0000000..d2ea2e7
+--- /dev/null
++++ b/rustls-post-quantum/tests/contract.rs
+@@ -0,0 +1,21 @@
++use rustls::crypto::SupportedKxGroup;
++use rustls::NamedGroup;
++use rustls_post_quantum::X25519Kyber768Draft00;
++
++mod contract {
++    use super::*;
++
++    #[test]
++    fn group_name_is_pinned() {
++        assert_eq!(X25519Kyber768Draft00.name(), NamedGroup::Unknown(0x6399));
++    }
++
++    #[test]
++    fn provider_includes_group() {
++        let provider = rustls_post_quantum::provider();
++        assert!(provider
++            .kx_groups
++            .iter()
++            .any(|group| group.name() == NamedGroup::Unknown(0x6399)));
++    }
++}

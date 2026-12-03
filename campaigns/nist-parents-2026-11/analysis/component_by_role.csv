@@ -1,0 +1,13 @@
+agent,model,role,results,implicated,implicated_shared_only,not_implicated,isolating_failed,isolating_total
+react,z-ai/glm-5.3-flash,-,13,2,4,7,2,41
+react,z-ai/glm-5.3-flash,api,3,0,3,0,0,3
+react,z-ai/glm-5.3-flash,decaps,13,0,7,6,0,5
+react,z-ai/glm-5.3-flash,encaps,13,0,6,7,0,3
+react,z-ai/glm-5.3-flash,integration,6,0,2,4,0,6
+react,z-ai/glm-5.3-flash,kdf,1,0,0,1,0,0
+react,z-ai/glm-5.3-flash,key-encoding,14,4,2,8,10,22
+react,z-ai/glm-5.3-flash,keygen,21,4,6,11,15,31
+react,z-ai/glm-5.3-flash,params,2,0,1,1,0,1
+react,z-ai/glm-5.3-flash,sign,7,0,3,4,0,2
+react,z-ai/glm-5.3-flash,signature-encoding,1,0,0,1,0,0
+react,z-ai/glm-5.3-flash,verify,8,2,2,4,7,11

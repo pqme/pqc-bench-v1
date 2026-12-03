@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-DSA-65 key derivation from a 32-byte seed on AWS-LC: `new_raw_private_key` in
+      `src/rust/cryptography-openssl/src/mldsa.rs`, which `MlDsa65PrivateKey.generate`,
+      `MlDsa65PrivateKey.from_seed_bytes` and the loading of a PKCS#8 private key call. The key
+      derived from a seed must be ML-DSA-65's, and a seed of the wrong length is refused.
+    hole_patch_path: holes/keygen.patch
+  - id: sign
+    role: sign
+    description: >-
+      The ML-DSA-65 signing on AWS-LC: `sign` in `src/rust/cryptography-openssl/src/mldsa.rs`,
+      which `MlDsa65PrivateKey.sign` calls (FIPS 204, ML-DSA.Sign). It returns the 3309-byte
+      signature of a message under an optional context string of up to 255 bytes, for an empty
+      message too.
+    hole_patch_path: holes/sign.patch
+  - id: verify
+    role: verify
+    description: >-
+      The ML-DSA-65 signature verification on AWS-LC: `verify` in
+      `src/rust/cryptography-openssl/src/mldsa.rs`, which `MlDsa65PublicKey.verify` calls
+      (FIPS 204, ML-DSA.Verify). It accepts a signature made over the same message and context
+      and reports any other signature as invalid, without leaving an error behind.
+    hole_patch_path: holes/verify.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The serialization of ML-DSA-65 keys (RFC 9881): the PKCS#8 private key (seed form) and the
+      SubjectPublicKeyInfo public key, in `src/rust/cryptography-key-parsing/src/pkcs8.rs`
+      (`mldsa_seed_from_pkey`, `parse_private_key`, `serialize_private_key`) and `spki.rs`
+      (`parse_public_key`, `serialize_public_key`). `private_bytes` and `public_bytes` in PEM and
+      DER, `load_*_private_key` and `load_*_public_key`, and `private_bytes_raw` (the seed) must
+      round-trip.
+    hole_patch_path: holes/key-encoding.patch
+  - id: api
+    role: api
+    description: >-
+      The Python-facing ML-DSA-65 key classes (`MlDsa65PrivateKey`, `MlDsa65PublicKey`) in
+      `src/rust/src/backend/mldsa.rs`, over the AWS-LC primitives and the key parsing, which are
+      provided. Key generation, loading from a 32-byte seed or a 1952-byte public key (any other
+      length is a `ValueError`), signing and verifying with an optional context of at most 255
+      bytes (a longer one is a `ValueError`, for verify too), `InvalidSignature` for a signature
+      that does not verify, the raw and PEM/DER serialization entry points (`private_bytes` with
+      Raw/Raw/NoEncryption returns the seed), public key equality and copying.
+    hole_patch_path: holes/api.patch

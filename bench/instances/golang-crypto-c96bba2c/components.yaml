@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: client-handshake
+    description: >-
+      The client side of the `mlkem768x25519-sha256` key exchange: `Client` of
+      `mlkem768WithCurve25519sha256` in `ssh/mlkem.go`. It sends an ML-KEM-768 encapsulation key and
+      an X25519 public value, takes the server's ciphertext and X25519 value, derives the shared
+      secret as the SHA-256 of both secrets and returns the exchange hash, the key and the host key
+      and signature the server sent. A reply of the wrong length or an invalid X25519 value is an
+      error.
+    hole_patch_path: holes/client-handshake.patch
+  - id: server-handshake
+    description: >-
+      The server side of the `mlkem768x25519-sha256` key exchange: `Server` of
+      `mlkem768WithCurve25519sha256` in `ssh/mlkem.go`. It validates the client's ML-KEM-768
+      encapsulation key and X25519 value (a value of the wrong length or an invalid key is an error),
+      encapsulates, answers with the ciphertext and its own X25519 value, derives the shared secret and
+      exchange hash as the client does, signs the hash with the host key and returns the result.
+    hole_patch_path: holes/server-handshake.patch

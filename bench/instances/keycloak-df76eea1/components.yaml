@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: spki-prefix
+    description: >-
+      The X.509 header of an ML-DSA public key: `AKPUtils.PREFIXES` in
+      `core/.../jose/jwk/AKPUtils.java`, one byte string per parameter set (`ML-DSA-44`, `-65`,
+      `-87`). It is the DER SubjectPublicKeyInfo prefix that precedes the raw key, so it must equal
+      the common prefix of the keys the installed provider generates for that algorithm.
+    hole_patch_path: holes/spki-prefix.patch
+  - id: jwk-encode
+    description: >-
+      Encoding an ML-DSA public key as an AKP JWK: `JWKBuilder.akp` and
+      `AKPUtils.toEncodedPub` in `core/.../jose/jwk/`. The JWK carries the key type `AKP`, the
+      algorithm, the key id (the given one, or one derived from the key), the `sig` use and the raw
+      public key, without its X.509 header, as unpadded base64url in `pub`.
+    hole_patch_path: holes/jwk-encode.patch
+  - id: jwk-decode
+    description: >-
+      Parsing an AKP JWK into an ML-DSA public key: `JWKParser`'s AKP branch and
+      `AKPUtils.fromEncodedPub`. The `pub` value is decoded, given the X.509 header of the JWK's
+      algorithm and turned into a `PublicKey` by the installed provider; `AKP` counts as a
+      supported key type.
+    hole_patch_path: holes/jwk-decode.patch

@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      Key pair generation of the liboqs shim for ML-KEM-768 and ML-KEM-1024 (FIPS 203
+      ML-KEM.KeyGen) and sntrup761: `PQDH(name).keypair()` returns a public key and a private key
+      of the algorithm's sizes (`pubkey_bytes`, `privkey_bytes`), and the public key encapsulates
+      to a secret the private key recovers.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      Encapsulation of the liboqs shim for ML-KEM-768 and ML-KEM-1024 (FIPS 203 ML-KEM.Encaps)
+      and sntrup761: `PQDH(name).encaps(pubkey)` returns a random secret and its ciphertext
+      (`secret_bytes`, `ciphertext_bytes`), and refuses a public key of the wrong length with a
+      `ValueError`.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      Decapsulation of the liboqs shim for ML-KEM-768 and ML-KEM-1024 (FIPS 203 ML-KEM.Decaps)
+      and sntrup761: `PQDH(name).decaps(ciphertext, privkey)` returns the secret, and refuses a
+      ciphertext of the wrong length with a `ValueError`.
+    hole_patch_path: holes/decaps.patch
+  - id: integration
+    role: integration
+    description: >-
+      The hybrid post-quantum key exchange in `asyncssh/kex_dh.py`: `_KexHybridECDH` and the
+      registration of `mlkem768x25519-sha256`, `mlkem768nistp256-sha256`,
+      `mlkem1024nistp384-sha384`, `sntrup761x25519-sha512` and
+      `sntrup761x25519-sha512@openssh.com`. A client and a server using one of them derive the
+      same shared key, and a malformed public key or ciphertext is a `ProtocolError`.
+    hole_patch_path: holes/integration.patch

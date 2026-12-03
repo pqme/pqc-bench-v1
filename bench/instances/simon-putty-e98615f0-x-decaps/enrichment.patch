@@ -1,0 +1,29 @@
+diff --git a/test/test_pqcbench_decaps.py b/test/test_pqcbench_decaps.py
+new file mode 100644
+index 00000000..55d428e1
+--- /dev/null
++++ b/test/test_pqcbench_decaps.py
+@@ -0,0 +1,23 @@
++import json
++from pathlib import Path
++
++import pytest
++import testcrypt as tc
++
++CASES = [c for c in json.loads(Path(__file__).with_name('pqcbench_vectors.json').read_text())
++         if c['function'] == 'decapsulation']
++
++
++@pytest.mark.parametrize('case', CASES, ids=lambda c: f"{c['parameter']}-{c['tcId']}")
++def test_decaps_validation_only(case):
++    # Input validation happens before any re-encryption, so these checks need
++    # only the decapsulation itself, with a key and ciphertext from the vectors.
++    params = case['parameter']
++    dk, ct = bytes.fromhex(case['dk']), bytes.fromhex(case['c'])
++    for bad in (b'', ct[:-1], ct + b'\0'):
++        assert tc.mlkem_decaps(params, dk, bad) == (False, b'')
++    for bad in (dk[:-1], dk + b'\0'):
++        assert tc.mlkem_decaps(params, bad, ct) == (False, b'')
++    bad = bytearray(dk)
++    bad[-64] ^= 1  # the embedded hash of the encryption key no longer matches
++    assert tc.mlkem_decaps(params, bytes(bad), ct) == (False, b'')

@@ -1,0 +1,52 @@
+diff --git a/src/crypto/ml_dsa65_ed25519.rs b/src/crypto/ml_dsa65_ed25519.rs
+index cf5ddbf..a0d3c92 100644
+--- a/src/crypto/ml_dsa65_ed25519.rs
++++ b/src/crypto/ml_dsa65_ed25519.rs
+@@ -38,9 +38,18 @@ impl From<&SecretKey> for MlDsa65Ed25519PublicParams {
+ 
+ impl SecretKey {
+     /// Generate an Ed448 `SecretKey`.
++    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
++        let ed25519 = ed25519_dalek::SigningKey::generate(&mut rng);
++        let mut ml_dsa_seed = [0u8; 32];
++        rng.fill_bytes(&mut ml_dsa_seed);
++        let ml_dsa = MlDsa65::key_gen_internal(&ml_dsa_seed.into());
++
++        SecretKey {
++            ed25519,
++            ml_dsa_sign: Box::new(ml_dsa.signing_key().clone()),
++            ml_dsa_verify: Box::new(ml_dsa.verifying_key().clone()),
++            ml_dsa_seed,
++        }
+-    pub fn generate<R: Rng + CryptoRng>(rng: R) -> Self {
+-        drop(rng);
+-        unimplemented!()
+     }
+ 
+     pub(crate) fn try_from_bytes(raw_ed25519: [u8; 32], ml_dsa_seed: [u8; 32]) -> Result<Self> {
+diff --git a/src/crypto/ml_dsa87_ed448.rs b/src/crypto/ml_dsa87_ed448.rs
+index 2291bb3..c246f03 100644
+--- a/src/crypto/ml_dsa87_ed448.rs
++++ b/src/crypto/ml_dsa87_ed448.rs
+@@ -39,9 +39,18 @@ impl From<&SecretKey> for MlDsa87Ed448PublicParams {
+ 
+ impl SecretKey {
+     /// Generate an Ed448 `SecretKey`.
++    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
++        let ed448 = cx448::SigningKey::generate(&mut rng);
++        let mut ml_dsa_seed = [0u8; 32];
++        rng.fill_bytes(&mut ml_dsa_seed);
++        let ml_dsa = MlDsa87::key_gen_internal(&ml_dsa_seed.into());
++
++        SecretKey {
++            ed448,
++            ml_dsa_sign: Box::new(ml_dsa.signing_key().clone()),
++            ml_dsa_verify: Box::new(ml_dsa.verifying_key().clone()),
++            ml_dsa_seed,
++        }
+-    pub fn generate<R: Rng + CryptoRng>(rng: R) -> Self {
+-        drop(rng);
+-        unimplemented!()
+     }
+ 
+     pub(crate) fn try_from_bytes(raw_ed448: [u8; 57], ml_dsa_seed: [u8; 32]) -> Result<Self> {

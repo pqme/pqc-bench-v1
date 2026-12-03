@@ -1,0 +1,61 @@
+diff --git a/src/crypto/ml_kem1024_x448.rs b/src/crypto/ml_kem1024_x448.rs
+index f636c98..960b3cb 100644
+--- a/src/crypto/ml_kem1024_x448.rs
++++ b/src/crypto/ml_kem1024_x448.rs
+@@ -63,22 +63,9 @@ impl Serialize for SecretKey {
+ 
+ impl SecretKey {
+     /// Generate a `SecretKey`.
+-    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
+-        let x448 = Secret::new(&mut rng);
+-
+-        let mut d = Zeroizing::new([0u8; 32]);
+-        let mut z = Zeroizing::new([0u8; 32]);
+-
+-        rng.fill_bytes(&mut *d);
+-        rng.fill_bytes(&mut *z);
+-
+-        let (de, _) = MlKem1024::generate_deterministic(&((*d).into()), &((*z).into()));
+-
+-        Self {
+-            x448,
+-            ml_kem: Box::new(de),
+-            ml_kem_seed: (d, z),
+-        }
++    pub fn generate<R: Rng + CryptoRng>(rng: R) -> Self {
++        drop(rng);
++        unimplemented!()
+     }
+ 
+     pub(crate) fn try_from_parts(x: Secret, ml_kem: [u8; 64]) -> Result<Self> {
+diff --git a/src/crypto/ml_kem768_x25519.rs b/src/crypto/ml_kem768_x25519.rs
+index 94795c7..7804ffe 100644
+--- a/src/crypto/ml_kem768_x25519.rs
++++ b/src/crypto/ml_kem768_x25519.rs
+@@ -63,23 +63,9 @@ impl Serialize for SecretKey {
+ 
+ impl SecretKey {
+     /// Generate a `SecretKey`.
+-    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
+-        let mut secret_key_bytes = Zeroizing::new([0u8; 32]);
+-        rng.fill_bytes(&mut *secret_key_bytes);
+-        let x25519 = StaticSecret::from(*secret_key_bytes);
+-
+-        let mut d = Zeroizing::new([0u8; 32]);
+-        let mut z = Zeroizing::new([0u8; 32]);
+-
+-        rng.fill_bytes(&mut *d);
+-        rng.fill_bytes(&mut *z);
+-
+-        let (de, _) = MlKem768::generate_deterministic(&((*d).into()), &((*z).into()));
+-        Self {
+-            x25519,
+-            ml_kem: Box::new(de),
+-            ml_kem_seed: (d, z),
+-        }
++    pub fn generate<R: Rng + CryptoRng>(rng: R) -> Self {
++        drop(rng);
++        unimplemented!()
+     }
+ 
+     pub(crate) fn try_from_parts(x: StaticSecret, ml_kem: [u8; 64]) -> Result<Self> {

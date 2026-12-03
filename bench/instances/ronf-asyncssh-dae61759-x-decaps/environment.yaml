@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: python39-pytest
+description: >-
+  Python 3.9 + pip/pytest, scoped to the crypto-related tests: tests/test_kex.py (key
+  exchange) and tests/test_connection.py (algorithm negotiation over real connections),
+  plus the contract test when it is present (check-contract).
+  Also builds liboqs 0.8.0 from source
+  so PQC KEM shims that dlopen it (e.g. asyncssh's sntrup761 support) exercise the real
+  algorithm instead of skipping. `--continue-on-collection-errors` so one module's
+  not-yet-existing symbol (routine for a hybrid migration's `test_patch` at `base_commit`)
+  doesn't blank out every other test file's pass/fail signal.
+base_image: python:3.9-slim
+setup_commands:
+  - >-
+    apt-get update && apt-get install -y --no-install-recommends
+    git build-essential cmake ninja-build libssl-dev pkg-config libsodium-dev ca-certificates
+    && rm -rf /var/lib/apt/lists/*
+  - >-
+    git clone --depth 1 --branch 0.8.0 https://github.com/open-quantum-safe/liboqs.git
+    /tmp/liboqs
+    && cmake -S /tmp/liboqs -B /tmp/liboqs/build -GNinja -DCMAKE_BUILD_TYPE=Release
+    -DBUILD_SHARED_LIBS=ON -DOQS_ALGS_ENABLED=All
+    && ninja -C /tmp/liboqs/build install
+    && ldconfig
+    && rm -rf /tmp/liboqs
+build_command: >-
+  pip install --no-cache-dir --upgrade pip
+  && pip install --no-cache-dir -e '.[bcrypt,libnacl,pyOpenSSL]' aiofiles pytest pytest-cov
+test_command: >-
+  python -m pytest -q --continue-on-collection-errors --junitxml=pqcbench-junit-report.xml
+  tests/test_kex.py tests/test_connection.py $(ls tests/test_pqc_contract.py 2>/dev/null) $(ls tests/test_pqcbench_*.py 2>/dev/null)
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - python
+  - pytest
+  - pip
+  - liboqs

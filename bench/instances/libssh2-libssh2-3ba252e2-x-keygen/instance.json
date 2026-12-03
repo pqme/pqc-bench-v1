@@ -1,0 +1,51 @@
+{
+  "id": "libssh2-libssh2-3ba252e2-x-keygen",
+  "repo_url": "https://github.com/pqme/libssh2___libssh2",
+  "languages": [
+    "c"
+  ],
+  "base_commit": "3186a1a7ce972cf6f457ee45d0e1351c3c88d74c",
+  "gold_commit": "3ba252e2a6fe04d17ea13ad870698a4028c8ab4c",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../libssh2-libssh2-3ba252e2/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": null,
+  "dependency_paths": [],
+  "problem_statement": "Add mlkem768x25519-sha256, mlkem768nistp256-sha256 and mlkem1024nistp384-sha384.\n\nMost of this change is already in the repository. What is missing is the `keygen` part. The client's ML-KEM key generation with the OpenSSL backend: `_libssh2_mlkem_new` in `src/openssl.c`, which the hybrid key exchange calls to make the client's key pair for ML-KEM-512, -768 and -1024. The public key it returns is sent to the server, and the private key must decapsulate what the server encapsulates to it; an unsupported parameter set is refused. Its functions are in place as stubs that do nothing useful yet (typically they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "test_sshd#test_sshd"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "pqcbench_kex_curve25519-sha256#pqcbench_kex_curve25519-sha256",
+    "pqcbench_kex_mlkem1024nistp384-sha384#pqcbench_kex_mlkem1024nistp384-sha384",
+    "pqcbench_kex_mlkem768nistp256-sha256#pqcbench_kex_mlkem768nistp256-sha256",
+    "pqcbench_kex_mlkem768x25519-sha256#pqcbench_kex_mlkem768x25519-sha256"
+  ],
+  "crypto_change": {
+    "before": [
+      "DH",
+      "ECDH",
+      "X25519"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/libssh2___libssh2/compare/3186a1a7ce972cf6f457ee45d0e1351c3c88d74c...3ba252e2a6fe04d17ea13ad870698a4028c8ab4c",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": "libssh2-libssh2-3ba252e2",
+  "component": "keygen",
+  "component_role": "keygen",
+  "hole_patch_path": "../libssh2-libssh2-3ba252e2/holes/keygen.patch",
+  "discovery_fingerprint": "14dac561303f74680db6cb11570e6219e3eac9871d1e525ec30174d5b28bb80d",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

@@ -1,0 +1,22 @@
+diff --git a/sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java b/sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java
+index 730a3ec0f..4ef2847f9 100644
+--- a/sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java
++++ b/sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java
+@@ -128,12 +128,15 @@ final class MLKEM {
+ 
+         @Override
+         public byte[] extractSecret(byte[] encapsulated) {
++            if (encapsulated.length != getEncapsulationLength()) {
++                throw new IllegalArgumentException("KEM encpsulation has wrong length: " + encapsulated.length);
++            }
++            return extractor.extractSecret(encapsulated);
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+         public int getEncapsulationLength() {
++            return extractor.getEncapsulationLength();
+-            throw new UnsupportedOperationException();
+         }
+     }
+ 

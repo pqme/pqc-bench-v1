@@ -1,0 +1,25 @@
+languages: []
+bucket: assisted
+crypto_change:
+  before: [Ed25519, Ed448]
+  after: [SLH-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: https://github.com/rpgp/rpgp
+split_provenance:
+  upstream_base_commit: e83f4e9817dafbf3d45816287e073631dd7e5c45
+  upstream_gold_commit: a843ebf8063479ffbb6deec56ac768f8f30ea284
+  included: [SLH-DSA]
+  excluded: []
+  notes: >-
+    Upstream lands ML-KEM, ML-DSA and SLH-DSA from draft-ietf-openpgp-pqc-08 in one
+    commit, split here into three slices in that order. The first base is a synthetic
+    prelude on top of upstream's parent: CI files removed, plus changes that are none of
+    the three (public fields on composed keys, hex Debug/Display output, key-parser debug
+    logging). ML-KEM carries the X25519/X448 refactor its hybrids need and the stricter
+    X448 parsing tests/security.rs checks; ML-DSA carries the signer refactor
+    (signatures as native bytes or MPIs, Ed25519 mode) and read_array_boxed. The last
+    slice's tree equals the upstream commit's minus CI files.
+problem_statement: Add the SLH-DSA-SHAKE-128s, -128f and -256s signature algorithms of draft-ietf-openpgp-pqc-08 to the draft-pqc feature.

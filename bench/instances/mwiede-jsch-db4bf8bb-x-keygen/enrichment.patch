@@ -1,0 +1,43 @@
+diff --git a/src/test/java/com/jcraft/jsch/bc/PqcbenchSntrupKeygenTest.java b/src/test/java/com/jcraft/jsch/bc/PqcbenchSntrupKeygenTest.java
+new file mode 100644
+index 0000000..bf213a2
+--- /dev/null
++++ b/src/test/java/com/jcraft/jsch/bc/PqcbenchSntrupKeygenTest.java
+@@ -0,0 +1,37 @@
++package com.jcraft.jsch.bc;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNotEquals;
++
++import com.jcraft.jsch.KEM;
++import java.security.SecureRandom;
++import org.bouncycastle.crypto.SecretWithEncapsulation;
++import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeKEMGenerator;
++import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimePublicKeyParameters;
++import org.junit.jupiter.api.Test;
++
++public class PqcbenchSntrupKeygenTest {
++
++  @Test
++  public void testPublicKeyIsUsable() throws Exception {
++    KEM kem = new SNTRUP761();
++    kem.init();
++    byte[] publicKey = kem.getPublicKey();
++    assertEquals(1158, publicKey.length);
++    // Bouncy Castle used directly encapsulates to it: it is a valid sntrup761 public key.
++    SecretWithEncapsulation encapsulated = new SNTRUPrimeKEMGenerator(new SecureRandom())
++        .generateEncapsulated(new SNTRUPrimePublicKeyParameters(SNTRUP761.sntrup761(), publicKey));
++    assertEquals(1039, encapsulated.getEncapsulation().length);
++    assertEquals(32, encapsulated.getSecret().length);
++  }
++
++  @Test
++  public void testEachInitMakesANewKey() throws Exception {
++    KEM first = new SNTRUP761();
++    first.init();
++    KEM second = new SNTRUP761();
++    second.init();
++    assertNotEquals(java.util.Arrays.toString(first.getPublicKey()),
++        java.util.Arrays.toString(second.getPublicKey()));
++  }
++}

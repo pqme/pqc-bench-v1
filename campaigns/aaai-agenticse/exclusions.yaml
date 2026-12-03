@@ -1,0 +1,5 @@
+- run: run-20261119T200352Z-8a3452
+  reason: 'carried over at cf99f34, before harness scratch output was dropped from submissions: glm''s
+    rpgp-3f189cc6 and rpgp-bc21f96d diffs carried tmp/pqcbench-reports files and failed to apply; carried
+    over again at 7ff5513'
+  excluded_at: '2026-11-19T20:07:25.787513+00:00'

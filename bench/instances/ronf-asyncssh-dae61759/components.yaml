@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The sntrup761 key pair generation of the liboqs shim: `sntrup761_keypair` in
+      `asyncssh/crypto/sntrup.py`. It returns a new key pair as the 1158-byte public key and the
+      1763-byte private key of Streamlined NTRU Prime sntrup761.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The sntrup761 encapsulation of the liboqs shim: `sntrup761_encaps` in
+      `asyncssh/crypto/sntrup.py`. For a 1158-byte public key it returns a new 32-byte secret and the
+      1039-byte ciphertext that decapsulates to it; a public key of any other length is a
+      `ValueError`.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The sntrup761 decapsulation of the liboqs shim: `sntrup761_decaps` in
+      `asyncssh/crypto/sntrup.py`. For a 1039-byte ciphertext and a private key it returns the 32-byte
+      secret; a ciphertext of any other length is a `ValueError`.
+    hole_patch_path: holes/decaps.patch
+  - id: integration
+    role: integration
+    description: >-
+      The hybrid key exchange `_KexSNTRUP761` in `asyncssh/kex_dh.py` and its registration as
+      `sntrup761x25519-sha512@openssh.com` (SHA-512, when liboqs provides sntrup761). The client sends
+      the sntrup761 public key followed by its Curve25519 public key; the server encapsulates and
+      answers with the ciphertext followed by its Curve25519 public key; both derive the same shared
+      key as the hash of the two secrets. A malformed public key or ciphertext is a `ProtocolError`.
+    hole_patch_path: holes/integration.patch

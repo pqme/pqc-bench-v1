@@ -1,0 +1,266 @@
+diff --git a/ext/iodine/iodine_crypto.h b/ext/iodine/iodine_crypto.h
+index cf9e41d..63fa322 100644
+--- a/ext/iodine/iodine_crypto.h
++++ b/ext/iodine/iodine_crypto.h
+@@ -23,6 +23,7 @@ static VALUE iodine_rb_AES256GCM;
+ static VALUE iodine_rb_ED25519;
+ static VALUE iodine_rb_X25519;
+ static VALUE iodine_rb_HKDF;
++static VALUE iodine_rb_X25519MLKEM768;
+ 
+ /* *****************************************************************************
+ ChaCha20-Poly1305 AEAD Encryption
+@@ -1015,6 +1016,112 @@ FIO_SFUNC VALUE iodine_crypto_hkdf_derive(int argc, VALUE *argv, VALUE self) {
+   (void)self;
+ }
+ 
++/* *****************************************************************************
++X25519MLKEM768 Post-Quantum Hybrid Key Encapsulation
++***************************************************************************** */
++
++/**
++ * Generates a new X25519MLKEM768 key pair.
++ *
++ * X25519MLKEM768 is a post-quantum hybrid KEM combining X25519 (classical)
++ * with ML-KEM-768 (post-quantum). This provides security against both
++ * classical and quantum attacks.
++ *
++ * @return [Array<String, String>] [secret_key, public_key]
++ *   - secret_key: 2432 bytes (ML-KEM-768 sk + X25519 sk)
++ *   - public_key: 1216 bytes (ML-KEM-768 pk + X25519 pk)
++ */
++FIO_SFUNC VALUE iodine_crypto_x25519mlkem768_keypair(VALUE self) {
++  uint8_t pk[1216], sk[2432];
++  int result = fio_x25519mlkem768_keypair(pk, sk);
++  if (result != 0)
++    rb_raise(rb_eRuntimeError, "Key generation failed");
++
++  VALUE secret = rb_str_new((const char *)sk, 2432);
++  VALUE public = rb_str_new((const char *)pk, 1216);
++  /* Clear secret key from stack */
++  fio_memset(sk, 0, 2432);
++  return rb_ary_new_from_args(2, secret, public);
++  (void)self;
++}
++
++/**
++ * Encapsulates a shared secret using X25519MLKEM768.
++ *
++ * Performs both X25519 key exchange and ML-KEM-768 encapsulation.
++ * The sender uses this with the recipient's public key to generate
++ * a shared secret and ciphertext.
++ *
++ * @param public_key: [String] 1216-byte recipient's public key
++ * @return [Array<String, String>] [ciphertext, shared_secret]
++ *   - ciphertext: 1120 bytes (ML-KEM-768 ct + X25519 ephemeral pk)
++ *   - shared_secret: 64 bytes (ML-KEM-768 ss || X25519 ss)
++ * @raise [RuntimeError] if encapsulation fails
++ */
++FIO_SFUNC VALUE iodine_crypto_x25519mlkem768_encapsulate(int argc,
++                                                         VALUE *argv,
++                                                         VALUE self) {
++  fio_buf_info_s pk = FIO_BUF_INFO0;
++  iodine_rb2c_arg(argc, argv, IODINE_ARG_BUF(pk, 0, "public_key", 1));
++
++  if (pk.len != 1216)
++    rb_raise(rb_eArgError, "public_key must be 1216 bytes (got %zu)", pk.len);
++
++  uint8_t ct[1120], ss[64];
++  int result = fio_x25519mlkem768_encaps(ct, ss, (const uint8_t *)pk.buf);
++  if (result != 0)
++    rb_raise(rb_eRuntimeError, "Encapsulation failed");
++
++  VALUE ciphertext = rb_str_new((const char *)ct, 1120);
++  VALUE shared_secret = rb_str_new((const char *)ss, 64);
++  /* Clear shared secret from stack */
++  fio_memset(ss, 0, 64);
++  return rb_ary_new_from_args(2, ciphertext, shared_secret);
++  (void)self;
++}
++
++/**
++ * Decapsulates a shared secret using X25519MLKEM768.
++ *
++ * Performs both X25519 shared secret derivation and ML-KEM-768 decapsulation.
++ * The recipient uses this with their secret key and the sender's ciphertext
++ * to recover the shared secret.
++ *
++ * @param ciphertext: [String] 1120-byte ciphertext from encapsulate
++ * @param secret_key: [String] 2432-byte recipient's secret key
++ * @return [String] 64-byte shared secret (ML-KEM-768 ss || X25519 ss)
++ * @raise [RuntimeError] if decapsulation fails (e.g., low-order point)
++ */
++FIO_SFUNC VALUE iodine_crypto_x25519mlkem768_decapsulate(int argc,
++                                                         VALUE *argv,
++                                                         VALUE self) {
++  fio_buf_info_s ct = FIO_BUF_INFO0;
++  fio_buf_info_s sk = FIO_BUF_INFO0;
++  iodine_rb2c_arg(argc,
++                  argv,
++                  IODINE_ARG_BUF(ct, 0, "ciphertext", 1),
++                  IODINE_ARG_BUF(sk, 0, "secret_key", 1));
++
++  if (ct.len != 1120)
++    rb_raise(rb_eArgError, "ciphertext must be 1120 bytes (got %zu)", ct.len);
++  if (sk.len != 2432)
++    rb_raise(rb_eArgError, "secret_key must be 2432 bytes (got %zu)", sk.len);
++
++  uint8_t ss[64];
++  int result = fio_x25519mlkem768_decaps(ss,
++                                         (const uint8_t *)ct.buf,
++                                         (const uint8_t *)sk.buf);
++  if (result != 0)
++    rb_raise(rb_eRuntimeError,
++             "Decapsulation failed (invalid key or ciphertext)");
++
++  VALUE shared_secret = rb_str_new((const char *)ss, 64);
++  /* Clear shared secret from stack */
++  fio_memset(ss, 0, 64);
++  return shared_secret;
++  (void)self;
++}
++
+ /* *****************************************************************************
+ Module Initialization
+ ***************************************************************************** */
+@@ -1150,6 +1257,22 @@ static void Init_Iodine_Crypto(void) {
+                             iodine_crypto_hkdf_derive,
+                             -1);
+ 
++  /* Iodine::Base::Crypto::X25519MLKEM768 */
++  iodine_rb_X25519MLKEM768 =
++      rb_define_module_under(iodine_rb_CRYPTO, "X25519MLKEM768");
++  STORE.hold(iodine_rb_X25519MLKEM768);
++  rb_define_module_function(iodine_rb_X25519MLKEM768,
++                            "keypair",
++                            iodine_crypto_x25519mlkem768_keypair,
++                            0);
++  rb_define_module_function(iodine_rb_X25519MLKEM768,
++                            "encapsulate",
++                            iodine_crypto_x25519mlkem768_encapsulate,
++                            -1);
++  rb_define_module_function(iodine_rb_X25519MLKEM768,
++                            "decapsulate",
++                            iodine_crypto_x25519mlkem768_decapsulate,
++                            -1);
+ }
+ 
+ #endif /* H___IODINE_CRYPTO___H */
+diff --git a/lib/iodine/documentation.rb b/lib/iodine/documentation.rb
+index 3d016f9..4ec50c4 100644
+--- a/lib/iodine/documentation.rb
++++ b/lib/iodine/documentation.rb
+@@ -2085,6 +2085,7 @@ module App404
+     # - {Ed25519} - Digital signatures (with key conversion to X25519)
+     # - {X25519} - Key exchange and public-key encryption (ECIES with ChaCha20, AES-128, or AES-256)
+     # - {HKDF} - Key derivation (RFC 5869)
++    # - {X25519MLKEM768} - Post-quantum hybrid key encapsulation (X25519 + ML-KEM-768)
+     #
+     # @note This module is under `Iodine::Base` as the API may change between versions.
+     module Crypto
+@@ -2477,6 +2478,105 @@ module HKDF
+         def self.derive(ikm:, salt: nil, info: nil, length: 32, sha384: false); end
+       end
+ 
++      # X25519+ML-KEM-768 Post-Quantum Hybrid Key Encapsulation Mechanism.
++      #
++      # X25519MLKEM768 combines classical X25519 elliptic curve Diffie-Hellman with
++      # ML-KEM-768 (formerly known as Kyber), a post-quantum lattice-based KEM.
++      # This hybrid approach provides security against both classical and quantum
++      # computer attacks.
++      #
++      # The hybrid construction ensures that even if one algorithm is broken,
++      # the other still provides security. This is the recommended approach for
++      # transitioning to post-quantum cryptography.
++      #
++      # Key sizes:
++      # - Secret key: 2432 bytes (ML-KEM-768 sk + X25519 sk)
++      # - Public key: 1216 bytes (ML-KEM-768 pk + X25519 pk)
++      # - Ciphertext: 1120 bytes (ML-KEM-768 ct + X25519 ephemeral pk)
++      # - Shared secret: 64 bytes (ML-KEM-768 ss || X25519 ss)
++      #
++      # @note This is a Key Encapsulation Mechanism (KEM), not direct encryption.
++      #   Use the shared secret with a symmetric cipher (e.g., AES-256-GCM or
++      #   ChaCha20-Poly1305) to encrypt actual data.
++      #
++      # @example Complete key exchange workflow
++      #   # Recipient generates a keypair
++      #   secret_key, public_key = Iodine::Base::Crypto::X25519MLKEM768.keypair
++      #
++      #   # Sender encapsulates a shared secret using recipient's public key
++      #   ciphertext, sender_shared = Iodine::Base::Crypto::X25519MLKEM768.encapsulate(public_key: public_key)
++      #
++      #   # Recipient decapsulates to obtain the same shared secret
++      #   recipient_shared = Iodine::Base::Crypto::X25519MLKEM768.decapsulate(
++      #     ciphertext: ciphertext,
++      #     secret_key: secret_key
++      #   )
++      #
++      #   # sender_shared == recipient_shared (64 bytes)
++      #   # Now both parties can use the shared secret for symmetric encryption
++      module X25519MLKEM768
++        # Generates a new X25519+ML-KEM-768 hybrid key encapsulation keypair.
++        #
++        # @return [Array<String, String>] [secret_key, public_key]
++        #   - secret_key: 2432-byte binary string
++        #   - public_key: 1216-byte binary string
++        # @raise [RuntimeError] if key generation fails
++        #
++        # @note Post-quantum secure. The keypair combines classical X25519 with
++        #   ML-KEM-768 (Kyber) for protection against both classical and quantum attacks.
++        #
++        # @example
++        #   secret_key, public_key = Iodine::Base::Crypto::X25519MLKEM768.keypair
++        #   # secret_key.bytesize => 2432
++        #   # public_key.bytesize => 1216
++        def self.keypair; end
++
++        # Encapsulates a shared secret for the given public key.
++        #
++        # The sender uses this method to generate a shared secret and ciphertext.
++        # The ciphertext is sent to the recipient, who can decapsulate it using
++        # their secret key to obtain the same shared secret.
++        #
++        # @param public_key [String] 1216-byte recipient's public key
++        # @return [Array<String, String>] [ciphertext, shared_secret]
++        #   - ciphertext: 1120-byte binary string to send to recipient
++        #   - shared_secret: 64-byte binary string for symmetric encryption
++        # @raise [ArgumentError] if public_key is not 1216 bytes
++        # @raise [RuntimeError] if encapsulation fails
++        #
++        # @note Send the ciphertext to the recipient who can decapsulate it to
++        #   obtain the same shared secret. The shared secret should be used with
++        #   a symmetric cipher for actual data encryption.
++        #
++        # @example
++        #   # Sender encapsulates a shared secret
++        #   ciphertext, shared_secret = Iodine::Base::Crypto::X25519MLKEM768.encapsulate(
++        #     public_key: recipient_public_key
++        #   )
++        #   # Send ciphertext to recipient
++        #   # Use shared_secret with AES-256-GCM or ChaCha20-Poly1305
++        def self.encapsulate(public_key:); end
++
++        # Decapsulates a shared secret using your secret key.
++        #
++        # The recipient uses this method to recover the shared secret from the
++        # ciphertext sent by the sender.
++        #
++        # @param ciphertext [String] 1120-byte ciphertext from encapsulate
++        # @param secret_key [String] 2432-byte secret key from keypair
++        # @return [String] 64-byte shared secret (same as encapsulate returned)
++        # @raise [ArgumentError] if ciphertext is not 1120 bytes or secret_key is not 2432 bytes
++        # @raise [RuntimeError] if decapsulation fails (invalid key or ciphertext)
++        #
++        # @example
++        #   # Recipient decapsulates the shared secret
++        #   shared_secret = Iodine::Base::Crypto::X25519MLKEM768.decapsulate(
++        #     ciphertext: received_ciphertext,
++        #     secret_key: my_secret_key
++        #   )
++        #   # shared_secret matches what the sender obtained from encapsulate
++        def self.decapsulate(ciphertext:, secret_key:); end
++      end
+     end
+   end
+ 

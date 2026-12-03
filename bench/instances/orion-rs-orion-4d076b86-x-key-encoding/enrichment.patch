@@ -1,0 +1,77 @@
+diff --git a/tests/kem/mlkem/mod.rs b/tests/kem/mlkem/mod.rs
+index 0b41292..e3c9fea 100644
+--- a/tests/kem/mlkem/mod.rs
++++ b/tests/kem/mlkem/mod.rs
+@@ -7,6 +7,7 @@ use std::{
+ 
+ pub mod nist_encap_decap;
+ pub mod nist_keygen;
++pub mod own_key_encoding;
+ 
+ #[test]
+ fn c2spcctv_mlkem_bad_encapsulation_keys_1024() {
+diff --git a/tests/kem/mlkem/own_key_encoding.rs b/tests/kem/mlkem/own_key_encoding.rs
+new file mode 100644
+index 0000000..519bd63
+--- /dev/null
++++ b/tests/kem/mlkem/own_key_encoding.rs
+@@ -0,0 +1,59 @@
++// Key validation: a decapsulation key from the NIST ACVP key generation vectors is accepted, and
++// is refused once the hash of its encapsulation key (bytes 768k+32 .. 768k+64) is altered. An
++// encapsulation key whose first polynomial has a coefficient not reduced mod q is refused.
++
++use serde_json::Value;
++use std::fs::File;
++use std::io::BufReader;
++
++macro_rules! validate_keys {
++    ($module:ident, $set:literal, $k:expr, $groups:expr) => {{
++        use orion::hazardous::kem::$module;
++        let mut run = 0;
++        for group in $groups.iter() {
++            if group["parameterSet"] != $set {
++                continue;
++            }
++            let test = &group["tests"].as_array().unwrap()[0];
++            let dk = hex::decode(test["dk"].as_str().unwrap()).unwrap();
++            let ek = hex::decode(test["ek"].as_str().unwrap()).unwrap();
++
++            assert!($module::DecapsulationKey::unchecked_from_slice(&dk).is_ok());
++            assert!($module::EncapsulationKey::from_slice(&ek).is_ok());
++
++            let mut bad_dk = dk.clone();
++            bad_dk[768 * $k + 32] ^= 1;
++            assert!(
++                $module::DecapsulationKey::unchecked_from_slice(&bad_dk).is_err(),
++                "{} dk with a wrong hash accepted",
++                $set
++            );
++
++            // 0xFFF in the first coefficient pair is >= q = 3329
++            let mut bad_ek = ek.clone();
++            bad_ek[0] = 0xFF;
++            bad_ek[1] |= 0x0F;
++            assert!(
++                $module::EncapsulationKey::from_slice(&bad_ek).is_err(),
++                "{} ek with an unreduced coefficient accepted",
++                $set
++            );
++            run += 1;
++        }
++        assert!(run > 0, "no {} key generation vectors", $set);
++    }};
++}
++
++#[test]
++fn own_mlkem_key_encoding() {
++    let file = File::open(
++        "./tests/test_data/third_party/nist/ML-KEM/ml_kem_keygen_internalProjection.json",
++    )
++    .unwrap();
++    let doc: Value = serde_json::from_reader(BufReader::new(file)).unwrap();
++    let groups = doc["testGroups"].as_array().unwrap();
++
++    validate_keys!(mlkem512, "ML-KEM-512", 2, groups);
++    validate_keys!(mlkem768, "ML-KEM-768", 3, groups);
++    validate_keys!(mlkem1024, "ML-KEM-1024", 4, groups);
++}

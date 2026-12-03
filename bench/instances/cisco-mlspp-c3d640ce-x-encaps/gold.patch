@@ -1,0 +1,23 @@
+diff --git a/lib/hpke/src/mlkem.cpp b/lib/hpke/src/mlkem.cpp
+index 47a7b7e..4ebe889 100644
+--- a/lib/hpke/src/mlkem.cpp
++++ b/lib/hpke/src/mlkem.cpp
+@@ -186,8 +186,16 @@ MLKEM::deserialize_private(const bytes& skm) const
+ std::pair<bytes, bytes>
+ MLKEM::encap(const KEM::PublicKey& pkR) const
+ {
++  const auto pk = dynamic_cast<const PublicKey&>(pkR);
++
++  auto ct = bytes(kem->length_ciphertext);
++  auto ss = bytes(kem->length_shared_secret);
++  const auto rv = kem->encaps(ct.data(), ss.data(), pk.pk.data());
++  if (rv != OQS_SUCCESS) {
++    throw std::runtime_error(std::to_string(rv)); // XXX
++  }
++
++  return { ss, ct };
+-  (void)pkR;
+-  throw std::runtime_error("not implemented");
+ }
+ 
+ bytes

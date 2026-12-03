@@ -1,0 +1,127 @@
+diff --git a/ssh/a_pqcbench_mlkem_server_test.go b/ssh/a_pqcbench_mlkem_server_test.go
+new file mode 100644
+index 0000000..c53def3
+--- /dev/null
++++ b/ssh/a_pqcbench_mlkem_server_test.go
+@@ -0,0 +1,121 @@
++//go:build go1.24
++
++package ssh
++
++import (
++	"bytes"
++	"crypto/mlkem"
++	"crypto/rand"
++	"crypto/sha256"
++	"testing"
++
++	"golang.org/x/crypto/curve25519"
++)
++
++func pqcbenchServerHash(magics *handshakeMagics, hostKey, clientPub, serverReply, secret []byte) []byte {
++	h := sha256.New()
++	magics.write(h)
++	writeString(h, hostKey)
++	writeString(h, clientPub)
++	writeString(h, serverReply)
++	K := make([]byte, stringLength(len(secret)))
++	marshalString(K, secret)
++	h.Write(K)
++	return h.Sum(nil)
++}
++
++// An independent client talks to the server under test.
++func TestPqcbenchMLKEMServerAgainstIndependentClient(t *testing.T) {
++	a, b := memPipe()
++	var magics handshakeMagics
++	signer := testSigners["ecdsa"].(AlgorithmSigner)
++	hostKey := signer.PublicKey().Marshal()
++
++	type outcome struct {
++		result *kexResult
++		err    error
++	}
++	done := make(chan outcome, 1)
++	go func() {
++		r, err := kexAlgoMap[kexAlgoMLKEM768xCurve25519SHA256].Server(b, rand.Reader, &magics, signer, signer.PublicKey().Type())
++		b.Close()
++		done <- outcome{r, err}
++	}()
++
++	seed := make([]byte, mlkem.SeedSize)
++	rand.Read(seed)
++	dk, err := mlkem.NewDecapsulationKey768(seed)
++	if err != nil {
++		t.Fatal(err)
++	}
++	priv := make([]byte, 32)
++	rand.Read(priv)
++	pub, _ := curve25519.X25519(priv, curve25519.Basepoint)
++	clientPub := append(dk.EncapsulationKey().Bytes(), pub...)
++	if err := a.writePacket(Marshal(&kexECDHInitMsg{clientPub})); err != nil {
++		t.Fatal(err)
++	}
++	packet, err := a.readPacket()
++	if err != nil {
++		t.Fatal(err)
++	}
++	var reply kexECDHReplyMsg
++	if err := Unmarshal(packet, &reply); err != nil {
++		t.Fatal(err)
++	}
++	if len(reply.EphemeralPubKey) != mlkem.CiphertextSize768+32 {
++		t.Fatalf("server reply has length %d", len(reply.EphemeralPubKey))
++	}
++	mlkemSecret, err := dk.Decapsulate(reply.EphemeralPubKey[:mlkem.CiphertextSize768])
++	if err != nil {
++		t.Fatal(err)
++	}
++	x25519Secret, err := curve25519.X25519(priv, reply.EphemeralPubKey[mlkem.CiphertextSize768:])
++	if err != nil {
++		t.Fatal(err)
++	}
++	sum := sha256.Sum256(append(append([]byte{}, mlkemSecret...), x25519Secret...))
++	H := pqcbenchServerHash(&magics, reply.HostKey, clientPub, reply.EphemeralPubKey, sum[:])
++
++	got := <-done
++	if got.err != nil {
++		t.Fatalf("server: %v", got.err)
++	}
++	if !bytes.Equal(got.result.H, H) {
++		t.Error("server computed a different exchange hash")
++	}
++	K := make([]byte, stringLength(len(sum)))
++	marshalString(K, sum[:])
++	if !bytes.Equal(got.result.K, K) {
++		t.Error("server computed a different shared secret")
++	}
++	if !bytes.Equal(reply.HostKey, hostKey) {
++		t.Error("server sent a different host key")
++	}
++	pk, err := ParsePublicKey(reply.HostKey)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var sig Signature
++	if err := Unmarshal(reply.Signature, &sig); err != nil {
++		t.Fatal(err)
++	}
++	if err := pk.Verify(H, &sig); err != nil {
++		t.Errorf("server signature does not verify: %v", err)
++	}
++}
++
++// A client value of the wrong length is refused.
++func TestPqcbenchMLKEMServerRejectsShortClientValue(t *testing.T) {
++	a, b := memPipe()
++	var magics handshakeMagics
++	signer := testSigners["ecdsa"].(AlgorithmSigner)
++	go func() {
++		a.writePacket(Marshal(&kexECDHInitMsg{make([]byte, 100)}))
++	}()
++	if _, err := kexAlgoMap[kexAlgoMLKEM768xCurve25519SHA256].Server(b, rand.Reader, &magics, signer, signer.PublicKey().Type()); err == nil {
++		t.Fatal("server accepted a client value of the wrong length")
++	}
++	a.Close()
++	b.Close()
++}

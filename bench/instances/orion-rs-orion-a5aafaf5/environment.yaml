@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: orion-rust-mldsa
+description: >-
+  Rust 1.90 for Orion, with cargo2junit 0.1.15 and libtest JSON output on stable
+  (RUSTC_BOOTSTRAP=1). Scoped to the crypto-related tests: the ML-DSA integration
+  tests (`tests/dsa`: NIST ACVP key generation, signing and verification, and the
+  C2SP Wycheproof vectors) and the SHA-3/SHAKE primitives ML-DSA builds on, in the
+  unit, integration and doc tests, plus the contract's mldsa_contract tests. Unit,
+  integration and doc tests run separately, so missing ML-DSA symbols in the base
+  integration target don't hide the unit-test regression checks. Gold's inline
+  ml_dsa unit-test modules are dropped from gold.patch by diff_split, and its doc
+  tests (in doc comments of files gold creates) are left out by running only the
+  sha3 doc tests.
+base_image: rust:1.90-slim@sha256:7fa728f3678acf5980d5db70960cf8491aff9411976789086676bdf0c19db39e
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+  - cargo install cargo2junit --version 0.1.15 --locked
+  - ln -sf /usr/local/cargo/bin/* /usr/local/bin/
+build_command: cargo fetch
+# No doc tests (`cargo test --doc`): a doc test's ID carries its line number in the file, so
+# any submission that adds or removes lines above it reports it under another ID and it
+# counts as failing; and a doc test lives in a doc comment a submission may edit, which the
+# scorer can't restore (pqcbench.embedded_tests restores #[cfg(test)] items only). SHA-3 is
+# graded by its NIST CAVP integration tests and its inline unit tests instead.
+# --no-fail-fast: a failing test target must not stop the other targets from running, or their
+# tests report nothing at all instead of failing.
+test_command: >-
+  export RUSTC_BOOTSTRAP=1; status=0;
+  cargo test --no-fail-fast --lib -- -Z unstable-options --format json --report-time
+  hazardous::hash::sha3
+  > pqcbench-cargo-test.json || status=$?;
+  cargo test --no-fail-fast --test '*' -- -Z unstable-options --format json --report-time
+  dsa:: hash::sha3_ hash::shake mldsa_contract
+  >> pqcbench-cargo-test.json || status=$?;
+  cargo2junit < pqcbench-cargo-test.json > pqcbench-junit-report.xml || exit $?;
+  exit "$status"
+workdir: /workspace
+timeout_seconds: 3600
+tags: [rust, cargo, ml-dsa]

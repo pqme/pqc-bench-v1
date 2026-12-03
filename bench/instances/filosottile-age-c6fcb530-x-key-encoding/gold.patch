@@ -1,0 +1,97 @@
+diff --git a/pq.go b/pq.go
+index a764387..46a5b06 100644
+--- a/pq.go
++++ b/pq.go
+@@ -7,7 +7,9 @@ package age
+ import (
+ 	"errors"
+ 	"fmt"
++	"strings"
+ 
++	"filippo.io/age/internal/bech32"
+ 	"filippo.io/age/internal/format"
+ 	"filippo.io/hpke"
+ 	"golang.org/x/crypto/chacha20poly1305"
+@@ -31,13 +33,28 @@ var _ Recipient = &HybridRecipient{}
+ 
+ // newHybridRecipient returns a new [HybridRecipient] from a raw HPKE public key.
+ func newHybridRecipient(publicKey []byte) (*HybridRecipient, error) {
++	pk, err := hpke.MLKEM768X25519().NewPublicKey(publicKey)
++	if err != nil {
++		return nil, errors.New("invalid MLKEM768-X25519 public key")
++	}
++	return &HybridRecipient{pk: pk}, nil
+-	return nil, errors.New("not implemented")
+ }
+ 
+ // ParseHybridRecipient returns a new [HybridRecipient] from a Bech32 public key
+ // encoding with the "age1pq1" prefix.
+ func ParseHybridRecipient(s string) (*HybridRecipient, error) {
++	t, k, err := bech32.Decode(s)
++	if err != nil {
++		return nil, fmt.Errorf("malformed recipient %q: %v", s, err)
++	}
++	if t != "age1pq" {
++		return nil, fmt.Errorf("malformed recipient %q: invalid type %q", s, t)
++	}
++	r, err := newHybridRecipient(k)
++	if err != nil {
++		return nil, fmt.Errorf("malformed recipient %q: %v", s, err)
++	}
++	return r, nil
+-	return nil, errors.New("not implemented")
+ }
+ 
+ func (r *HybridRecipient) Wrap(fileKey []byte) ([]*Stanza, error) {
+@@ -72,7 +89,8 @@ func (r *HybridRecipient) WrapWithLabels(fileKey []byte) ([]*Stanza, []string, e
+ 
+ // String returns the Bech32 public key encoding of r.
+ func (r *HybridRecipient) String() string {
++	s, _ := bech32.Encode("age1pq", r.pk.Bytes())
++	return s
+-	return ""
+ }
+ 
+ // HybridIdentity is the standard age private key, which can decrypt messages
+@@ -85,7 +103,11 @@ var _ Identity = &HybridIdentity{}
+ 
+ // newHybridIdentity returns a new [HybridIdentity] from a raw HPKE private key.
+ func newHybridIdentity(secretKey []byte) (*HybridIdentity, error) {
++	k, err := hpke.MLKEM768X25519().NewPrivateKey(secretKey)
++	if err != nil {
++		return nil, errors.New("invalid MLKEM768-X25519 secret key")
++	}
++	return &HybridIdentity{k: k}, nil
+-	return nil, errors.New("not implemented")
+ }
+ 
+ // GenerateHybridIdentity randomly generates a new [HybridIdentity].
+@@ -100,7 +122,18 @@ func GenerateHybridIdentity() (*HybridIdentity, error) {
+ // ParseHybridIdentity returns a new [HybridIdentity] from a Bech32 private key
+ // encoding with the "AGE-SECRET-KEY-PQ-1" prefix.
+ func ParseHybridIdentity(s string) (*HybridIdentity, error) {
++	t, k, err := bech32.Decode(s)
++	if err != nil {
++		return nil, fmt.Errorf("malformed secret key: %v", err)
++	}
++	if t != "AGE-SECRET-KEY-PQ-" {
++		return nil, fmt.Errorf("malformed secret key: unknown type %q", t)
++	}
++	r, err := newHybridIdentity(k)
++	if err != nil {
++		return nil, fmt.Errorf("malformed secret key: %v", err)
++	}
++	return r, nil
+-	return nil, errors.New("not implemented")
+ }
+ 
+ func (i *HybridIdentity) Unwrap(stanzas []*Stanza) ([]byte, error) {
+@@ -142,5 +175,7 @@ func (i *HybridIdentity) Recipient() *HybridRecipient {
+ 
+ // String returns the Bech32 private key encoding of i.
+ func (i *HybridIdentity) String() string {
++	b, _ := i.k.Bytes()
++	s, _ := bech32.Encode("AGE-SECRET-KEY-PQ-", b)
++	return strings.ToUpper(s)
+-	return ""
+ }

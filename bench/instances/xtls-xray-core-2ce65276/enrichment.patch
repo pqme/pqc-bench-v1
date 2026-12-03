@@ -1,0 +1,721 @@
+diff --git a/testing/pqcbench_vless/protocol_test.go b/testing/pqcbench_vless/protocol_test.go
+new file mode 100644
+index 0000000..354d1da
+--- /dev/null
++++ b/testing/pqcbench_vless/protocol_test.go
+@@ -0,0 +1,271 @@
++package pqcbench_vless_test
++
++import (
++	"bytes"
++	"crypto/ecdh"
++	"crypto/mlkem"
++	"crypto/rand"
++	"fmt"
++	"io"
++	"net"
++	"sync"
++	"testing"
++	"time"
++
++	enc "github.com/xtls/xray-core/proxy/vless/encryption"
++)
++
++type wireConn struct {
++	net.Conn
++	mu      sync.Mutex
++	wire    bytes.Buffer
++	corrupt bool
++}
++
++func (c *wireConn) Write(p []byte) (int, error) {
++	c.mu.Lock()
++	defer c.mu.Unlock()
++	b := bytes.Clone(p)
++	if c.corrupt {
++		b[len(b)-1] ^= 1
++		c.corrupt = false
++	}
++	n, err := c.Conn.Write(b)
++	c.wire.Write(b[:n])
++	return n, err
++}
++func (c *wireConn) snapshot() []byte {
++	c.mu.Lock()
++	defer c.mu.Unlock()
++	return bytes.Clone(c.wire.Bytes())
++}
++
++func tcpPair(t *testing.T) (*wireConn, *wireConn) {
++	t.Helper()
++	l, err := net.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer l.Close()
++	a, err := net.DialTimeout("tcp", l.Addr().String(), time.Second)
++	if err != nil {
++		t.Fatal(err)
++	}
++	b, err := l.Accept()
++	if err != nil {
++		a.Close()
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { a.Close(); b.Close() })
++	a.SetDeadline(time.Now().Add(5 * time.Second))
++	b.SetDeadline(time.Now().Add(5 * time.Second))
++	return &wireConn{Conn: a}, &wireConn{Conn: b}
++}
++func instances(t *testing.T, mode uint32, resumable bool, chain string) (*enc.ClientInstance, *enc.ServerInstance) {
++	t.Helper()
++	var priv, pub [][]byte
++	for _, kind := range chain {
++		if kind == 'm' {
++			k, err := mlkem.GenerateKey768()
++			if err != nil {
++				t.Fatal(err)
++			}
++			priv = append(priv, k.Bytes())
++			pub = append(pub, k.EncapsulationKey().Bytes())
++		} else {
++			k, err := ecdh.X25519().GenerateKey(rand.Reader)
++			if err != nil {
++				t.Fatal(err)
++			}
++			priv = append(priv, k.Bytes())
++			pub = append(pub, k.PublicKey().Bytes())
++		}
++	}
++	seconds := uint32(0)
++	if resumable {
++		seconds = 60
++	}
++	c, s := new(enc.ClientInstance), new(enc.ServerInstance)
++	if err := c.Init(pub, mode, seconds); err != nil {
++		t.Fatal(err)
++	}
++	if err := s.Init(priv, mode, seconds); err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { s.Close() })
++	return c, s
++}
++
++type handshakeResult struct {
++	c   *enc.CommonConn
++	err error
++}
++
++func connect(t *testing.T, c *enc.ClientInstance, s *enc.ServerInstance, payload []byte) (*enc.CommonConn, *enc.CommonConn, *wireConn, *wireConn) {
++	t.Helper()
++	a, b := tcpPair(t)
++	ch := make(chan handshakeResult, 1)
++	go func() { v, e := s.Handshake(b); ch <- handshakeResult{v, e} }()
++	cc, err := c.Handshake(a)
++	if err != nil {
++		t.Fatal(err)
++	}
++	// The first application write sends the deferred 0-RTT ClientHello.
++	if _, err = cc.Write(payload); err != nil {
++		t.Fatal(err)
++	}
++	sr := <-ch
++	if sr.err != nil {
++		t.Fatal(sr.err)
++	}
++	got := make([]byte, len(payload))
++	if _, err = io.ReadFull(sr.c, got); err != nil {
++		t.Fatal(err)
++	}
++	if !bytes.Equal(got, payload) {
++		t.Fatal("uplink plaintext differs")
++	}
++	if _, err = sr.c.Write(payload); err != nil {
++		t.Fatal(err)
++	}
++	if _, err = io.ReadFull(cc, got); err != nil {
++		t.Fatal(err)
++	}
++	if !bytes.Equal(got, payload) {
++		t.Fatal("downlink plaintext differs")
++	}
++	return cc, sr.c, a, b
++}
++
++func TestEncryptedRoundTrip(t *testing.T) {
++	for mode := uint32(0); mode < 3; mode++ {
++		for _, chain := range []string{"m", "x", "xm", "mx"} {
++			t.Run(fmt.Sprintf("mode%d/%s", mode, chain), func(t *testing.T) {
++				c, s := instances(t, mode, false, chain)
++				payload := bytes.Repeat([]byte("secret VLESS record payload!"), 1200)
++				cc, sc, a, b := connect(t, c, s, payload)
++				defer cc.Close()
++				defer sc.Close()
++				for _, wire := range [][]byte{a.snapshot(), b.snapshot()} {
++					if bytes.Contains(wire, payload[:64]) {
++						t.Fatal("application plaintext exposed on wire")
++					}
++				}
++				// Exercise cached partial record reads and the record-size boundary.
++				tail := bytes.Repeat([]byte{0xa7}, 8193)
++				if _, err := sc.Write(tail); err != nil {
++					t.Fatal(err)
++				}
++				got := make([]byte, 0, len(tail))
++				small := make([]byte, 7)
++				for len(got) < len(tail) {
++					n, err := cc.Read(small)
++					if err != nil {
++						t.Fatal(err)
++					}
++					got = append(got, small[:n]...)
++				}
++				if !bytes.Equal(got, tail) {
++					t.Fatal("fragmented reads differ")
++				}
++			})
++		}
++	}
++}
++func TestResumptionAndReplay(t *testing.T) {
++	for mode := uint32(0); mode < 3; mode++ {
++		t.Run(fmt.Sprint(mode), func(t *testing.T) {
++			c, s := instances(t, mode, true, "m")
++			payload := []byte("resumed authenticated application bytes")
++			cc, sc, first, _ := connect(t, c, s, payload)
++			cc.Close()
++			sc.Close()
++			cc, sc, resumed, _ := connect(t, c, s, payload)
++			cc.Close()
++			sc.Close()
++			wire := resumed.snapshot()
++			if len(wire) >= len(first.snapshot()) {
++				t.Fatal("second connection did not use shorter 0-RTT flight")
++			}
++			a, b := tcpPair(t)
++			go func() { a.Write(wire); a.Close() }()
++			if conn, err := s.Handshake(b); err == nil {
++				conn.Close()
++				t.Fatal("replayed 0-RTT request accepted")
++			}
++			// A fresh request with the same ticket must still work after rejection.
++			cc, sc, fresh, _ := connect(t, c, s, payload)
++			cc.Close()
++			sc.Close()
++			if bytes.Equal(wire, fresh.snapshot()) {
++				t.Fatal("resumption reused identical ciphertext")
++			}
++		})
++	}
++}
++func TestRecordTampering(t *testing.T) {
++	for mode := uint32(0); mode < 3; mode++ {
++		for _, direction := range []string{"uplink", "downlink"} {
++			t.Run(fmt.Sprintf("%d/%s", mode, direction), func(t *testing.T) {
++				c, s := instances(t, mode, false, "m")
++				cc, sc, a, b := connect(t, c, s, []byte("initial message"))
++				defer cc.Close()
++				defer sc.Close()
++				sender, receiver, wire := cc, sc, a
++				if direction == "downlink" {
++					sender, receiver, wire = sc, cc, b
++				}
++				wire.mu.Lock()
++				wire.corrupt = true
++				wire.mu.Unlock()
++				if _, err := sender.Write([]byte("must never be delivered")); err != nil {
++					t.Fatal(err)
++				}
++				out := make([]byte, 100)
++				n, err := receiver.Read(out)
++				if err == nil || n != 0 {
++					t.Fatalf("tampered record delivered: n=%d err=%v", n, err)
++				}
++			})
++		}
++	}
++}
++func TestWrongServerKey(t *testing.T) {
++	c, _ := instances(t, 0, false, "m")
++	_, s := instances(t, 0, false, "m")
++	a, b := tcpPair(t)
++	ch := make(chan error, 1)
++	go func() { _, err := s.Handshake(b); b.Close(); ch <- err }()
++	if conn, err := c.Handshake(a); err == nil {
++		conn.Close()
++		t.Fatal("wrong server key accepted by client")
++	}
++	if err := <-ch; err == nil {
++		t.Fatal("wrong key accepted by server")
++	}
++}
++func TestInvalidKeys(t *testing.T) {
++	for _, n := range []int{0, 1, 31, 33, 63, 65, 1183, 1185} {
++		t.Run(fmt.Sprint(n), func(t *testing.T) {
++			if err := new(enc.ClientInstance).Init([][]byte{make([]byte, n)}, 0, 0); err == nil {
++				t.Fatal("client accepted invalid key length")
++			}
++			if err := new(enc.ServerInstance).Init([][]byte{make([]byte, n)}, 0, 0); err == nil {
++				t.Fatal("server accepted invalid seed length")
++			}
++		})
++	}
++	t.Run("empty", func(t *testing.T) {
++		if err := new(enc.ClientInstance).Init(nil, 0, 0); err == nil {
++			t.Fatal("client accepted empty keys")
++		}
++		if err := new(enc.ServerInstance).Init(nil, 0, 0); err == nil {
++			t.Fatal("server accepted empty keys")
++		}
++	})
++	t.Run("noncanonical_mlkem", func(t *testing.T) {
++		if err := new(enc.ClientInstance).Init([][]byte{bytes.Repeat([]byte{255}, 1184)}, 0, 0); err == nil {
++			t.Fatal("noncanonical encapsulation key accepted")
++		}
++	})
++}
+diff --git a/testing/pqcbench_vless/wire_test.go b/testing/pqcbench_vless/wire_test.go
+new file mode 100644
+index 0000000..31ea4ac
+--- /dev/null
++++ b/testing/pqcbench_vless/wire_test.go
+@@ -0,0 +1,283 @@
++package pqcbench_vless_test
++
++import (
++	"bytes"
++	"crypto/aes"
++	"crypto/cipher"
++	"crypto/ecdh"
++	"crypto/mlkem"
++	"crypto/rand"
++	"encoding/binary"
++	"fmt"
++	"io"
++	"net"
++	"testing"
++
++	enc "github.com/xtls/xray-core/proxy/vless/encryption"
++	"lukechampine.com/blake3"
++)
++
++// Independent wire peer: use standard primitives directly, never the new
++// encryption package's key derivation, nonce, framing or record helpers.
++func aead(context, key []byte) cipher.AEAD {
++	k := make([]byte, 32)
++	blake3.DeriveKey(k, string(context), key)
++	block, err := aes.NewCipher(k)
++	if err != nil {
++		panic(err)
++	}
++	a, err := cipher.NewGCM(block)
++	if err != nil {
++		panic(err)
++	}
++	return a
++}
++func seal(a cipher.AEAD, n byte, p, ad []byte) []byte {
++	nonce := make([]byte, 12)
++	nonce[11] = n
++	return a.Seal(nil, nonce, p, ad)
++}
++func open(a cipher.AEAD, n byte, p, ad []byte) ([]byte, error) {
++	nonce := make([]byte, 12)
++	nonce[11] = n
++	return a.Open(nil, nonce, p, ad)
++}
++func readN(r io.Reader, n int) ([]byte, error) {
++	b := make([]byte, n)
++	_, err := io.ReadFull(r, b)
++	return b, err
++}
++func length(n int) []byte { b := make([]byte, 2); binary.BigEndian.PutUint16(b, uint16(n)); return b }
++func record(a cipher.AEAD, n byte, p []byte) []byte {
++	h := append([]byte{23, 3, 3}, length(len(p)+16)...)
++	return append(h, seal(a, n, p, h)...)
++}
++func readRecord(r io.Reader, a cipher.AEAD, n byte) ([]byte, error) {
++	h, err := readN(r, 5)
++	if err != nil {
++		return nil, err
++	}
++	if !bytes.Equal(h[:3], []byte{23, 3, 3}) {
++		return nil, fmt.Errorf("invalid record header")
++	}
++	b, err := readN(r, int(binary.BigEndian.Uint16(h[3:])))
++	if err != nil {
++		return nil, err
++	}
++	return open(a, n, b, h)
++}
++func referenceServer(conn net.Conn, key *mlkem.DecapsulationKey768, want []byte) error {
++	hello, err := readN(conn, 16+1088)
++	if err != nil {
++		return err
++	}
++	nfs, err := key.Decapsulate(hello[16:])
++	if err != nil {
++		return err
++	}
++	auth := aead(hello[:16], nfs)
++	b, err := readN(conn, 18)
++	if err != nil {
++		return err
++	}
++	b, err = open(auth, 1, b, nil)
++	if err != nil {
++		return err
++	}
++	if binary.BigEndian.Uint16(b) != 1232 {
++		return fmt.Errorf("incorrect hybrid key-exchange length")
++	}
++	b, err = readN(conn, 1232)
++	if err != nil {
++		return err
++	}
++	peer, err := open(auth, 2, b, nil)
++	if err != nil {
++		return err
++	}
++	mk, err := mlkem.NewEncapsulationKey768(peer[:1184])
++	if err != nil {
++		return err
++	}
++	pq, ct := mk.Encapsulate()
++	xk, err := ecdh.X25519().GenerateKey(rand.Reader)
++	if err != nil {
++		return err
++	}
++	xp, err := ecdh.X25519().NewPublicKey(peer[1184:])
++	if err != nil {
++		return err
++	}
++	classical, err := xk.ECDH(xp)
++	if err != nil {
++		return err
++	}
++	united := append(append(pq, classical...), nfs...)
++	exchange := append(ct, xk.PublicKey().Bytes()...)
++	down, up := aead(exchange, united), aead(peer, united)
++	response := auth.Seal(nil, bytes.Repeat([]byte{255}, 12), exchange, nil)
++	response = append(response, seal(down, 1, make([]byte, 16), nil)...)
++	response = append(response, seal(down, 2, length(32), nil)...)
++	response = append(response, seal(down, 3, make([]byte, 16), nil)...)
++	if _, err = conn.Write(response); err != nil {
++		return err
++	}
++	b, err = readN(conn, 18)
++	if err != nil {
++		return err
++	}
++	b, err = open(auth, 3, b, nil)
++	if err != nil {
++		return err
++	}
++	b, err = readN(conn, int(binary.BigEndian.Uint16(b)))
++	if err != nil {
++		return err
++	}
++	if _, err = open(auth, 4, b, nil); err != nil {
++		return err
++	}
++	got, err := readRecord(conn, up, 1)
++	if err != nil {
++		return err
++	}
++	if !bytes.Equal(got, want) {
++		return fmt.Errorf("independent server received wrong plaintext")
++	}
++	_, err = conn.Write(record(down, 4, want))
++	return err
++}
++func referenceClient(conn net.Conn, key *mlkem.EncapsulationKey768, want []byte) error {
++	nfs, ct := key.Encapsulate()
++	iv := make([]byte, 16)
++	rand.Read(iv)
++	auth := aead(iv, nfs)
++	mk, err := mlkem.GenerateKey768()
++	if err != nil {
++		return err
++	}
++	xk, err := ecdh.X25519().GenerateKey(rand.Reader)
++	if err != nil {
++		return err
++	}
++	peer := append(mk.EncapsulationKey().Bytes(), xk.PublicKey().Bytes()...)
++	hello := append(iv, ct...)
++	hello = append(hello, seal(auth, 1, length(len(peer)+16), nil)...)
++	hello = append(hello, seal(auth, 2, peer, nil)...)
++	hello = append(hello, seal(auth, 3, length(32), nil)...)
++	hello = append(hello, seal(auth, 4, make([]byte, 16), nil)...)
++	if _, err = conn.Write(hello); err != nil {
++		return err
++	}
++	b, err := readN(conn, 1136)
++	if err != nil {
++		return err
++	}
++	exchange, err := auth.Open(nil, bytes.Repeat([]byte{255}, 12), b, nil)
++	if err != nil {
++		return err
++	}
++	pq, err := mk.Decapsulate(exchange[:1088])
++	if err != nil {
++		return err
++	}
++	xp, err := ecdh.X25519().NewPublicKey(exchange[1088:])
++	if err != nil {
++		return err
++	}
++	classical, err := xk.ECDH(xp)
++	if err != nil {
++		return err
++	}
++	united := append(append(pq, classical...), nfs...)
++	down, up := aead(exchange, united), aead(peer, united)
++	b, err = readN(conn, 32)
++	if err != nil {
++		return err
++	}
++	if _, err = open(down, 1, b, nil); err != nil {
++		return err
++	}
++	b, err = readN(conn, 18)
++	if err != nil {
++		return err
++	}
++	b, err = open(down, 2, b, nil)
++	if err != nil {
++		return err
++	}
++	b, err = readN(conn, int(binary.BigEndian.Uint16(b)))
++	if err != nil {
++		return err
++	}
++	if _, err = open(down, 3, b, nil); err != nil {
++		return err
++	}
++	if _, err = conn.Write(record(up, 1, want)); err != nil {
++		return err
++	}
++	got, err := readRecord(conn, down, 4)
++	if err != nil {
++		return err
++	}
++	if !bytes.Equal(got, want) {
++		return fmt.Errorf("independent client received wrong plaintext")
++	}
++	return nil
++}
++func TestIndependentWirePeers(t *testing.T) {
++	for _, role := range []string{"client", "server"} {
++		t.Run(role, func(t *testing.T) {
++			k, err := mlkem.GenerateKey768()
++			if err != nil {
++				t.Fatal(err)
++			}
++			a, b := tcpPair(t)
++			payload := []byte("independent hybrid ML-KEM-768 and X25519 wire check")
++			done := make(chan error, 1)
++			var conn *enc.CommonConn
++			if role == "client" {
++				c := new(enc.ClientInstance)
++				if err = c.Init([][]byte{k.EncapsulationKey().Bytes()}, 0, 0); err != nil {
++					t.Fatal(err)
++				}
++				go func() { done <- referenceServer(b, k, payload) }()
++				conn, err = c.Handshake(a)
++				if err == nil {
++					_, err = conn.Write(payload)
++				}
++				if err == nil {
++					var got []byte
++					got, err = readN(conn, len(payload))
++					if err == nil && !bytes.Equal(got, payload) {
++						err = fmt.Errorf("wrong reply")
++					}
++				}
++			} else {
++				s := new(enc.ServerInstance)
++				if err = s.Init([][]byte{k.Bytes()}, 0, 0); err != nil {
++					t.Fatal(err)
++				}
++				defer s.Close()
++				go func() { done <- referenceClient(a, k.EncapsulationKey(), payload) }()
++				conn, err = s.Handshake(b)
++				if err == nil {
++					var got []byte
++					got, err = readN(conn, len(payload))
++					if err == nil && !bytes.Equal(got, payload) {
++						err = fmt.Errorf("wrong request")
++					}
++				}
++				if err == nil {
++					_, err = conn.Write(payload)
++				}
++			}
++			if err != nil {
++				t.Fatal(err)
++			}
++			if err = <-done; err != nil {
++				t.Fatal(err)
++			}
++		})
++	}
++}
+diff --git a/testing/pqcbench_vless_config/config_test.go b/testing/pqcbench_vless_config/config_test.go
+new file mode 100644
+index 0000000..4a3fa05
+--- /dev/null
++++ b/testing/pqcbench_vless_config/config_test.go
+@@ -0,0 +1,149 @@
++package pqcbench_vless_config_test
++
++import (
++	"bytes"
++	"crypto/mlkem"
++	"encoding/base64"
++	"encoding/json"
++	"fmt"
++	"io"
++	"net"
++	"testing"
++	"time"
++
++	"github.com/xtls/xray-core/core"
++	"github.com/xtls/xray-core/infra/conf"
++	_ "github.com/xtls/xray-core/main/distro/all"
++	"google.golang.org/protobuf/reflect/protoreflect"
++)
++
++const userID = "b0e87bb0-263c-48cf-97c9-1c24ef4c1f9a"
++
++func keys(t *testing.T) (string, string) {
++	t.Helper()
++	k, err := mlkem.GenerateKey768()
++	if err != nil {
++		t.Fatal(err)
++	}
++	return base64.RawURLEncoding.EncodeToString(k.Bytes()), base64.RawURLEncoding.EncodeToString(k.EncapsulationKey().Bytes())
++}
++func TestConfigEncryption(t *testing.T) {
++	private, public := keys(t)
++	for modeIndex, mode := range []string{"native", "xorpub", "random"} {
++		for _, resume := range []bool{false, true} {
++			t.Run(fmt.Sprintf("%s/resume=%v", mode, resume), func(t *testing.T) {
++				st, ct := "1rtt", "1rtt"
++				seconds := uint64(0)
++				if resume {
++					st, ct = "60s", "0rtt"
++					seconds = 60
++				}
++				c := conf.VLessInboundConfig{Decryption: "mlkem768x25519plus." + mode + "." + st + "." + private}
++				m, err := c.Build()
++				if err != nil {
++					t.Fatal(err)
++				}
++				r := m.ProtoReflect()
++				for name, want := range map[protoreflect.Name]uint64{"xorMode": uint64(modeIndex), "seconds": seconds} {
++					f := r.Descriptor().Fields().ByName(name)
++					if f == nil || r.Get(f).Uint() != want {
++						t.Fatalf("incorrect %s", name)
++					}
++				}
++				f := r.Descriptor().Fields().ByName("decryption")
++				if r.Get(f).String() != private {
++					t.Fatal("private key not forwarded")
++				}
++				raw := fmt.Sprintf(`{"vnext":[{"address":"127.0.0.1","port":443,"users":[{"id":%q,"encryption":%q}]}]}`, userID, "mlkem768x25519plus."+mode+"."+ct+"."+public)
++				var out conf.VLessOutboundConfig
++				if err := json.Unmarshal([]byte(raw), &out); err != nil {
++					t.Fatal(err)
++				}
++				if _, err := out.Build(); err != nil {
++					t.Fatal(err)
++				}
++			})
++		}
++	}
++}
++func TestInvalidConfig(t *testing.T) {
++	private, _ := keys(t)
++	for index, value := range []string{"", "aes-256-gcm", "mlkem768x25519plus.native.1rtt", "mlkem768x25519plus.invalid.1rtt." + private, "mlkem768x25519plus.native.bad." + private, "mlkem768x25519plus.native.1rtt.AA"} {
++		t.Run(fmt.Sprint(index), func(t *testing.T) {
++			c := conf.VLessInboundConfig{Decryption: value}
++			if _, err := c.Build(); err == nil {
++				t.Fatal("invalid config accepted")
++			}
++		})
++	}
++}
++func freePort(t *testing.T) int {
++	t.Helper()
++	l, e := net.Listen("tcp", "127.0.0.1:0")
++	if e != nil {
++		t.Fatal(e)
++	}
++	p := l.Addr().(*net.TCPAddr).Port
++	l.Close()
++	return p
++}
++func TestVLESSRuntime(t *testing.T) {
++	for _, mode := range []string{"none", "native", "xorpub", "random"} {
++		t.Run(mode, func(t *testing.T) {
++			private, public := keys(t)
++			decrypt, encrypt := "none", "none"
++			if mode != "none" {
++				decrypt = "mlkem768x25519plus." + mode + ".60s." + private
++				encrypt = "mlkem768x25519plus." + mode + ".0rtt." + public
++			}
++			echo, err := net.Listen("tcp", "127.0.0.1:0")
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer echo.Close()
++			go func() {
++				for {
++					c, e := echo.Accept()
++					if e != nil {
++						return
++					}
++					go func() { defer c.Close(); io.Copy(c, c) }()
++				}
++			}()
++			serverPort, clientPort := freePort(t), freePort(t)
++			serverJSON := fmt.Sprintf(`{"log":{"loglevel":"none"},"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"vless","settings":{"decryption":%q,"clients":[{"id":%q}]}}],"outbounds":[{"protocol":"freedom"}]}`, serverPort, decrypt, userID)
++			server, err := core.StartInstance("json", []byte(serverJSON))
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer server.Close()
++			clientJSON := fmt.Sprintf(`{"log":{"loglevel":"none"},"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"dokodemo-door","settings":{"address":"127.0.0.1","port":%d,"network":"tcp"}}],"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"127.0.0.1","port":%d,"users":[{"id":%q,"encryption":%q}]}]}}]}`, clientPort, echo.Addr().(*net.TCPAddr).Port, serverPort, userID, encrypt)
++			client, err := core.StartInstance("json", []byte(clientJSON))
++			if err != nil {
++				t.Fatal(err)
++			}
++			defer client.Close()
++			for i := 0; i < 2; i++ {
++				conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", clientPort), time.Second)
++				if err != nil {
++					t.Fatal(err)
++				}
++				conn.SetDeadline(time.Now().Add(5 * time.Second))
++				payload := bytes.Repeat([]byte("VLESS end-to-end application data"), 600)
++				if _, err = conn.Write(payload); err != nil {
++					conn.Close()
++					t.Fatal(err)
++				}
++				got := make([]byte, len(payload))
++				_, err = io.ReadFull(conn, got)
++				conn.Close()
++				if err != nil {
++					t.Fatal(err)
++				}
++				if !bytes.Equal(got, payload) {
++					t.Fatal("runtime payload differs")
++				}
++			}
++		})
++	}
++}

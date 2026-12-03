@@ -1,0 +1,84 @@
+diff --git a/tests/hazmat/primitives/test_mlkem_contract.py b/tests/hazmat/primitives/test_mlkem_contract.py
+new file mode 100644
+index 000000000..76bc74405
+--- /dev/null
++++ b/tests/hazmat/primitives/test_mlkem_contract.py
+@@ -0,0 +1,78 @@
++import copy
++
++import pytest
++
++from cryptography.hazmat.primitives import serialization
++from cryptography.hazmat.primitives.asymmetric.mlkem import (
++    MLKEM768PrivateKey,
++    MLKEM768PublicKey,
++)
++
++
++class TestMLKEM768Contract:
++    def test_backend_supported(self, backend):
++        assert backend.mlkem_supported() is True
++
++    def test_generate_and_public_key(self, backend):
++        private_key = MLKEM768PrivateKey.generate()
++        assert isinstance(private_key, MLKEM768PrivateKey)
++
++        public_key = private_key.public_key()
++        assert isinstance(public_key, MLKEM768PublicKey)
++
++    def test_encapsulate_decapsulate(self, backend):
++        private_key = MLKEM768PrivateKey.generate()
++        public_key = private_key.public_key()
++
++        shared_secret, ciphertext = public_key.encapsulate()
++        assert len(shared_secret) == 32
++        assert len(ciphertext) == 1088
++        assert private_key.decapsulate(ciphertext) == shared_secret
++
++    def test_private_bytes_raw(self, backend):
++        private_key = MLKEM768PrivateKey.generate()
++
++        raw = private_key.private_bytes_raw()
++        assert len(raw) == 64
++        assert raw == private_key.private_bytes(
++            serialization.Encoding.Raw,
++            serialization.PrivateFormat.Raw,
++            serialization.NoEncryption(),
++        )
++
++    def test_from_seed_bytes(self, backend):
++        seed = b"0" * 64
++        private_key = MLKEM768PrivateKey.from_seed_bytes(seed)
++        assert private_key.private_bytes_raw() == seed
++
++    def test_from_public_bytes(self, backend):
++        private_key = MLKEM768PrivateKey.generate()
++        public_key = private_key.public_key()
++
++        raw = public_key.public_bytes_raw()
++        restored = MLKEM768PublicKey.from_public_bytes(raw)
++        assert restored.public_bytes_raw() == raw
++
++    def test_public_key_equality(self, backend):
++        private_key = MLKEM768PrivateKey.generate()
++        pub1 = private_key.public_key()
++        pub2 = private_key.public_key()
++        pub3 = MLKEM768PrivateKey.generate().public_key()
++        assert pub1 == pub2
++        assert pub1 != pub3
++        assert pub1 != object()
++
++    def test_public_key_copy(self, backend):
++        private_key = MLKEM768PrivateKey.generate()
++        pub1 = private_key.public_key()
++        pub2 = copy.copy(pub1)
++        assert pub1 == pub2
++
++    def test_private_key_copy(self, backend):
++        key1 = MLKEM768PrivateKey.generate()
++        key2 = copy.copy(key1)
++        assert key1.private_bytes_raw() == key2.private_bytes_raw()
++
++    def test_invalid_public_key(self, backend):
++        with pytest.raises(ValueError):
++            MLKEM768PublicKey.from_public_bytes(b"\xff" * 1184).encapsulate()

@@ -1,0 +1,44 @@
+diff --git a/ssh/mldsa.go b/ssh/mldsa.go
+index d4b8f70..12e7c1b 100644
+--- a/ssh/mldsa.go
++++ b/ssh/mldsa.go
+@@ -63,11 +63,37 @@ func (k *mldsaPublicKey) Type() string {
+ }
+ 
+ func parseMLDSA(in []byte, algo string) (out PublicKey, rest []byte, err error) {
++	params, err := mldsaParameters(algo)
++	if err != nil {
++		return nil, nil, err
++	}
++
++	var w struct {
++		KeyBytes []byte
++		Rest     []byte `ssh:"rest"`
++	}
++
++	if err := Unmarshal(in, &w); err != nil {
++		return nil, nil, err
++	}
++
++	key, err := mldsa.NewPublicKey(params, w.KeyBytes)
++	if err != nil {
++		return nil, nil, fmt.Errorf("ssh: invalid %s public key: %v", params, err)
++	}
++
++	return &mldsaPublicKey{key: key}, w.Rest, nil
+-	return nil, nil, errors.New("unimplemented")
+ }
+ 
+ func (k *mldsaPublicKey) Marshal() []byte {
++	w := struct {
++		Name     string
++		KeyBytes []byte
++	}{
++		k.Type(),
++		k.key.Bytes(),
++	}
++	return Marshal(&w)
+-	return nil
+ }
+ 
+ func (k *mldsaPublicKey) Verify(b []byte, sig *Signature) error {

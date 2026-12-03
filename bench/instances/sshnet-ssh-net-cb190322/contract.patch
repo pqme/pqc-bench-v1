@@ -1,0 +1,22 @@
+diff --git a/test/Renci.SshNet.Tests/Classes/KeyExchangeMLKem768X25519Sha256Contract.cs b/test/Renci.SshNet.Tests/Classes/KeyExchangeMLKem768X25519Sha256Contract.cs
+new file mode 100644
+index 0000000..0cae6f5
+--- /dev/null
++++ b/test/Renci.SshNet.Tests/Classes/KeyExchangeMLKem768X25519Sha256Contract.cs
+@@ -0,0 +1,16 @@
++using Microsoft.VisualStudio.TestTools.UnitTesting;
++
++namespace Renci.SshNet.Tests.Classes
++{
++    [TestClass]
++    public class KeyExchangeMLKem768X25519Sha256Contract
++    {
++        [TestMethod]
++        public void KeyExchangeAlgorithmIsRegistered()
++        {
++            var connectionInfo = new ConnectionInfo("host", "user", new PasswordAuthenticationMethod("user", "password"));
++
++            Assert.IsTrue(connectionInfo.KeyExchangeAlgorithms.ContainsKey("mlkem768x25519-sha256"));
++        }
++    }
++}

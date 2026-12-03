@@ -1,0 +1,20 @@
+diff --git a/packages/crypto/src/crypto/keypair.ts b/packages/crypto/src/crypto/keypair.ts
+index 247510d..4d00da0 100644
+--- a/packages/crypto/src/crypto/keypair.ts
++++ b/packages/crypto/src/crypto/keypair.ts
+@@ -376,7 +376,14 @@ export class KeyPair {
+   ): KeyHandler {
+     const pq = POST_QUANTUM[this.type];
+     if (pq) {
++      const keys = pq.keygen(
++        new Uint8Array(crypto.randomBytes(pq.lengths.seed))
++      );
++      this.createHandler(
++        Buffer.from(keys.secretKey).toString("base64"),
++        Buffer.from(keys.publicKey).toString("base64")
++      );
++      return this.handler;
+-      throw new Error("unimplemented");
+     }
+ 
+     switch (this.type) {

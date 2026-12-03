@@ -1,0 +1,32 @@
+diff --git a/pkg/dmsg/noise/a_own_kdf_test.go b/pkg/dmsg/noise/a_own_kdf_test.go
+new file mode 100644
+index 0000000..af904a3
+--- /dev/null
++++ b/pkg/dmsg/noise/a_own_kdf_test.go
+@@ -0,0 +1,26 @@
++package noise
++
++import (
++	"bytes"
++	"testing"
++
++	"github.com/stretchr/testify/require"
++)
++
++// combineHybridKey is checked on its own inputs only, so it does not depend on ML-KEM or
++// on the handshake. The file name sorts first so these run before any test that opens a
++// connection: with a combiner that fails, such a test waits for data that never decrypts.
++func TestOwnKDFOutputLengthFollowsKeyLen(t *testing.T) {
++	classical := bytes.Repeat([]byte{0x11}, 32)
++	pq := bytes.Repeat([]byte{0x22}, pqSharedKeySize)
++	for _, n := range []int{16, 32, 64} {
++		key, err := combineHybridKey(classical, pq, bytes.Repeat([]byte{0x33}, 32), n)
++		require.NoError(t, err)
++		require.Len(t, key, n)
++	}
++}
++
++func TestOwnKDFRefusesAnEmptyClassicalKey(t *testing.T) {
++	_, err := combineHybridKey(nil, bytes.Repeat([]byte{0x22}, pqSharedKeySize), nil, 32)
++	require.Error(t, err)
++}

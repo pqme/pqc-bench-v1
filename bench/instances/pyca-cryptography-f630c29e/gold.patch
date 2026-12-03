@@ -1,0 +1,814 @@
+diff --git a/src/cryptography/hazmat/backends/openssl/backend.py b/src/cryptography/hazmat/backends/openssl/backend.py
+index 1ac8335a65..3e95135685 100644
+--- a/src/cryptography/hazmat/backends/openssl/backend.py
++++ b/src/cryptography/hazmat/backends/openssl/backend.py
+@@ -272,6 +272,9 @@ def x448_supported(self) -> bool:
+             and not rust_openssl.CRYPTOGRAPHY_IS_AWSLC
+         )
+ 
++    def mldsa_supported(self) -> bool:
++        return rust_openssl.CRYPTOGRAPHY_IS_AWSLC
++
+     def ed25519_supported(self) -> bool:
+         return not self._fips_enabled
+ 
+diff --git a/src/cryptography/hazmat/bindings/_rust/openssl/__init__.pyi b/src/cryptography/hazmat/bindings/_rust/openssl/__init__.pyi
+index 1504f458ca..16c8a2b80b 100644
+--- a/src/cryptography/hazmat/bindings/_rust/openssl/__init__.pyi
++++ b/src/cryptography/hazmat/bindings/_rust/openssl/__init__.pyi
+@@ -18,6 +18,7 @@ from cryptography.hazmat.bindings._rust.openssl import (
+     hpke,
+     kdf,
+     keys,
++    mldsa,
+     poly1305,
+     rsa,
+     x448,
+@@ -38,6 +39,7 @@ __all__ = [
+     "hpke",
+     "kdf",
+     "keys",
++    "mldsa",
+     "openssl_version",
+     "openssl_version_text",
+     "poly1305",
+diff --git a/src/cryptography/hazmat/bindings/_rust/openssl/mldsa.pyi b/src/cryptography/hazmat/bindings/_rust/openssl/mldsa.pyi
+new file mode 100644
+index 0000000000..83ef45f65d
+--- /dev/null
++++ b/src/cryptography/hazmat/bindings/_rust/openssl/mldsa.pyi
+@@ -0,0 +1,13 @@
++# This file is dual licensed under the terms of the Apache License, Version
++# 2.0, and the BSD License. See the LICENSE file in the root of this repository
++# for complete details.
++
++from cryptography.hazmat.primitives.asymmetric import mldsa
++from cryptography.utils import Buffer
++
++class MlDsa65PrivateKey: ...
++class MlDsa65PublicKey: ...
++
++def generate_key() -> mldsa.MlDsa65PrivateKey: ...
++def from_public_bytes(data: bytes) -> mldsa.MlDsa65PublicKey: ...
++def from_seed_bytes(data: Buffer) -> mldsa.MlDsa65PrivateKey: ...
+diff --git a/src/cryptography/hazmat/primitives/asymmetric/mldsa.py b/src/cryptography/hazmat/primitives/asymmetric/mldsa.py
+new file mode 100644
+index 0000000000..b4ac1a08c7
+--- /dev/null
++++ b/src/cryptography/hazmat/primitives/asymmetric/mldsa.py
+@@ -0,0 +1,155 @@
++# This file is dual licensed under the terms of the Apache License, Version
++# 2.0, and the BSD License. See the LICENSE file in the root of this repository
++# for complete details.
++
++from __future__ import annotations
++
++import abc
++
++from cryptography.exceptions import UnsupportedAlgorithm, _Reasons
++from cryptography.hazmat.bindings._rust import openssl as rust_openssl
++from cryptography.hazmat.primitives import _serialization
++from cryptography.utils import Buffer
++
++
++class MlDsa65PublicKey(metaclass=abc.ABCMeta):
++    @classmethod
++    def from_public_bytes(cls, data: bytes) -> MlDsa65PublicKey:
++        from cryptography.hazmat.backends.openssl.backend import backend
++
++        if not backend.mldsa_supported():
++            raise UnsupportedAlgorithm(
++                "ML-DSA-65 is not supported by this backend.",
++                _Reasons.UNSUPPORTED_PUBLIC_KEY_ALGORITHM,
++            )
++
++        return rust_openssl.mldsa.from_public_bytes(data)
++
++    @abc.abstractmethod
++    def public_bytes(
++        self,
++        encoding: _serialization.Encoding,
++        format: _serialization.PublicFormat,
++    ) -> bytes:
++        """
++        The serialized bytes of the public key.
++        """
++
++    @abc.abstractmethod
++    def public_bytes_raw(self) -> bytes:
++        """
++        The raw bytes of the public key.
++        Equivalent to public_bytes(Raw, Raw).
++
++        The public key is 1,952 bytes for MLDSA-65.
++        """
++
++    @abc.abstractmethod
++    def verify(
++        self,
++        signature: Buffer,
++        data: Buffer,
++        context: Buffer | None = None,
++    ) -> None:
++        """
++        Verify the signature.
++        """
++
++    @abc.abstractmethod
++    def __eq__(self, other: object) -> bool:
++        """
++        Checks equality.
++        """
++
++    @abc.abstractmethod
++    def __copy__(self) -> MlDsa65PublicKey:
++        """
++        Returns a copy.
++        """
++
++    @abc.abstractmethod
++    def __deepcopy__(self, memo: dict) -> MlDsa65PublicKey:
++        """
++        Returns a deep copy.
++        """
++
++
++if hasattr(rust_openssl, "mldsa"):
++    MlDsa65PublicKey.register(rust_openssl.mldsa.MlDsa65PublicKey)
++
++
++class MlDsa65PrivateKey(metaclass=abc.ABCMeta):
++    @classmethod
++    def generate(cls) -> MlDsa65PrivateKey:
++        from cryptography.hazmat.backends.openssl.backend import backend
++
++        if not backend.mldsa_supported():
++            raise UnsupportedAlgorithm(
++                "ML-DSA-65 is not supported by this backend.",
++                _Reasons.UNSUPPORTED_PUBLIC_KEY_ALGORITHM,
++            )
++
++        return rust_openssl.mldsa.generate_key()
++
++    @classmethod
++    def from_seed_bytes(cls, data: Buffer) -> MlDsa65PrivateKey:
++        from cryptography.hazmat.backends.openssl.backend import backend
++
++        if not backend.mldsa_supported():
++            raise UnsupportedAlgorithm(
++                "ML-DSA-65 is not supported by this backend.",
++                _Reasons.UNSUPPORTED_PUBLIC_KEY_ALGORITHM,
++            )
++
++        return rust_openssl.mldsa.from_seed_bytes(data)
++
++    @abc.abstractmethod
++    def public_key(self) -> MlDsa65PublicKey:
++        """
++        The MlDsa65PublicKey derived from the private key.
++        """
++
++    @abc.abstractmethod
++    def private_bytes(
++        self,
++        encoding: _serialization.Encoding,
++        format: _serialization.PrivateFormat,
++        encryption_algorithm: _serialization.KeySerializationEncryption,
++    ) -> bytes:
++        """
++        The serialized bytes of the private key.
++
++        This method only returns the serialization of the seed form of the
++        private key, never the expanded one.
++        """
++
++    @abc.abstractmethod
++    def private_bytes_raw(self) -> bytes:
++        """
++        The raw bytes of the private key.
++        Equivalent to private_bytes(Raw, Raw, NoEncryption()).
++
++        This method only returns the seed form of the private key (32 bytes).
++        """
++
++    @abc.abstractmethod
++    def sign(self, data: Buffer, context: Buffer | None = None) -> bytes:
++        """
++        Signs the data.
++        """
++
++    @abc.abstractmethod
++    def __copy__(self) -> MlDsa65PrivateKey:
++        """
++        Returns a copy.
++        """
++
++    @abc.abstractmethod
++    def __deepcopy__(self, memo: dict) -> MlDsa65PrivateKey:
++        """
++        Returns a deep copy.
++        """
++
++
++if hasattr(rust_openssl, "mldsa"):
++    MlDsa65PrivateKey.register(rust_openssl.mldsa.MlDsa65PrivateKey)
+diff --git a/src/cryptography/hazmat/primitives/asymmetric/types.py b/src/cryptography/hazmat/primitives/asymmetric/types.py
+index 1fe4eaf51d..3854e2e234 100644
+--- a/src/cryptography/hazmat/primitives/asymmetric/types.py
++++ b/src/cryptography/hazmat/primitives/asymmetric/types.py
+@@ -13,6 +13,7 @@
+     ec,
+     ed448,
+     ed25519,
++    mldsa,
+     rsa,
+     x448,
+     x25519,
+@@ -26,6 +27,7 @@
+     ec.EllipticCurvePublicKey,
+     ed25519.Ed25519PublicKey,
+     ed448.Ed448PublicKey,
++    mldsa.MlDsa65PublicKey,
+     x25519.X25519PublicKey,
+     x448.X448PublicKey,
+ ]
+@@ -42,6 +44,7 @@
+     dh.DHPrivateKey,
+     ed25519.Ed25519PrivateKey,
+     ed448.Ed448PrivateKey,
++    mldsa.MlDsa65PrivateKey,
+     rsa.RSAPrivateKey,
+     dsa.DSAPrivateKey,
+     ec.EllipticCurvePrivateKey,
+diff --git a/src/rust/cryptography-key-parsing/src/pkcs8.rs b/src/rust/cryptography-key-parsing/src/pkcs8.rs
+index 2ac84d0d17..5c7354d253 100644
+--- a/src/rust/cryptography-key-parsing/src/pkcs8.rs
++++ b/src/rust/cryptography-key-parsing/src/pkcs8.rs
+@@ -22,6 +22,28 @@ pub struct PrivateKeyInfo<'a> {
+     pub attributes: Option<Attributes<'a>>,
+ }
+ 
++// RFC 9881 Section 6.5
++#[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++#[derive(asn1::Asn1Read, asn1::Asn1Write)]
++pub enum MlDsaPrivateKey {
++    #[implicit(0)]
++    Seed([u8; 32]),
++}
++
++/// Extract the 32-byte ML-DSA-65 seed from a private key.
++///
++/// AWS-LC's `raw_private_key()` returns the expanded key, not the seed.
++/// This function round-trips through the native PKCS#8 encoding to extract it.
++/// https://github.com/aws/aws-lc/issues/3072
++#[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++pub fn mldsa_seed_from_pkey(
++    pkey: &openssl::pkey::PKeyRef<openssl::pkey::Private>,
++) -> Result<MlDsaPrivateKey, openssl::error::ErrorStack> {
++    let pkcs8_der = pkey.private_key_to_pkcs8()?;
++    let pki = asn1::parse_single::<PrivateKeyInfo<'_>>(&pkcs8_der).unwrap();
++    Ok(asn1::parse_single::<MlDsaPrivateKey>(pki.private_key).unwrap())
++}
++
+ pub fn parse_private_key(
+     data: &[u8],
+ ) -> KeyParsingResult<openssl::pkey::PKey<openssl::pkey::Private>> {
+@@ -108,6 +130,12 @@ pub fn parse_private_key(
+             )?)
+         }
+ 
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        AlgorithmParameters::MlDsa65 => {
++            let MlDsaPrivateKey::Seed(seed) = asn1::parse_single::<MlDsaPrivateKey>(k.private_key)?;
++            Ok(cryptography_openssl::mldsa::new_raw_private_key(&seed)?)
++        }
++
+         _ => Err(KeyParsingError::UnsupportedKeyType(
+             k.algorithm.oid().clone(),
+         )),
+@@ -443,6 +471,11 @@ pub fn serialize_private_key(
+ 
+             (params, private_key_der)
+         }
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        cryptography_openssl::mldsa::PKEY_ID => {
++            let private_key_der = asn1::write_single(&mldsa_seed_from_pkey(pkey)?)?;
++            (AlgorithmParameters::MlDsa65, private_key_der)
++        }
+         _ => {
+             unimplemented!("Unknown key type");
+         }
+diff --git a/src/rust/cryptography-key-parsing/src/spki.rs b/src/rust/cryptography-key-parsing/src/spki.rs
+index 7ce292b642..da18f6f6fd 100644
+--- a/src/rust/cryptography-key-parsing/src/spki.rs
++++ b/src/rust/cryptography-key-parsing/src/spki.rs
+@@ -100,6 +100,12 @@ pub fn parse_public_key(
+ 
+             Ok(openssl::pkey::PKey::from_dh(dh)?)
+         }
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        AlgorithmParameters::MlDsa65 => Ok(cryptography_openssl::mldsa::new_raw_public_key(
++            k.subject_public_key.as_bytes(),
++        )
++        .map_err(|_| KeyParsingError::InvalidKey)?),
++
+         _ => Err(KeyParsingError::UnsupportedKeyType(
+             k.algorithm.oid().clone(),
+         )),
+@@ -214,6 +220,15 @@ pub fn serialize_public_key(
+ 
+             (params, pub_key_der)
+         }
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        cryptography_openssl::mldsa::PKEY_ID => {
++            let raw_bytes = pkey.raw_public_key()?;
++            assert_eq!(
++                raw_bytes.len(),
++                cryptography_openssl::mldsa::MLDSA65_PUBLIC_KEY_BYTES
++            );
++            (AlgorithmParameters::MlDsa65, raw_bytes)
++        }
+         _ => {
+             unimplemented!("Unknown key type");
+         }
+diff --git a/src/rust/cryptography-openssl/src/lib.rs b/src/rust/cryptography-openssl/src/lib.rs
+index 7dcf8599f0..1f90f08c50 100644
+--- a/src/rust/cryptography-openssl/src/lib.rs
++++ b/src/rust/cryptography-openssl/src/lib.rs
+@@ -9,6 +9,8 @@ pub mod aead;
+ pub mod cmac;
+ pub mod fips;
+ pub mod hmac;
++#[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++pub mod mldsa;
+ #[cfg(any(
+     CRYPTOGRAPHY_IS_BORINGSSL,
+     CRYPTOGRAPHY_IS_LIBRESSL,
+diff --git a/src/rust/cryptography-openssl/src/mldsa.rs b/src/rust/cryptography-openssl/src/mldsa.rs
+new file mode 100644
+index 0000000000..617d82e063
+--- /dev/null
++++ b/src/rust/cryptography-openssl/src/mldsa.rs
+@@ -0,0 +1,152 @@
++// This file is dual licensed under the terms of the Apache License, Version
++// 2.0, and the BSD License. See the LICENSE file in the root of this repository
++// for complete details.
++
++use foreign_types_shared::ForeignType;
++use openssl_sys as ffi;
++use std::os::raw::c_int;
++
++use crate::{cvt, cvt_p, OpenSSLResult};
++
++const NID_ML_DSA_65: c_int = ffi::NID_MLDSA65;
++pub const PKEY_ID: openssl::pkey::Id = openssl::pkey::Id::from_raw(ffi::NID_PQDSA);
++const MLDSA65_SIGNATURE_BYTES: usize = 3309;
++pub const MLDSA65_PUBLIC_KEY_BYTES: usize = 1952;
++pub const MLDSA65_SEED_BYTES: usize = 32;
++
++extern "C" {
++    // We call ml_dsa_65_sign/verify directly instead of going through
++    // EVP_DigestSign/EVP_DigestVerify because the EVP PQDSA path hardcodes
++    // context to (NULL, 0), so we'd lose context string support.
++    fn ml_dsa_65_sign(
++        private_key: *const u8,
++        sig: *mut u8,
++        sig_len: *mut usize,
++        message: *const u8,
++        message_len: usize,
++        ctx_string: *const u8,
++        ctx_string_len: usize,
++    ) -> c_int;
++
++    fn ml_dsa_65_verify(
++        public_key: *const u8,
++        sig: *const u8,
++        sig_len: usize,
++        message: *const u8,
++        message_len: usize,
++        ctx_string: *const u8,
++        ctx_string_len: usize,
++    ) -> c_int;
++}
++
++pub fn new_raw_private_key(
++    data: &[u8],
++) -> OpenSSLResult<openssl::pkey::PKey<openssl::pkey::Private>> {
++    // SAFETY: EVP_PKEY_pqdsa_new_raw_private_key creates a new EVP_PKEY from
++    // raw key bytes. For ML-DSA-65, a 32-byte seed expands into the full
++    // keypair.
++    unsafe {
++        let pkey = cvt_p(ffi::EVP_PKEY_pqdsa_new_raw_private_key(
++            NID_ML_DSA_65,
++            data.as_ptr(),
++            data.len(),
++        ))?;
++        Ok(openssl::pkey::PKey::from_ptr(pkey))
++    }
++}
++
++pub fn new_raw_public_key(
++    data: &[u8],
++) -> OpenSSLResult<openssl::pkey::PKey<openssl::pkey::Public>> {
++    // SAFETY: EVP_PKEY_pqdsa_new_raw_public_key creates a new EVP_PKEY from
++    // raw public key bytes.
++    unsafe {
++        let pkey = cvt_p(ffi::EVP_PKEY_pqdsa_new_raw_public_key(
++            NID_ML_DSA_65,
++            data.as_ptr(),
++            data.len(),
++        ))?;
++        Ok(openssl::pkey::PKey::from_ptr(pkey))
++    }
++}
++
++pub fn sign(
++    pkey: &openssl::pkey::PKeyRef<openssl::pkey::Private>,
++    data: &[u8],
++    context: &[u8],
++) -> OpenSSLResult<Vec<u8>> {
++    let raw_key = pkey.raw_private_key()?;
++
++    let mut sig = vec![0u8; MLDSA65_SIGNATURE_BYTES];
++    let mut sig_len: usize = 0;
++
++    let msg_ptr = if data.is_empty() {
++        std::ptr::null()
++    } else {
++        data.as_ptr()
++    };
++    let ctx_ptr = if context.is_empty() {
++        std::ptr::null()
++    } else {
++        context.as_ptr()
++    };
++
++    // SAFETY: ml_dsa_65_sign takes raw key bytes, message, and context.
++    unsafe {
++        let r = ml_dsa_65_sign(
++            raw_key.as_ptr(),
++            sig.as_mut_ptr(),
++            &mut sig_len,
++            msg_ptr,
++            data.len(),
++            ctx_ptr,
++            context.len(),
++        );
++        cvt(r)?;
++    }
++
++    sig.truncate(sig_len);
++    Ok(sig)
++}
++
++pub fn verify(
++    pkey: &openssl::pkey::PKeyRef<openssl::pkey::Public>,
++    signature: &[u8],
++    data: &[u8],
++    context: &[u8],
++) -> OpenSSLResult<bool> {
++    let raw_key = pkey.raw_public_key()?;
++
++    let msg_ptr = if data.is_empty() {
++        std::ptr::null()
++    } else {
++        data.as_ptr()
++    };
++    let ctx_ptr = if context.is_empty() {
++        std::ptr::null()
++    } else {
++        context.as_ptr()
++    };
++
++    // SAFETY: ml_dsa_65_verify takes raw key bytes, signature, message,
++    // and context.
++    let r = unsafe {
++        ml_dsa_65_verify(
++            raw_key.as_ptr(),
++            signature.as_ptr(),
++            signature.len(),
++            msg_ptr,
++            data.len(),
++            ctx_ptr,
++            context.len(),
++        )
++    };
++
++    if r != 1 {
++        // Clear any errors from the OpenSSL error stack to prevent
++        // leaking errors into subsequent operations.
++        let _ = openssl::error::ErrorStack::get();
++    }
++
++    Ok(r == 1)
++}
+diff --git a/src/rust/cryptography-x509/src/common.rs b/src/rust/cryptography-x509/src/common.rs
+index 8d9e9ddcff..7a22c100ca 100644
+--- a/src/rust/cryptography-x509/src/common.rs
++++ b/src/rust/cryptography-x509/src/common.rs
+@@ -53,6 +53,9 @@ pub enum AlgorithmParameters<'a> {
+     #[defined_by(oid::ED448_OID)]
+     Ed448,
+ 
++    #[defined_by(oid::ML_DSA_65_OID)]
++    MlDsa65,
++
+     #[defined_by(oid::X25519_OID)]
+     X25519,
+     #[defined_by(oid::X448_OID)]
+diff --git a/src/rust/cryptography-x509/src/oid.rs b/src/rust/cryptography-x509/src/oid.rs
+index edae48def6..4a69312d7c 100644
+--- a/src/rust/cryptography-x509/src/oid.rs
++++ b/src/rust/cryptography-x509/src/oid.rs
+@@ -109,6 +109,8 @@ pub const X448_OID: asn1::ObjectIdentifier = asn1::oid!(1, 3, 101, 111);
+ pub const ED25519_OID: asn1::ObjectIdentifier = asn1::oid!(1, 3, 101, 112);
+ pub const ED448_OID: asn1::ObjectIdentifier = asn1::oid!(1, 3, 101, 113);
+ 
++pub const ML_DSA_65_OID: asn1::ObjectIdentifier = asn1::oid!(2, 16, 840, 1, 101, 3, 4, 3, 18);
++
+ // Hashes
+ pub const SHA1_OID: asn1::ObjectIdentifier = asn1::oid!(1, 3, 14, 3, 2, 26);
+ pub const SHA224_OID: asn1::ObjectIdentifier = asn1::oid!(2, 16, 840, 1, 101, 3, 4, 2, 4);
+diff --git a/src/rust/src/backend/keys.rs b/src/rust/src/backend/keys.rs
+index b8fc6f2477..a638c305f0 100644
+--- a/src/rust/src/backend/keys.rs
++++ b/src/rust/src/backend/keys.rs
+@@ -167,6 +167,17 @@ fn private_key_from_pkey<'p>(
+         openssl::pkey::Id::DHX => Ok(crate::backend::dh::private_key_from_pkey(pkey)
+             .into_pyobject(py)?
+             .into_any()),
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        cryptography_openssl::mldsa::PKEY_ID => {
++            let pub_len = pkey.raw_public_key()?.len();
++            assert_eq!(
++                pub_len,
++                cryptography_openssl::mldsa::MLDSA65_PUBLIC_KEY_BYTES
++            );
++            Ok(crate::backend::mldsa::private_key_from_pkey(pkey)
++                .into_pyobject(py)?
++                .into_any())
++        }
+         _ => Err(CryptographyError::from(
+             exceptions::UnsupportedAlgorithm::new_err("Unsupported key type."),
+         )),
+@@ -294,6 +305,17 @@ fn public_key_from_pkey<'p>(
+             .into_pyobject(py)?
+             .into_any()),
+ 
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        cryptography_openssl::mldsa::PKEY_ID => {
++            let pub_len = pkey.raw_public_key()?.len();
++            assert_eq!(
++                pub_len,
++                cryptography_openssl::mldsa::MLDSA65_PUBLIC_KEY_BYTES
++            );
++            Ok(crate::backend::mldsa::public_key_from_pkey(pkey)
++                .into_pyobject(py)?
++                .into_any())
++        }
+         _ => Err(CryptographyError::from(
+             exceptions::UnsupportedAlgorithm::new_err("Unsupported key type."),
+         )),
+diff --git a/src/rust/src/backend/mldsa.rs b/src/rust/src/backend/mldsa.rs
+new file mode 100644
+index 0000000000..87961630ff
+--- /dev/null
++++ b/src/rust/src/backend/mldsa.rs
+@@ -0,0 +1,210 @@
++// This file is dual licensed under the terms of the Apache License, Version
++// 2.0, and the BSD License. See the LICENSE file in the root of this repository
++// for complete details.
++
++use pyo3::types::PyAnyMethods;
++
++use crate::backend::utils;
++use crate::buf::CffiBuf;
++use crate::error::{CryptographyError, CryptographyResult};
++use crate::exceptions;
++
++const MAX_CONTEXT_BYTES: usize = 255;
++
++#[pyo3::pyclass(frozen, module = "cryptography.hazmat.bindings._rust.openssl.mldsa")]
++pub(crate) struct MlDsa65PrivateKey {
++    pkey: openssl::pkey::PKey<openssl::pkey::Private>,
++}
++
++#[pyo3::pyclass(frozen, module = "cryptography.hazmat.bindings._rust.openssl.mldsa")]
++pub(crate) struct MlDsa65PublicKey {
++    pkey: openssl::pkey::PKey<openssl::pkey::Public>,
++}
++
++pub(crate) fn private_key_from_pkey(
++    pkey: &openssl::pkey::PKeyRef<openssl::pkey::Private>,
++) -> MlDsa65PrivateKey {
++    MlDsa65PrivateKey {
++        pkey: pkey.to_owned(),
++    }
++}
++
++pub(crate) fn public_key_from_pkey(
++    pkey: &openssl::pkey::PKeyRef<openssl::pkey::Public>,
++) -> MlDsa65PublicKey {
++    MlDsa65PublicKey {
++        pkey: pkey.to_owned(),
++    }
++}
++
++#[pyo3::pyfunction]
++fn generate_key() -> CryptographyResult<MlDsa65PrivateKey> {
++    let mut seed = [0u8; cryptography_openssl::mldsa::MLDSA65_SEED_BYTES];
++    cryptography_openssl::rand::rand_bytes(&mut seed)?;
++    let pkey = cryptography_openssl::mldsa::new_raw_private_key(&seed)?;
++    Ok(MlDsa65PrivateKey { pkey })
++}
++
++#[pyo3::pyfunction]
++fn from_seed_bytes(data: CffiBuf<'_>) -> pyo3::PyResult<MlDsa65PrivateKey> {
++    let pkey = cryptography_openssl::mldsa::new_raw_private_key(data.as_bytes()).map_err(|_| {
++        pyo3::exceptions::PyValueError::new_err("An ML-DSA-65 seed is 32 bytes long")
++    })?;
++    Ok(MlDsa65PrivateKey { pkey })
++}
++
++#[pyo3::pyfunction]
++fn from_public_bytes(data: &[u8]) -> pyo3::PyResult<MlDsa65PublicKey> {
++    let pkey = cryptography_openssl::mldsa::new_raw_public_key(data).map_err(|_| {
++        pyo3::exceptions::PyValueError::new_err("An ML-DSA-65 public key is 1952 bytes long")
++    })?;
++    Ok(MlDsa65PublicKey { pkey })
++}
++
++#[pyo3::pymethods]
++impl MlDsa65PrivateKey {
++    #[pyo3(signature = (data, context=None))]
++    fn sign<'p>(
++        &self,
++        py: pyo3::Python<'p>,
++        data: CffiBuf<'_>,
++        context: Option<CffiBuf<'_>>,
++    ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
++        let ctx_bytes = context.as_ref().map_or(&[][..], |c| c.as_bytes());
++        if ctx_bytes.len() > MAX_CONTEXT_BYTES {
++            return Err(CryptographyError::from(
++                pyo3::exceptions::PyValueError::new_err("Context must be at most 255 bytes"),
++            ));
++        }
++        let sig = cryptography_openssl::mldsa::sign(&self.pkey, data.as_bytes(), ctx_bytes)?;
++        Ok(pyo3::types::PyBytes::new(py, &sig))
++    }
++
++    fn public_key(&self) -> CryptographyResult<MlDsa65PublicKey> {
++        let raw_bytes = self.pkey.raw_public_key()?;
++        Ok(MlDsa65PublicKey {
++            pkey: cryptography_openssl::mldsa::new_raw_public_key(&raw_bytes)?,
++        })
++    }
++
++    fn private_bytes_raw<'p>(
++        &self,
++        py: pyo3::Python<'p>,
++    ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
++        let cryptography_key_parsing::pkcs8::MlDsaPrivateKey::Seed(seed) =
++            cryptography_key_parsing::pkcs8::mldsa_seed_from_pkey(&self.pkey)?;
++        Ok(pyo3::types::PyBytes::new(py, &seed))
++    }
++
++    fn private_bytes<'p>(
++        slf: &pyo3::Bound<'p, Self>,
++        py: pyo3::Python<'p>,
++        encoding: crate::serialization::Encoding,
++        format: crate::serialization::PrivateFormat,
++        encryption_algorithm: &pyo3::Bound<'p, pyo3::PyAny>,
++    ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
++        // Intercept Raw/Raw/NoEncryption so we return the seed.
++        // The generic pkey_private_bytes raw path calls raw_private_key()
++        // which returns the expanded key on AWS-LC, not the seed.
++        if encoding == crate::serialization::Encoding::Raw
++            && format == crate::serialization::PrivateFormat::Raw
++            && encryption_algorithm.is_instance(&crate::types::NO_ENCRYPTION.get(py)?)?
++        {
++            return slf.borrow().private_bytes_raw(py);
++        }
++        utils::pkey_private_bytes(
++            py,
++            slf,
++            &slf.borrow().pkey,
++            encoding,
++            format,
++            encryption_algorithm,
++            true,
++            false,
++        )
++    }
++
++    fn __copy__(slf: pyo3::PyRef<'_, Self>) -> pyo3::PyRef<'_, Self> {
++        slf
++    }
++
++    fn __deepcopy__<'p>(
++        slf: pyo3::PyRef<'p, Self>,
++        _memo: &pyo3::Bound<'p, pyo3::PyAny>,
++    ) -> pyo3::PyRef<'p, Self> {
++        slf
++    }
++}
++
++#[pyo3::pymethods]
++impl MlDsa65PublicKey {
++    #[pyo3(signature = (signature, data, context=None))]
++    fn verify(
++        &self,
++        signature: CffiBuf<'_>,
++        data: CffiBuf<'_>,
++        context: Option<CffiBuf<'_>>,
++    ) -> CryptographyResult<()> {
++        let ctx_bytes = context.as_ref().map_or(&[][..], |c| c.as_bytes());
++        if ctx_bytes.len() > MAX_CONTEXT_BYTES {
++            return Err(CryptographyError::from(
++                pyo3::exceptions::PyValueError::new_err("Context must be at most 255 bytes"),
++            ));
++        }
++        let valid = cryptography_openssl::mldsa::verify(
++            &self.pkey,
++            signature.as_bytes(),
++            data.as_bytes(),
++            ctx_bytes,
++        )
++        .unwrap_or(false);
++
++        if !valid {
++            return Err(CryptographyError::from(
++                exceptions::InvalidSignature::new_err(()),
++            ));
++        }
++
++        Ok(())
++    }
++
++    fn public_bytes_raw<'p>(
++        &self,
++        py: pyo3::Python<'p>,
++    ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
++        let raw_bytes = self.pkey.raw_public_key()?;
++        Ok(pyo3::types::PyBytes::new(py, &raw_bytes))
++    }
++
++    fn public_bytes<'p>(
++        slf: &pyo3::Bound<'p, Self>,
++        py: pyo3::Python<'p>,
++        encoding: crate::serialization::Encoding,
++        format: crate::serialization::PublicFormat,
++    ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
++        utils::pkey_public_bytes(py, slf, &slf.borrow().pkey, encoding, format, true, true)
++    }
++
++    fn __eq__(&self, other: pyo3::PyRef<'_, Self>) -> bool {
++        self.pkey.public_eq(&other.pkey)
++    }
++
++    fn __copy__(slf: pyo3::PyRef<'_, Self>) -> pyo3::PyRef<'_, Self> {
++        slf
++    }
++
++    fn __deepcopy__<'p>(
++        slf: pyo3::PyRef<'p, Self>,
++        _memo: &pyo3::Bound<'p, pyo3::PyAny>,
++    ) -> pyo3::PyRef<'p, Self> {
++        slf
++    }
++}
++
++#[pyo3::pymodule(gil_used = false)]
++pub(crate) mod mldsa {
++    #[pymodule_export]
++    use super::{
++        from_public_bytes, from_seed_bytes, generate_key, MlDsa65PrivateKey, MlDsa65PublicKey,
++    };
++}
+diff --git a/src/rust/src/backend/mod.rs b/src/rust/src/backend/mod.rs
+index a9133cafb8..a5e47e3603 100644
+--- a/src/rust/src/backend/mod.rs
++++ b/src/rust/src/backend/mod.rs
+@@ -21,6 +21,8 @@ pub(crate) mod hmac;
+ pub(crate) mod hpke;
+ pub(crate) mod kdf;
+ pub(crate) mod keys;
++#[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++pub(crate) mod mldsa;
+ pub(crate) mod poly1305;
+ pub(crate) mod rand;
+ pub(crate) mod rsa;
+diff --git a/src/rust/src/lib.rs b/src/rust/src/lib.rs
+index aca7b7d1e2..eab36ee35d 100644
+--- a/src/rust/src/lib.rs
++++ b/src/rust/src/lib.rs
+@@ -242,6 +242,9 @@ mod _rust {
+         use crate::backend::kdf::kdf;
+         #[pymodule_export]
+         use crate::backend::keys::keys;
++        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
++        #[pymodule_export]
++        use crate::backend::mldsa::mldsa;
+         #[pymodule_export]
+         use crate::backend::poly1305::poly1305;
+         #[pymodule_export]

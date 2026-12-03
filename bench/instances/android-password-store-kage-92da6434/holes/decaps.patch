@@ -1,0 +1,57 @@
+diff --git a/src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt b/src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt
+index 6181e63..30ac9fb 100644
+--- a/src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt
++++ b/src/kotlin/kage/crypto/mlkem/MlKem768X25519.kt
+@@ -121,13 +121,7 @@ internal object MlKem768X25519 {
+ 
+   /** Returns the shared secret for the [ENC_SIZE] byte encapsulated key [enc]. */
+   fun decapsulate(privateKey: PrivateKey, enc: ByteArray): ByteArray {
+-    val mlKemCipherText = enc.copyOfRange(0, CIPHER_TEXT_SIZE)
+-    val ephemeralShare = enc.copyOfRange(CIPHER_TEXT_SIZE, enc.size)
+-
+-    val mlKemSecret = MLKEMExtractor(privateKey.mlKem).extractSecret(mlKemCipherText)
+-    val x25519Secret = X25519.scalarMult(privateKey.x25519, ephemeralShare)
+-
+-    return sharedSecret(mlKemSecret, x25519Secret, ephemeralShare, privateKey.x25519PublicKey)
++    throw UnsupportedOperationException("not implemented")
+   }
+ 
+   private fun sharedSecret(
+diff --git a/src/kotlin/kage/crypto/mlkem/MlKem768X25519Identity.kt b/src/kotlin/kage/crypto/mlkem/MlKem768X25519Identity.kt
+index 045249c..2cb50a3 100644
+--- a/src/kotlin/kage/crypto/mlkem/MlKem768X25519Identity.kt
++++ b/src/kotlin/kage/crypto/mlkem/MlKem768X25519Identity.kt
+@@ -32,32 +32,7 @@ public class MlKem768X25519Identity(secretKey: ByteArray) : Identity {
+   private val privateKey = MlKem768X25519.newPrivateKey(this.secretKey)
+ 
+   private fun unwrapSingle(stanza: AgeStanza): ByteArray {
+-    if (stanza.type != MLKEM768X25519_STANZA_TYPE) throw IncorrectIdentityException()
+-
+-    if (stanza.args.size != 1)
+-      throw MlKem768X25519IdentityException("invalid mlkem768x25519 recipient block")
+-
+-    val enc =
+-      try {
+-        stanza.args[0].decodeBase64()
+-      } catch (err: Exception) {
+-        throw MlKem768X25519IdentityException("invalid mlkem768x25519 recipient block", err)
+-      }
+-
+-    if (enc.size != MlKem768X25519.ENC_SIZE)
+-      throw MlKem768X25519IdentityException("invalid mlkem768x25519 recipient block")
+-
+-    // Checked before decrypting to mitigate partitioning oracle attacks.
+-    if (stanza.body.size != Age.FILE_KEY_SIZE + ChaCha20Poly1305.MAC_SIZE)
+-      throw IncorrectCipherTextSizeException()
+-
+-    val sharedSecret = MlKem768X25519.decapsulate(privateKey, enc)
+-
+-    try {
+-      return Hpke.open(sharedSecret, MLKEM768X25519_INFO.toByteArray(), stanza.body)
+-    } catch (err: Exception) {
+-      throw IncorrectIdentityException(err)
+-    }
++    throw UnsupportedOperationException("not implemented")
+   }
+ 
+   override fun unwrap(stanzas: List<AgeStanza>): ByteArray {

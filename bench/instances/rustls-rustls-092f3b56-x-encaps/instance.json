@@ -1,0 +1,53 @@
+{
+  "id": "rustls-rustls-092f3b56-x-encaps",
+  "repo_url": "https://github.com/pqme/rustls___rustls",
+  "languages": [
+    "rust"
+  ],
+  "base_commit": "d4ec42ec1c294ce35b3366de77a293fee4f10cc2",
+  "gold_commit": "092f3b569a36bb5754a53cfac0009e7efcf0850d",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../rustls-rustls-092f3b56/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add X25519Kyber768Draft00.\n\nMost of this change is already in the repository. What is missing is the `encaps` part. The server's encapsulation, `SupportedKxGroup::start_and_complete` of `X25519Kyber768Draft00`: it parses the client's combined key share, completes X25519, encapsulates to the Kyber768 key, and returns the combined ciphertext (X25519 share followed by the Kyber768 ciphertext) and the combined shared secret. Its functions are in place as stubs that do nothing useful yet (they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "kx#combined_ciphertext_has_expected_length",
+    "kx#round_trip_shared_secret_matches",
+    "own_encaps#server_response_is_accepted_by_an_independent_client"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "kx#combined_public_key_has_expected_length",
+    "kx#complete_rejects_wrong_length_server_share",
+    "kx#distinct_start_calls_produce_different_public_keys",
+    "kx#provider_includes_hybrid_group",
+    "kx#start_and_complete_rejects_wrong_length_client_share"
+  ],
+  "crypto_change": {
+    "before": [
+      "X25519"
+    ],
+    "after": [
+      "Kyber",
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/rustls___rustls/compare/d4ec42ec1c294ce35b3366de77a293fee4f10cc2...092f3b569a36bb5754a53cfac0009e7efcf0850d",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": "rustls-rustls-092f3b56",
+  "component": "encaps",
+  "component_role": "encaps",
+  "hole_patch_path": "../rustls-rustls-092f3b56/holes/encaps.patch",
+  "discovery_fingerprint": "b00696f307d768b0a47c0f876183b9d99617d870505269fee0db848e2821a95b",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

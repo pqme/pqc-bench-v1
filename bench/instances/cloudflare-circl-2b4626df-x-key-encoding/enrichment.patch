@@ -1,0 +1,97 @@
+diff --git a/kem/mlkem/own_helpers_test.go b/kem/mlkem/own_helpers_test.go
+new file mode 100644
+index 0000000..cccd6bf
+--- /dev/null
++++ b/kem/mlkem/own_helpers_test.go
+@@ -0,0 +1,44 @@
++package mlkem
++
++import (
++	"encoding/json"
++	"testing"
++)
++
++// ownReadACVP returns the prompt's test groups and the expected results by test id, for
++// one of the ACVP sets under testdata ("keyGen" or "encapDecap"). The helpers it uses
++// (readGzip, HexBytes) are those of acvp_test.go.
++func ownReadACVP(t *testing.T, sub string) ([]json.RawMessage, map[int]json.RawMessage) {
++	t.Helper()
++	var prompt, results struct {
++		TestGroups []json.RawMessage `json:"testGroups"`
++	}
++	for file, into := range map[string]any{"prompt": &prompt, "expectedResults": &results} {
++		buf, err := readGzip("testdata/ML-KEM-" + sub + "-FIPS203/" + file + ".json.gz")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := json.Unmarshal(buf, into); err != nil {
++			t.Fatal(err)
++		}
++	}
++	byID := make(map[int]json.RawMessage)
++	for _, rawGroup := range results.TestGroups {
++		var group struct {
++			Tests []json.RawMessage `json:"tests"`
++		}
++		if err := json.Unmarshal(rawGroup, &group); err != nil {
++			t.Fatal(err)
++		}
++		for _, rawTest := range group.Tests {
++			var id struct {
++				TcID int `json:"tcId"`
++			}
++			if err := json.Unmarshal(rawTest, &id); err != nil {
++				t.Fatal(err)
++			}
++			byID[id.TcID] = rawTest
++		}
++	}
++	return prompt.TestGroups, byID
++}
+diff --git a/kem/mlkem/own_key_encoding_test.go b/kem/mlkem/own_key_encoding_test.go
+new file mode 100644
+index 0000000..4d83b54
+--- /dev/null
++++ b/kem/mlkem/own_key_encoding_test.go
+@@ -0,0 +1,41 @@
++package mlkem
++
++import (
++	"testing"
++
++	"github.com/cloudflare/circl/kem/schemes"
++)
++
++// A public key is checked as FIPS 203 section 7.2 asks of an encapsulation key: its length,
++// and that every coefficient is below q. The keys are made by marshalling a derived key and
++// tampering with the bytes, so this does not depend on encapsulation or decapsulation.
++func TestOwnKeyEncodingRefusesAKeyThatIsNotNormalized(t *testing.T) {
++	for _, name := range []string{"ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"} {
++		scheme := schemes.ByName(name)
++		ek, _ := scheme.DeriveKeyPair(make([]byte, scheme.SeedSize()))
++		buf, err := ek.MarshalBinary()
++		if err != nil {
++			t.Fatal(err)
++		}
++		if _, err := scheme.UnmarshalBinaryPublicKey(buf); err != nil {
++			t.Fatalf("%s: a valid key was refused: %v", name, err)
++		}
++		// Two 12-bit coefficients of 0xFFF (4095), which is not below q = 3329.
++		bad := append([]byte{}, buf...)
++		bad[0], bad[1], bad[2] = 0xFF, 0xFF, 0xFF
++		if _, err := scheme.UnmarshalBinaryPublicKey(bad); err == nil {
++			t.Errorf("%s: a key with a coefficient above q was accepted", name)
++		}
++	}
++}
++
++func TestOwnKeyEncodingRefusesAKeyOfTheWrongLength(t *testing.T) {
++	for _, name := range []string{"ML-KEM-512", "ML-KEM-768", "ML-KEM-1024"} {
++		scheme := schemes.ByName(name)
++		for _, n := range []int{0, 1, scheme.PublicKeySize() - 1, scheme.PublicKeySize() + 1} {
++			if _, err := scheme.UnmarshalBinaryPublicKey(make([]byte, n)); err == nil {
++				t.Errorf("%s: a %d byte key was accepted", name, n)
++			}
++		}
++	}
++}

@@ -1,0 +1,78 @@
+diff --git a/lib/hpke/test/mlkem_contract.cpp b/lib/hpke/test/mlkem_contract.cpp
+new file mode 100644
+index 0000000..96bf0f0
+--- /dev/null
++++ b/lib/hpke/test/mlkem_contract.cpp
+@@ -0,0 +1,72 @@
++#include <catch2/catch_all.hpp>
++#include <hpke/hpke.h>
++
++#include "../src/mlkem.h"
++#include "common.h"
++
++TEST_CASE("MLKEM512 contract")
++{
++  const KEM& kem = MLKEM::get<KEM::ID::MLKEM512>();
++  REQUIRE(kem.pk_size == 800);
++  REQUIRE(kem.enc_size == 768);
++  REQUIRE(kem.secret_size == 32);
++  REQUIRE(kem.sk_size == 64);
++
++  auto sk = kem.generate_key_pair();
++  auto pk = sk->public_key();
++
++  auto [secretS, enc] = kem.encap(*pk);
++  auto secretR = kem.decap(enc, *sk);
++  REQUIRE(secretR == secretS);
++}
++
++TEST_CASE("MLKEM768 contract")
++{
++  const KEM& kem = MLKEM::get<KEM::ID::MLKEM768>();
++  REQUIRE(kem.pk_size == 1184);
++  REQUIRE(kem.enc_size == 1088);
++  REQUIRE(kem.secret_size == 32);
++  REQUIRE(kem.sk_size == 64);
++
++  auto sk = kem.generate_key_pair();
++  auto pk = sk->public_key();
++
++  auto [secretS, enc] = kem.encap(*pk);
++  auto secretR = kem.decap(enc, *sk);
++  REQUIRE(secretR == secretS);
++}
++
++TEST_CASE("MLKEM1024 contract")
++{
++  const KEM& kem = MLKEM::get<KEM::ID::MLKEM1024>();
++  REQUIRE(kem.pk_size == 1568);
++  REQUIRE(kem.enc_size == 1568);
++  REQUIRE(kem.secret_size == 32);
++  REQUIRE(kem.sk_size == 64);
++
++  auto sk = kem.generate_key_pair();
++  auto pk = sk->public_key();
++
++  auto [secretS, enc] = kem.encap(*pk);
++  auto secretR = kem.decap(enc, *sk);
++  REQUIRE(secretR == secretS);
++}
++
++TEST_CASE("MLKEM serialize and derive_key_pair contract")
++{
++  const KEM& kem = MLKEM::get<KEM::ID::MLKEM768>();
++
++  const auto ikm = from_hex("000102030405060708090a0b0c0d0e0f");
++  auto sk = kem.derive_key_pair(ikm);
++  auto pk = sk->public_key();
++
++  auto skBytes = kem.serialize_private(*sk);
++  auto skFromBytes = kem.deserialize_private(skBytes);
++
++  auto pkBytes = kem.serialize(*pk);
++  auto pkFromBytes = kem.deserialize(pkBytes);
++
++  auto [secretS, enc] = kem.encap(*pkFromBytes);
++  auto secretR = kem.decap(enc, *skFromBytes);
++  REQUIRE(secretR == secretS);
++}

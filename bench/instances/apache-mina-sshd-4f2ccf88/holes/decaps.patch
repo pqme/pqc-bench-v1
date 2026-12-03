@@ -1,0 +1,22 @@
+diff --git a/sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java b/sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java
+index 81df2340c..4b48bfa07 100644
+--- a/sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java
++++ b/sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java
+@@ -77,15 +77,12 @@ final class SNTRUP761 {
+ 
+         @Override
+         public byte[] extractSecret(byte[] encapsulated) {
+-            if (encapsulated.length != extractor.getEncapsulationLength()) {
+-                throw new IllegalArgumentException("KEM encpsulation has wrong length: " + encapsulated.length);
+-            }
+-            return extractor.extractSecret(encapsulated);
++            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+         public int getEncapsulationLength() {
+-            return extractor.getEncapsulationLength();
++            throw new UnsupportedOperationException();
+         }
+     }
+ 

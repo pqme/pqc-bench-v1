@@ -1,0 +1,43 @@
+diff --git a/packages/sdk/src/crypto.ts b/packages/sdk/src/crypto.ts
+index 794aab1..6dbee26 100644
+--- a/packages/sdk/src/crypto.ts
++++ b/packages/sdk/src/crypto.ts
+@@ -10,8 +10,7 @@
+  *                    by the recover envelope (0x03 ‖ scheme ‖ sig)
+  *       ML-DSA-44  — FIPS 204, deterministic, context "ngcore"
+  *       SLH-DSA-128s (SHAKE) — FIPS 205, deterministic, context "ngcore"
+- *     PQ signatures have no key recovery, so they travel in the full envelope
+- *     (0x01 ‖ scheme ‖ pubkey ‖ sig). FN-DSA-512 (Falcon) is declared by the
++ *     FN-DSA-512 (Falcon) is declared by the
+  *     protocol but its keygen is not reproducible in pure JS (see fromSeed).
+  *   - address: base58( blake3(0x01 ‖ scheme ‖ pubKey) )
+  */
+diff --git a/packages/sdk/src/signer.ts b/packages/sdk/src/signer.ts
+index cb3ffdd..b536252 100644
+--- a/packages/sdk/src/signer.ts
++++ b/packages/sdk/src/signer.ts
+@@ -18,22 +18,12 @@ export interface Signer {
+   readonly publicKey?: Uint8Array;
+ }
+ 
+-/**
+- * Sign `digest` and wrap it in the smallest valid envelope for the signer's
+- * scheme: the recover envelope for secp256k1, or the full envelope (carrying
+- * the public key) for the recovery-less post-quantum schemes.
+- */
++/** Sign `digest` and wrap it in the smallest valid envelope for the signer's scheme. */
+ export async function buildEnvelope(signer: Signer, digest: Uint8Array): Promise<Uint8Array> {
+   const sig = await signer.signHash(digest);
+   if (hasRecovery(signer.scheme)) {
+     // recover envelope: 0x03 ‖ scheme ‖ sig
+     return concatBytes(new Uint8Array([Envelope.Recover, signer.scheme]), sig);
+   }
+-  if (!signer.publicKey) {
+-    throw new Error(
+-      `scheme 0x${signer.scheme.toString(16)} has no key recovery; the signer must expose publicKey`,
+-    );
+-  }
+-  // full envelope: 0x01 ‖ scheme ‖ pubkey ‖ sig
+-  return concatBytes(new Uint8Array([Envelope.Full, signer.scheme]), signer.publicKey, sig);
++  throw new Error('unimplemented');
+ }

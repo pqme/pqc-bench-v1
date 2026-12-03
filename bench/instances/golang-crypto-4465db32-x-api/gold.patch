@@ -1,0 +1,70 @@
+diff --git a/ssh/common.go b/ssh/common.go
+index aed0fd9..dbd110f 100644
+--- a/ssh/common.go
++++ b/ssh/common.go
+@@ -258,6 +258,11 @@ type Algorithms struct {
+ }
+ 
+ func init() {
++	supportedHostKeyAlgos = slices.Concat(supportedHostKeyAlgos, mldsaKeyAlgos)
++	defaultHostKeyAlgos = slices.Concat(defaultHostKeyAlgos, mldsaKeyAlgos)
++	supportedPubKeyAuthAlgos = slices.Concat(supportedPubKeyAuthAlgos, mldsaKeyAlgos)
++	defaultPubKeyAuthAlgos = slices.Concat(defaultPubKeyAuthAlgos, mldsaKeyAlgos)
++
+ 	if fips140.Enabled() {
+ 		defaultHostKeyAlgos = slices.DeleteFunc(defaultHostKeyAlgos, func(algo string) bool {
+ 			_, err := hashFunc(underlyingAlgo(algo))
+@@ -281,6 +286,10 @@ func hashFunc(format string) (crypto.Hash, error) {
+ 	case KeyAlgoED25519:
+ 		// KeyAlgoED25519 doesn't pre-hash.
+ 		return 0, nil
++	case KeyAlgoMLDSA44, KeyAlgoMLDSA65, KeyAlgoMLDSA87:
++		// ML-DSA doesn't pre-hash. This case is not build tagged, availability
++		// is decided by mldsaKeyAlgos.
++		return 0, nil
+ 	case KeyAlgoRSA, InsecureKeyAlgoDSA:
+ 		if fips140.Enabled() {
+ 			return 0, fmt.Errorf("ssh: hash algorithm for format %q not allowed in FIPS 140 mode", format)
+@@ -354,7 +363,10 @@ func keyFormatForAlgorithm(sigAlgo string) string {
+ 		CertAlgoECDSA521v01,
+ 		CertAlgoSKECDSA256v01,
+ 		CertAlgoED25519v01,
++		CertAlgoSKED25519v01,
++		KeyAlgoMLDSA44,
++		KeyAlgoMLDSA65,
++		KeyAlgoMLDSA87:
+-		CertAlgoSKED25519v01:
+ 		return sigAlgo
+ 	default:
+ 		return ""
+diff --git a/ssh/keys.go b/ssh/keys.go
+index 1c1dde2..3180401 100644
+--- a/ssh/keys.go
++++ b/ssh/keys.go
+@@ -91,6 +91,8 @@ func parsePubKey(in []byte, algo string) (pubKey PublicKey, rest []byte, err err
+ 		return parseED25519(in)
+ 	case KeyAlgoSKED25519:
+ 		return parseSKEd25519(in)
++	case KeyAlgoMLDSA44, KeyAlgoMLDSA65, KeyAlgoMLDSA87:
++		return parseMLDSA(in, algo)
+ 	case CertAlgoRSAv01, InsecureCertAlgoDSAv01, CertAlgoECDSA256v01, CertAlgoECDSA384v01, CertAlgoECDSA521v01, CertAlgoSKECDSA256v01, CertAlgoED25519v01, CertAlgoSKED25519v01:
+ 		cert, err := parseCert(in, certKeyAlgoNames[algo])
+ 		if err != nil {
+diff --git a/ssh/mldsa.go b/ssh/mldsa.go
+index 6acc166..12e7c1b 100644
+--- a/ssh/mldsa.go
++++ b/ssh/mldsa.go
+@@ -115,5 +115,12 @@ func (k *mldsaPublicKey) CryptoPublicKey() crypto.PublicKey {
+ 
+ // newMLDSAPublicKey returns a PublicKey wrapping key.
+ func newMLDSAPublicKey(key crypto.PublicKey) (PublicKey, error) {
++	k, ok := key.(*mldsa.PublicKey)
++	if !ok {
++		return nil, errNotMLDSAKey
++	}
++	if k == nil || *k == (mldsa.PublicKey{}) {
++		return nil, errors.New("ssh: invalid ML-DSA public key")
++	}
++	return &mldsaPublicKey{key: k}, nil
+-	return nil, errors.New("unimplemented")
+ }

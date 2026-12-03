@@ -1,0 +1,149 @@
+diff --git a/crypto/mlkem.c b/crypto/mlkem.c
+index 2074613a..b24e954c 100644
+--- a/crypto/mlkem.c
++++ b/crypto/mlkem.c
+@@ -878,143 +878,7 @@ bool mlkem_encaps(BinarySink *ciphertext, BinarySink *kout,
+ bool mlkem_decaps(BinarySink *k_out, const mlkem_params *params,
+                   ptrlen dk, ptrlen c)
+ {
+-    /*
+-     * Validation: check the input strings are the right lengths.
+-     */
+-    if (dk.len != 768 * params->k + 96)
+-        return false;
+-    if (c.len != 32 * (params->d_u * params->k + params->d_v))
+-        return false;
+-
+-    /*
+-     * Further validation: extract the encryption key from the middle
+-     * of dk, hash it, and check the hash matches.
+-     */
+-    const unsigned char *dkp = (const unsigned char *)dk.ptr;
+-    const unsigned char *cp = (const unsigned char *)c.ptr;
+-    ptrlen ek = make_ptrlen(dkp + 384*params->k, 384*params->k + 32);
+-    ssh_hash *h;
+-    unsigned char ekhash[32];
+-    h = ssh_hash_new(&ssh_sha3_256);
+-    put_datapl(h, ek);
+-    ssh_hash_final(h, ekhash);
+-    if (!smemeq(ekhash, dkp + 768*params->k + 32, 32))
+-        return false;
+-
+-    mlkem_matrix_storage storage[1];
+-    mlkem_matrix u[1], v[1], s[1], w[1];
+-    mlkem_matrix_alloc(storage,
+-                       u, params->k, 1,
+-                       v, 1, 1,
+-                       s, params->k, 1,
+-                       w, 1, 1,
+-                       (mlkem_matrix *)NULL);
+-    /*
+-     * Decode the vector u and the scalar v from the ciphertext. These
+-     * won't come out exactly the same as the originals, because of
+-     * the lossy compression.
+-     */
+-    mlkem_byte_decode_compressed(u->data, cp, params->d_u, params->k);
+-    mlkem_matrix_ntt(u);
+-    mlkem_byte_decode_compressed(v->data, cp + 32 * params->d_u * params->k,
+-                                 params->d_v, 1);
+-
+-    /*
+-     * Decode the vector s from the private key.
+-     */
+-    mlkem_byte_decode_lossless(s->data, dkp, params->k);
+-
+-    /*
+-     * Calculate the scalar w = v - s^T u.
+-     *
+-     * s and u are in NTT representation, but v isn't, so we
+-     * inverse-NTT the product before doing the subtraction. Therefore
+-     * w is not in NTT form either.
+-     */
+-    mlkem_matrix_mul(w, s, u, true);   /* regard s as transposed */
+-    mlkem_matrix_inverse_ntt(w);
+-    mlkem_matrix_sub(w, v, w);
+-
+-    /*
+-     * The aim is that this reconstructs something close enough to the
+-     * random vector mu that was made from the input secret m to
+-     * encapsulation, on the grounds that mu's polynomial coefficients
+-     * were very widely separated (on opposite sides of the cyclic
+-     * additive group of Z/qZ) and the noise added during encryption
+-     * all had _small_ polynomial coefficients.
+-     *
+-     * So we now re-encode this lossily at 1 bit per polynomial
+-     * coefficient, and hope that it reconstructs the actual string m.
+-     *
+-     * However, this _is_ only a hope! The ML-KEM decryption is not a
+-     * true mathematical inverse to encryption. With extreme bad luck,
+-     * the noise can add up enough that it flips a bit of m, and
+-     * everything fails. The parameters are chosen to make this happen
+-     * with negligible probability (the same kind of low probability
+-     * that makes you not worry about spontaneous hash collisions),
+-     * but it's not actually impossible.
+-     */
+-    unsigned char m[32];
+-    mlkem_byte_encode_compressed(m, w->data, 1, 1);
+-
+-    /*
+-     * Now do the key _encapsulation_ again from scratch, using that
+-     * secret m as input, and check that it generates the identical
+-     * ciphertext. This should catch the above theoretical failure,
+-     * but also, it's a defence against malicious intervention in the
+-     * key exchange.
+-     *
+-     * This is also where we get the output secret k from: the
+-     * encapsulation function creates it as half of the hash of m.
+-     */
+-    unsigned char c_regen[1568], k[32];
+-    buffer_sink c_sink[1], k_sink[1];
+-    buffer_sink_init(c_sink, c_regen, sizeof(c_regen));
+-    buffer_sink_init(k_sink, k, sizeof(k));
+-    bool success = mlkem_encaps_internal(
+-        BinarySink_UPCAST(c_sink), BinarySink_UPCAST(k_sink), params, ek, m);
+-    /* If any application of ML-KEM uses a dk given to it by someone
+-     * else, then perhaps they have to worry about being given an
+-     * invalid one? But in our application we always expect this to
+-     * succeed, because dk is generated and used at the same end of
+-     * the SSH connection, within the same process, and nobody is
+-     * interfering with it. */
+-    assert(success && "We generated this dk ourselves, how can it be bad?");
+-
+-    /*
+-     * If mlkem_encaps_internal returned success but delivered the
+-     * wrong ciphertext, that's a failure, but we must be careful not
+-     * to let the attacker know exactly what went wrong. So we
+-     * generate a plausible but wrong substitute output secret.
+-     *
+-     * k_reject is that secret; for constant-time reasons we generate
+-     * it unconditionally.
+-     */
+-    unsigned char k_reject[32];
+-    h = ssh_hash_new(&ssh_shake256_32bytes);
+-    put_data(h, dkp + 768 * params->k + 64, 32);
+-    put_datapl(h, c);
+-    ssh_hash_final(h, k_reject);
+-
+-    /*
+-     * Now replace k with k_reject if the ciphertexts didn't match.
+-     */
+-    assert((void *)c_sink->out == (void *)(c_regen + c.len));
+-    unsigned match = smemeq(c.ptr, c_regen, c.len);
+-    unsigned mask = match - 1;
+-    for (size_t i = 0; i < 32; i++)
+-        k[i] ^= mask & (k[i] ^ k_reject[i]);
+-
+-    /*
+-     * And we're done! Free everything and return whichever secret we
+-     * chose.
+-     */
+-    put_data(k_out, k, 32);
+-    mlkem_matrix_storage_free(storage);
+-    smemclr(m, sizeof(m));
+-    smemclr(c_regen, sizeof(c_regen));
+-    smemclr(k, sizeof(k));
+-    smemclr(k_reject, sizeof(k_reject));
++    (void)k_out; (void)params; (void)dk; (void)c;
+     return true;
+ }
+ 

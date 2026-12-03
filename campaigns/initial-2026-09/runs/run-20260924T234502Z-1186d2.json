@@ -1,0 +1,364 @@
+{
+  "metadata": {
+    "started_at": "2026-09-24T23:45:02.384983+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "z-ai/glm-5.3-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/z-ai/glm-5.3-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.023705635,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "skycoin-skywire-ca6940e6": {
+                  "id": "skycoin-skywire-ca6940e6",
+                  "repo_url": "https://github.com/pqme/skycoin___skywire",
+                  "languages": [
+                    "go"
+                  ],
+                  "base_commit": "a0a54e8d8c1cc26134e64abc7e524a140af375ec",
+                  "gold_commit": "ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": null,
+                  "dependency_paths": [],
+                  "problem_statement": "feat(noise): post-quantum hybrid key-agreement layer (ML-KEM-768) \u2014 phase 1 (#3121)\nfeat(noise): wire post-quantum hybrid (ML-KEM-768) into the handshake \u2014 phase 2 (#3125)",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+                  ],
+                  "none_to_pass": [
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "DH",
+                      "X25519"
+                    ],
+                    "after": [
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/skycoin___skywire/compare/a0a54e8d8c1cc26134e64abc7e524a140af375ec...ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+                  "discovery_fingerprint": "c6efab8da1eb2235d921ccc4dffc7c99742d0da9049a57cefc9c2ec4419346f5",
+                  "last_pushed_discovery_fingerprint": "f931f93b8a6991f71bb2ca44a7bcfe5de9c7925b0351018b0484aa039dfa69c1"
+                }
+              },
+              "environments_by_instance_id": {
+                "skycoin-skywire-ca6940e6": {
+                  "id": "skycoin-skywire-go",
+                  "description": "Go 1.26 for `skywire`'s `pkg/dmsg/noise` package \u2014 needs `crypto/mlkem`/`crypto/hkdf` (stdlib, go1.24+). Repo vendors its deps; built/tested with `-mod=vendor`, matching upstream CI (`.github/workflows/test.yml`'s darwin job). Tests via `gotestsum --junitfile`, scoped to `./pkg/dmsg/noise/...`. `go`/`gotestsum` symlinked into `/usr/local/bin` since the agent's login-shell PATH reset otherwise makes them unreachable. `-count=1` disables Go's test-result cache, so the harness's warm-up run isn't replayed: `TestConn/TestLargeDataIO` names subtests by a clock-seeded random size.",
+                  "base_image": "golang:1.26-bookworm",
+                  "setup_commands": [
+                    "ln -sf /usr/local/go/bin/* /usr/local/bin/",
+                    "go install gotest.tools/gotestsum@latest",
+                    "ln -sf /go/bin/* /usr/local/bin/"
+                  ],
+                  "build_command": "go build -mod=vendor ./pkg/dmsg/noise/...",
+                  "test_command": "gotestsum --junitfile pqcbench-junit-report.xml --format testname -- -count=1 -mod=vendor -tags 'no_ci' ./pkg/dmsg/noise/...",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "go",
+                    "gotestsum",
+                    "dmsg",
+                    "noise"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260924T234502Z-1186d2",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "skycoin-skywire-ca6940e6",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "29/29",
+          "none_to_pass": "29/29",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 548941,
+          "input_tokens": 136865,
+          "output_tokens": 30892,
+          "total_cost_usd": 0.023705635,
+          "total_time_s": 550.117,
+          "working_time_s": 549.573,
+          "turn_count": 18,
+          "turns": [
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1904,
+              "output_tokens": 288,
+              "total_tokens": 2192,
+              "cost_usd": 0.00021479999999999996
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2134,
+              "output_tokens": 79,
+              "total_tokens": 4005,
+              "cost_usd": 0.00020668
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2532,
+              "output_tokens": 123,
+              "total_tokens": 6495,
+              "cost_usd": 0.00027825
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2578,
+              "output_tokens": 2430,
+              "total_tokens": 11280,
+              "cost_usd": 0.0008949299999999999
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3769,
+              "output_tokens": 125,
+              "total_tokens": 12662,
+              "cost_usd": 0.00044544500000000004
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2626,
+              "output_tokens": 9336,
+              "total_tokens": 24378,
+              "cost_usd": 0.00271719
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8177,
+              "output_tokens": 485,
+              "total_tokens": 26582,
+              "cost_usd": 0.001003325
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1342,
+              "output_tokens": 5990,
+              "total_tokens": 33316,
+              "cost_usd": 0.00198791
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 7187,
+              "output_tokens": 862,
+              "total_tokens": 35249,
+              "cost_usd": 0.001162525
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1252,
+              "output_tokens": 195,
+              "total_tokens": 35751,
+              "cost_usd": 0.00065721
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 317,
+              "output_tokens": 4477,
+              "total_tokens": 40250,
+              "cost_usd": 0.001674865
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5168,
+              "output_tokens": 1458,
+              "total_tokens": 42274,
+              "cost_usd": 0.0012868200000000002
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1578,
+              "output_tokens": 1641,
+              "total_tokens": 43923,
+              "cost_usd": 0.00113916
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1757,
+              "output_tokens": 998,
+              "total_tokens": 44931,
+              "cost_usd": 0.001013915
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1097,
+              "output_tokens": 757,
+              "total_tokens": 45694,
+              "cost_usd": 0.000929125
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 45723,
+              "output_tokens": 180,
+              "total_tokens": 45903,
+              "cost_usd": 0.0034742249999999996
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 46013,
+              "output_tokens": 505,
+              "total_tokens": 46518,
+              "cost_usd": 0.003577225
+            },
+            {
+              "model": "openrouter/z-ai/glm-5.3-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1711,
+              "output_tokens": 963,
+              "total_tokens": 47538,
+              "cost_usd": 0.0010420349999999997
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

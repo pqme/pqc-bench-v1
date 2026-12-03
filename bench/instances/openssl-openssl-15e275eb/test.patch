@@ -1,0 +1,236 @@
+diff --git a/test/build.info b/test/build.info
+index 71ae915253..6680a6185a 100644
+--- a/test/build.info
++++ b/test/build.info
+@@ -997,6 +997,13 @@ IF[{- !$disabled{tests} -}]
+     INCLUDE[asn1_dsa_internal_test]=.. ../include ../apps/include
+     DEPEND[asn1_dsa_internal_test]=../libcrypto.a libtestutil.a
+ 
++    IF[{- !$disabled{'mlkem'} -}]
++      PROGRAMS{noinst}=mlkem_internal_test
++      SOURCE[mlkem_internal_test]=mlkem_internal_test.c
++      INCLUDE[mlkem_internal_test]=../include ../apps/include
++      DEPEND[mlkem_internal_test]=../libcrypto.a libtestutil.a
++    ENDIF
++
+     SOURCE[keymgmt_internal_test]=keymgmt_internal_test.c
+     INCLUDE[keymgmt_internal_test]=.. ../include ../apps/include
+     DEPEND[keymgmt_internal_test]=../libcrypto.a libtestutil.a
+diff --git a/test/evp_extra_test.c b/test/evp_extra_test.c
+index b9124d02b5..a50ba9b438 100644
+--- a/test/evp_extra_test.c
++++ b/test/evp_extra_test.c
+@@ -5912,6 +5912,109 @@ static int test_invalid_ctx_for_digest(void)
+     return ret;
+ }
+ 
++static int test_ml_kem(void)
++{
++    EVP_PKEY *akey, *bkey = NULL;
++    int res = 0;
++    size_t publen;
++    unsigned char *rawpub = NULL;
++    EVP_PKEY_CTX *ctx = NULL;
++    unsigned char *wrpkey = NULL, *agenkey = NULL, *bgenkey = NULL;
++    size_t wrpkeylen, agenkeylen, bgenkeylen, i;
++
++    /* Generate Alice's key */
++    akey = EVP_PKEY_Q_keygen(testctx, NULL, "ML-KEM-768");
++    if (!TEST_ptr(akey))
++        goto err;
++
++    /* Get the raw public key */
++    publen = EVP_PKEY_get1_encoded_public_key(akey, &rawpub);
++    if (!TEST_size_t_gt(publen, 0))
++        goto err;
++
++    /* Create Bob's key and populate it with Alice's public key data */
++    bkey = EVP_PKEY_new();
++    if (!TEST_ptr(bkey))
++        goto err;
++
++    if (!TEST_int_gt(EVP_PKEY_copy_parameters(bkey, akey), 0))
++        goto err;
++
++    if (!TEST_true(EVP_PKEY_set1_encoded_public_key(bkey, rawpub, publen)))
++        goto err;
++
++    /* Encapsulate Bob's key */
++    ctx = EVP_PKEY_CTX_new_from_pkey(testctx, bkey, NULL);
++    if (!TEST_ptr(ctx))
++        goto err;
++
++    if (!TEST_int_gt(EVP_PKEY_encapsulate_init(ctx, NULL), 0))
++        goto err;
++
++    if (!TEST_int_gt(EVP_PKEY_encapsulate(ctx, NULL, &wrpkeylen, NULL,
++                                          &bgenkeylen), 0))
++        goto err;
++
++    if (!TEST_size_t_gt(wrpkeylen, 0) || !TEST_size_t_gt(bgenkeylen, 0))
++        goto err;
++
++    wrpkey = OPENSSL_zalloc(wrpkeylen);
++    bgenkey = OPENSSL_zalloc(bgenkeylen);
++    if (!TEST_ptr(wrpkey) || !TEST_ptr(bgenkey))
++        goto err;
++
++    if (!TEST_int_gt(EVP_PKEY_encapsulate(ctx, wrpkey, &wrpkeylen, bgenkey,
++                                          &bgenkeylen), 0))
++        goto err;
++
++    EVP_PKEY_CTX_free(ctx);
++
++    /* Alice now decapsulates Bob's key */
++    ctx = EVP_PKEY_CTX_new_from_pkey(testctx, akey, NULL);
++    if (!TEST_ptr(ctx))
++        goto err;
++
++    if (!TEST_int_gt(EVP_PKEY_decapsulate_init(ctx, NULL), 0))
++        goto err;
++
++    if (!TEST_int_gt(EVP_PKEY_decapsulate(ctx, NULL, &agenkeylen, wrpkey,
++                                          wrpkeylen), 0))
++        goto err;
++
++    if (!TEST_size_t_gt(agenkeylen, 0))
++        goto err;
++
++    agenkey = OPENSSL_zalloc(agenkeylen);
++    if (!TEST_ptr(agenkey))
++        goto err;
++
++    if (!TEST_int_gt(EVP_PKEY_decapsulate(ctx, agenkey, &agenkeylen, wrpkey,
++                                          wrpkeylen), 0))
++        goto err;
++
++    /* Hopefully we ended up with a shared key */
++    if (!TEST_mem_eq(agenkey, agenkeylen, bgenkey, bgenkeylen))
++        goto err;
++
++    /* Verify we generated a non-zero shared key */
++    for (i = 0; i < agenkeylen; i++)
++        if (agenkey[i] != 0)
++            break;
++    if (!TEST_size_t_ne(i, agenkeylen))
++        return 0;
++
++    res = 1;
++ err:
++    EVP_PKEY_CTX_free(ctx);
++    EVP_PKEY_free(akey);
++    EVP_PKEY_free(bkey);
++    OPENSSL_free(rawpub);
++    OPENSSL_free(wrpkey);
++    OPENSSL_free(agenkey);
++    OPENSSL_free(bgenkey);
++    return res;
++}
++
+ static int test_evp_cipher_pipeline(void)
+ {
+     OSSL_PROVIDER *fake_pipeline = NULL;
+@@ -6310,6 +6413,7 @@ int setup_tests(void)
+ #endif
+ 
+     ADD_TEST(test_invalid_ctx_for_digest);
++    ADD_TEST(test_ml_kem);
+ 
+     ADD_TEST(test_evp_cipher_pipeline);
+ 
+diff --git a/test/mlkem_internal_test.c b/test/mlkem_internal_test.c
+new file mode 100644
+index 0000000000..9dbd795748
+--- /dev/null
++++ b/test/mlkem_internal_test.c
+@@ -0,0 +1,90 @@
++/*
++ * Copyright 2024 The OpenSSL Project Authors. All Rights Reserved.
++ *
++ * Licensed under the Apache License 2.0 (the "License").  You may not use
++ * this file except in compliance with the License.  You can obtain a copy
++ * in the file LICENSE in the source distribution or at
++ * https://www.openssl.org/source/license.html
++ */
++
++#include <openssl/opensslconf.h>
++#ifndef OPENSSL_NO_STDIO
++# include <stdio.h>
++#endif
++
++#include <crypto/mlkem.h>
++
++#include <string.h>
++#include "testutil.h"
++#include "testutil/output.h"
++
++int main(void)
++{
++    uint8_t out_encoded_public_key[OSSL_MLKEM768_PUBLIC_KEY_BYTES];
++    uint8_t out_ciphertext[OSSL_MLKEM768_CIPHERTEXT_BYTES];
++    uint8_t out_shared_secret[OSSL_MLKEM768_SHARED_SECRET_BYTES];
++    uint8_t out_shared_secret2[OSSL_MLKEM768_SHARED_SECRET_BYTES];
++    ossl_mlkem768_private_key private_key;
++    ossl_mlkem768_public_key public_key;
++    ossl_mlkem768_public_key recreated_public_key;
++    uint8_t *p1, *p2;
++    ossl_mlkem_ctx *mlkem_ctx = ossl_mlkem_newctx(NULL, NULL);
++    int ret = 1;
++
++    /* enable TEST_* API */
++    test_open_streams();
++
++    /* first, generate a key pair */
++    if (!ossl_mlkem768_generate_key(out_encoded_public_key, NULL,
++                                    &private_key, mlkem_ctx)) {
++        ret = -1;
++        goto end;
++    }
++    /* public key component to be created from private key */
++    if (!ossl_mlkem768_public_from_private(&public_key, &private_key)) {
++        ret = -2;
++        goto end;
++    }
++    /* try to re-create public key structure from encoded public key */
++    if (!ossl_mlkem768_recreate_public_key(out_encoded_public_key,
++                                           &recreated_public_key, mlkem_ctx)) {
++        ret = -3;
++        goto end;
++    }
++    /* validate identity of both public key structures */
++    p1 = (uint8_t *)&public_key;
++    p2 = (uint8_t *)&recreated_public_key;
++    if (!TEST_int_eq(memcmp(p1, p2, sizeof(public_key)), 0)) {
++        ret = -4;
++        goto end;
++    }
++    /* encaps - decaps test: validate shared secret identity */
++    if (!ossl_mlkem768_encap(out_ciphertext, out_shared_secret,
++                             &recreated_public_key, mlkem_ctx)) {
++        ret = -5;
++        goto end;
++    }
++    if (!ossl_mlkem768_decap(out_shared_secret2, out_ciphertext,
++                             OSSL_MLKEM768_CIPHERTEXT_BYTES, &private_key, mlkem_ctx)) {
++        ret = -6;
++        goto end;
++    }
++    if (!TEST_int_eq(memcmp(out_shared_secret, out_shared_secret2,
++                            OSSL_MLKEM768_SHARED_SECRET_BYTES), 0)) {
++        ret = -7;
++        goto end;
++    }
++    /* so far so good, now a quick negative test by breaking the ciphertext */
++    out_ciphertext[0]++;
++    if (!ossl_mlkem768_decap(out_shared_secret2, out_ciphertext,
++                             OSSL_MLKEM768_CIPHERTEXT_BYTES, &private_key, mlkem_ctx))
++        goto end;
++    /* If decap passed, ensure we at least have a mismatch */
++    if (!TEST_int_ne(memcmp(out_shared_secret, out_shared_secret2,
++                            OSSL_MLKEM768_SHARED_SECRET_BYTES), 0))
++        ret = -8;
++
++end:
++    ossl_mlkem_ctx_free(mlkem_ctx);
++    return ret;
++}

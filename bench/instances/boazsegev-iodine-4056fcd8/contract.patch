@@ -1,0 +1,16 @@
+diff --git a/spec/x25519mlkem768_contract_spec.rb b/spec/x25519mlkem768_contract_spec.rb
+new file mode 100644
+index 0000000..d396ebf
+--- /dev/null
++++ b/spec/x25519mlkem768_contract_spec.rb
+@@ -0,0 +1,10 @@
++# frozen_string_literal: true
++
++RSpec.describe Iodine::Base::Crypto::X25519MLKEM768 do
++  it 'exposes keypair, encapsulate and decapsulate' do
++    secret_key, public_key = described_class.keypair
++    ciphertext, shared_secret = described_class.encapsulate(public_key: public_key)
++    expect(described_class.decapsulate(ciphertext: ciphertext, secret_key: secret_key)).to eq(shared_secret)
++    expect([secret_key, public_key, ciphertext, shared_secret].map(&:bytesize)).to eq([2432, 1216, 1120, 64])
++  end
++end

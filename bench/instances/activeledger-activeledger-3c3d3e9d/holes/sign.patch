@@ -1,0 +1,31 @@
+diff --git a/packages/crypto/src/crypto/keypair.ts b/packages/crypto/src/crypto/keypair.ts
+index 4d00da0..024c716 100644
+--- a/packages/crypto/src/crypto/keypair.ts
++++ b/packages/crypto/src/crypto/keypair.ts
+@@ -561,25 +561,7 @@ export class KeyPair {
+ 
+     const pq = POST_QUANTUM[this.type];
+     if (pq) {
+-      // Entropy is supplied rather than left to noble, which otherwise reads
+-      // globalThis.crypto.getRandomValues. That global is not ours to rely
+-      // on: the contract VM hands contracts an Activeledger `crypto` object
+-      // under the same name, and anything doing that process-wide - as
+-      // tests/contract.test.ts does - takes getRandomValues away and signing
+-      // fails with "crypto.getRandomValues must be defined". Passing it
+-      // explicitly keeps signing hedged (FIPS 204 recommends it over
+-      // deterministic) while depending only on node's own crypto, which is
+-      // already imported here.
+-      //
+-      // The length differs per scheme - 32 for ML-DSA, 48 for Falcon - and
+-      // both happen to equal that scheme's seed length.
+-      return Buffer.from(
+-        pq.sign(
+-          new Uint8Array(Buffer.from(data, "utf8")),
+-          new Uint8Array(Buffer.from(this.handler.prv.pkcs8pem, "base64")),
+-          { extraEntropy: new Uint8Array(crypto.randomBytes(pq.lengths.seed)) }
+-        )
+-      ).toString(encoding);
++      throw new Error("unimplemented");
+     }
+ 
+     // Signing Digest Object

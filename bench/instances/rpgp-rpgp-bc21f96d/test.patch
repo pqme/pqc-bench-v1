@@ -1,0 +1,628 @@
+diff --git a/tests/pqc.rs b/tests/pqc.rs
+new file mode 100644
+index 0000000..96e39db
+--- /dev/null
++++ b/tests/pqc.rs
+@@ -0,0 +1,289 @@
++#![cfg(feature = "draft-pqc")]
++use pgp::{
++    composed::{
++        Deserializable, KeyType, Message, MessageBuilder, SecretKeyParamsBuilder, SignedPublicKey,
++        SignedSecretKey, SubkeyParamsBuilder,
++    },
++    crypto::{hash::HashAlgorithm, public_key::PublicKeyAlgorithm, sym::SymmetricKeyAlgorithm},
++    types::{KeyDetails, KeyVersion, Password},
++};
++use rand::{CryptoRng, RngCore, SeedableRng};
++use rand_chacha::ChaCha8Rng;
++use smallvec::smallvec;
++use testresult::TestResult;
++
++enum TestCase {
++    TransferableSecretKey {
++        source: &'static str,
++        primary_key_fp: &'static str,
++        primary_key_alg: PublicKeyAlgorithm,
++        sub_keys: Vec<(&'static str, PublicKeyAlgorithm)>,
++    },
++    TransferablePublicKey {
++        source: &'static str,
++        primary_key_alg: PublicKeyAlgorithm,
++        sub_keys: Vec<PublicKeyAlgorithm>,
++    },
++    SignedEncryptedMessage {
++        sec_key: &'static str,
++        pub_key: &'static str,
++        msg: &'static str,
++        hash: HashAlgorithm,
++    },
++}
++
++impl TestCase {
++    fn test(&self) -> TestResult {
++        match self {
++            Self::TransferableSecretKey {
++                source,
++                primary_key_fp,
++                primary_key_alg,
++                sub_keys,
++            } => {
++                let (key, _) = SignedSecretKey::from_armor_file(source)?;
++
++                assert_eq!(key.primary_key.algorithm(), *primary_key_alg);
++                assert_eq!(&key.primary_key.fingerprint().to_string(), primary_key_fp);
++
++                for ((fp, alg), sub_key) in sub_keys.iter().zip(key.secret_subkeys.iter()) {
++                    assert_eq!(sub_key.algorithm(), *alg,);
++                    assert_eq!(sub_key.fingerprint().to_string(), *fp,);
++                }
++                assert_eq!(key.secret_subkeys.len(), sub_keys.len());
++
++                key.verify()?;
++
++                Ok(())
++            }
++            Self::TransferablePublicKey {
++                source,
++                primary_key_alg,
++                sub_keys,
++            } => {
++                let (key, _) = SignedPublicKey::from_armor_file(source)?;
++
++                assert_eq!(key.primary_key.algorithm(), *primary_key_alg);
++
++                for (alg, sub_key) in sub_keys.iter().zip(key.public_subkeys.iter()) {
++                    assert_eq!(sub_key.algorithm(), *alg,);
++                }
++                assert_eq!(key.public_subkeys.len(), sub_keys.len());
++
++                key.verify()?;
++
++                Ok(())
++            }
++            Self::SignedEncryptedMessage {
++                sec_key,
++                pub_key,
++                msg,
++                hash,
++            } => {
++                let (sec_key, _) = SignedSecretKey::from_armor_file(sec_key)?;
++                sec_key.verify()?;
++                let (pub_key, _) = SignedPublicKey::from_armor_file(pub_key)?;
++                pub_key.verify()?;
++
++                {
++                    let (msg, _) = Message::from_armor_file(msg)?;
++
++                    dbg!(&msg);
++                    let mut msg = msg.decrypt(&Password::empty(), &sec_key)?;
++
++                    let data = msg.as_data_string()?;
++                    assert_eq!(data, "Testing\n");
++                    msg.verify(&pub_key)?;
++                    dbg!(&msg);
++                }
++                // encrypt again
++                let mut rng = ChaCha8Rng::seed_from_u64(0);
++
++                let mut builder = MessageBuilder::from_bytes("", "Testing\n")
++                    .seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
++                builder
++                    .sign(&*sec_key, Password::empty(), *hash)
++                    // encrypting to the PQ subkey
++                    .encrypt_to_key(&mut rng, &pub_key.public_subkeys.last().unwrap())?;
++
++                let out = builder.to_armored_string(&mut rng, Default::default())?;
++
++                // decrypt and verify sig again
++                {
++                    let (msg, _) = Message::from_armor(out.as_bytes())?;
++
++                    dbg!(&msg);
++                    let mut msg = msg.decrypt(&Password::empty(), &sec_key)?;
++
++                    let data = msg.as_data_string()?;
++                    assert_eq!(data, "Testing\n");
++                    msg.verify(&pub_key)?;
++                    dbg!(&msg);
++                }
++                Ok(())
++            }
++        }
++    }
++}
++
++#[test]
++fn test_a_1_1_transferable_secret_key() -> TestResult {
++    // Sample v6 Ed25519 with ML-KEM-768+X25519 Data
++
++    TestCase::TransferableSecretKey {
++        source: "./tests/pqc/v6-eddsa-sample-sk.asc",
++        primary_key_alg: PublicKeyAlgorithm::Ed25519,
++        primary_key_fp: "2357faea8775f69acb11183f81b765cc30db7daf2768827babe202a16d07d4aa",
++        sub_keys: vec![
++            (
++                "fe0f1b20e62a56caacc4d68f32e5a0a3c1e7a69a7d13541fa1761a3933b5b8cf",
++                PublicKeyAlgorithm::X25519,
++            ),
++            (
++                "23eee71a76bc1eab20017a2ba4af492136ec6e6296ed60128b2223273bcb4d2c",
++                PublicKeyAlgorithm::MlKem768X25519,
++            ),
++        ],
++    }
++    .test()
++}
++
++#[test]
++fn test_a_1_2_transferable_public_key() -> TestResult {
++    TestCase::TransferablePublicKey {
++        source: "./tests/pqc/v6-eddsa-sample-pk.asc",
++        primary_key_alg: PublicKeyAlgorithm::Ed25519,
++        sub_keys: vec![
++            PublicKeyAlgorithm::X25519,
++            PublicKeyAlgorithm::MlKem768X25519,
++        ],
++    }
++    .test()
++}
++
++#[test]
++fn test_a_1_3_signed_encrypted() -> TestResult {
++    TestCase::SignedEncryptedMessage {
++        sec_key: "./tests/pqc/v6-eddsa-sample-sk.asc",
++        pub_key: "./tests/pqc/v6-eddsa-sample-pk.asc",
++        msg: "./tests/pqc/v6-eddsa-sample-message.asc",
++        hash: HashAlgorithm::Sha256,
++    }
++    .test()
++}
++
++#[test]
++fn test_a_2_1_transferable_secret_key() -> TestResult {
++    // Sample v4 Ed25519 with ML-KEM-768+X25519 Data
++
++    TestCase::TransferableSecretKey {
++        source: "./tests/pqc/v4-eddsa-sample-sk.asc",
++        primary_key_alg: PublicKeyAlgorithm::Ed25519,
++        primary_key_fp: "bee82527bae0f931a3195628a3687fdca62e4844",
++        sub_keys: vec![
++            (
++                "3e6a6bd51614ff3810ad2256ada71a07c0afbd7d",
++                PublicKeyAlgorithm::X25519,
++            ),
++            (
++                "3c5e54c7de276f3e308e7da8c5bcde48f991e7c8",
++                PublicKeyAlgorithm::MlKem768X25519,
++            ),
++        ],
++    }
++    .test()
++}
++
++#[test]
++fn test_a_2_2_transferable_public_key() -> TestResult {
++    TestCase::TransferablePublicKey {
++        source: "./tests/pqc/v4-eddsa-sample-pk.asc",
++        primary_key_alg: PublicKeyAlgorithm::Ed25519,
++        sub_keys: vec![
++            PublicKeyAlgorithm::X25519,
++            PublicKeyAlgorithm::MlKem768X25519,
++        ],
++    }
++    .test()
++}
++
++#[test]
++fn test_a_2_3_signed_encrypted() -> TestResult {
++    TestCase::SignedEncryptedMessage {
++        sec_key: "./tests/pqc/v4-eddsa-sample-sk.asc",
++        pub_key: "./tests/pqc/v4-eddsa-sample-pk.asc",
++        msg: "./tests/pqc/v4-eddsa-sample-message.asc",
++        hash: HashAlgorithm::Sha256,
++    }
++    .test()
++}
++
++fn gen_key<R: RngCore + CryptoRng>(mut rng: R) -> TestResult<SignedSecretKey> {
++    let key_params = SecretKeyParamsBuilder::default()
++        .version(KeyVersion::V6)
++        .key_type(KeyType::Ed448)
++        .can_sign(true)
++        .primary_user_id("Me-X <me-ml-kem-x448-rfc9580@mail.com>".into())
++        .passphrase(None)
++        .preferred_symmetric_algorithms(smallvec![SymmetricKeyAlgorithm::AES256,])
++        .preferred_hash_algorithms(smallvec![
++            HashAlgorithm::Sha256,
++            HashAlgorithm::Sha3_512,
++            HashAlgorithm::Sha512,
++        ])
++        .subkey(
++            SubkeyParamsBuilder::default()
++                .version(KeyVersion::V6)
++                .key_type(KeyType::MlKem1024X448)
++                .can_encrypt(true)
++                .passphrase(None)
++                .build()
++                .unwrap(),
++        )
++        .build()
++        .unwrap();
++
++    let key = key_params
++        .generate(&mut rng)
++        .expect("failed to generate secret key");
++
++    let signed_key = key.sign(&mut rng, &"".into())?;
++    signed_key.verify()?;
++
++    Ok(signed_key)
++}
++
++#[test]
++fn test_ml_kem_1024_x448() -> TestResult {
++    let _ = pretty_env_logger::try_init();
++
++    let mut rng = ChaCha8Rng::seed_from_u64(0);
++
++    let key_a = gen_key(&mut rng)?;
++    let key_b = gen_key(&mut rng)?;
++
++    // encrypt & sign
++    let mut builder = MessageBuilder::from_bytes("", "Testing\n")
++        .seipd_v1(&mut rng, SymmetricKeyAlgorithm::AES256);
++    builder
++        .sign(&*key_a, Password::empty(), HashAlgorithm::Sha3_512)
++        // encrypting to the PQ subkey
++        .encrypt_to_key(&mut rng, &key_b.public_key().public_subkeys[0])?;
++
++    let out = builder.to_armored_string(&mut rng, Default::default())?;
++
++    // decrypt and verify sig
++    {
++        let (msg, _) = Message::from_armor(out.as_bytes())?;
++
++        dbg!(&msg);
++        let mut msg = msg.decrypt(&Password::empty(), &key_b)?;
++
++        let data = msg.as_data_string()?;
++        assert_eq!(data, "Testing\n");
++        msg.verify(&*key_a.public_key())?;
++        dbg!(&msg);
++    }
++
++    Ok(())
++}
+diff --git a/tests/pqc/v4-eddsa-sample-message.asc b/tests/pqc/v4-eddsa-sample-message.asc
+new file mode 100644
+index 0000000..73e332d
+--- /dev/null
++++ b/tests/pqc/v4-eddsa-sample-message.asc
+@@ -0,0 +1,34 @@
++-----BEGIN PGP MESSAGE-----
++
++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
++qm0=
++-----END PGP MESSAGE-----
+\ No newline at end of file
+diff --git a/tests/pqc/v4-eddsa-sample-pk.asc b/tests/pqc/v4-eddsa-sample-pk.asc
+new file mode 100644
+index 0000000..b2ee0c4
+--- /dev/null
++++ b/tests/pqc/v4-eddsa-sample-pk.asc
+@@ -0,0 +1,43 @@
++-----BEGIN PGP PUBLIC KEY BLOCK-----
++
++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
++lEkAgxJ6fQGvKbSk0FAAC75LuwM=
++-----END PGP PUBLIC KEY BLOCK-----
+\ No newline at end of file
+diff --git a/tests/pqc/v4-eddsa-sample-sk.asc b/tests/pqc/v4-eddsa-sample-sk.asc
+new file mode 100644
+index 0000000..44b0d45
+--- /dev/null
++++ b/tests/pqc/v4-eddsa-sample-sk.asc
+@@ -0,0 +1,46 @@
++-----BEGIN PGP PRIVATE KEY BLOCK-----
++
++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
++-----END PGP PRIVATE KEY BLOCK-----
+diff --git a/tests/pqc/v6-eddsa-sample-message.asc b/tests/pqc/v6-eddsa-sample-message.asc
+new file mode 100644
+index 0000000..0744dd4
+--- /dev/null
++++ b/tests/pqc/v6-eddsa-sample-message.asc
+@@ -0,0 +1,34 @@
++-----BEGIN PGP MESSAGE-----
++
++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
++bKmLDCygmoLL4GEFbJqsQwpTYB0iMrqp
++-----END PGP MESSAGE-----
+\ No newline at end of file
+diff --git a/tests/pqc/v6-eddsa-sample-pk.asc b/tests/pqc/v6-eddsa-sample-pk.asc
+new file mode 100644
+index 0000000..9743b23
+--- /dev/null
++++ b/tests/pqc/v6-eddsa-sample-pk.asc
+@@ -0,0 +1,44 @@
++-----BEGIN PGP PUBLIC KEY BLOCK-----
++
++xioGUdDGgBsAAAAgXOZft5AWSM+lBqdicGGPeLp65Q1snB54Vyh3Jqxb/5PCngYf
++GwgAAAA/BYJR0MaAAwsJBwIVCAIWAAKbAwIeCSKhBiNX+uqHdfaayxEYP4G3Zcww
++232vJ2iCe6viAqFtB9SqBScJAgcCAAAAANJqEPZlXKTloslCVlfNz5IlXXVXnFHB
++pdCYJM1unRH5Zc8QGzvc9zVAEKNtL5r1sULMlg2Hbw7y6FYlC+ed1NQDN54kFQPj
++dMLR7p405rpBY3UFzS5QUUMgdXNlciAoVGVzdCBLZXkpIDxwcWMtdGVzdC1rZXlA
++ZXhhbXBsZS5jb20+wosGExsIAAAALAWCUdDGgAIZASKhBiNX+uqHdfaayxEYP4G3
++Zcww232vJ2iCe6viAqFtB9SqAAAAAFxvENFIWfDwWtsXNwVfCQ4BLBerNXr0AGsE
++vkxrdfcK3kYM8Y1EgXAcPYFKoUn+AYGmsTBe9kuZdxHRvCn+MFsElGh5Uq8mjREM
++8XOlbnPKhXwJzioGUdDGgBkAAAAgeSbQ4nO3G0FdJDhQWT+M1yhpIp8E0kn+P0Uk
++/lqvMmnCiwYYGwgAAAAsBYJR0MaAApsMIqEGI1f66od19prLERg/gbdlzDDbfa8n
++aIJ7q+ICoW0H1KoAAAAA5LYQ013sLcrHHMclk/JG9VF0CQKci80BYj8ngOnYlnLh
++6swabVoa2TWDOuJEVTicLR12MEXIKKetyq19lT5SFlVgQxrsMBk4cSYWq15rKsjk
++IwfOxAoGUdDGgCMAAATAEozo038shdfj552DCeUs/22nF1QUDV/4S6tkSgjkfHpE
++K3ZS9ypd0qmGRZc/1A6mlsojBJYB9mLNHBu4hJNvgkz8wDdOu2v3IzmICozMRT4x
++LDJniKKYmJKZsRWuaIM5RGPYlAE5VpN0V2fvyIY4ijZLsDuvrFiKyDLIopGVkYgp
++eVVtpVbGhY4ilGru62724qBfUxhb8XTftpv42A8kxzqk7F38PGT55GocO8pP+p3e
++2hjBhWdyVGsumba0GCIHATx9xI+FoZDpuEzld5tQaUAoAl0ouprl2CqWvDKFy45T
++g5NWQ1/KhaGKFo8dO4Jk5mLOeDhJ05iSxBE7NXnhJyvqm6PVAS/ZknrsQEdJ8Bxw
++IjSSETXGQ0mHuZdN+E1zA8/voTEWA2s9KRvuqo2SZWaW9Y1DQ81VERy6QbHzBo7G
++enD7GCIKlgaDGy0vg8SF5rM/CUHp/MNx1rsbO642OyIQS3S8dWWWeAsHEKWg9J6o
++9SirSmKSzGCkMG42+h0Rs7SZvAg2mjMpDMFuNrTzNA+0kDqq17A+gFrrbCZQ2mag
++LLb0aEeTCgPT56vG2cx+hmDIoitvKlQPcWSfxEr4eh2VBM9mI8sF5jx60kOy963N
+++WCIVbUcKohJeAa3SoSi9E3r8JYmpRVVwoweVZR0hFDN8G2EpHEI8Ag4dGDIBKuX
++lV4p2anAF1FRGaFBGIwKhwGq8oOpi4mPJHBJSV0By2KpzK/o8U1eZ7/flwXj247N
++F5ufpxqjB88C1zo+nMLthVNojEB1tJQdeTiQNM/5uC37Z820tL7n6gQHyKsxfL0r
++NGCFxYP1B2MyogvAlY75m1LfikFOciGrEM7Rsm3kokZIsIuLIH+pYjjjrICPkTv7
++wQSN6zN2EcgZ9ErxBX+CyKER/EN8eHzB5CDjyaxZ83cF4Cnd0G2GWk9e9z3TM8uU
++FDyLDAgtmlll4I9OkoFJZ4WdtarxSqH+PBwasXsX5Hz3GkXAqpn72JFwVwILp0D8
++d31h+C7HE6CaAJBLmodIqLZRRDDmhodr2CbOXAd8RSpW0qIH23zxjHLzIlj5hCUB
++aieexkAd9pK0ciZ8FcQzhWx5ER9ZQMoPtRc00xWO81YWI6gsYmgRdTwNpbZWJLsZ
++KKOSIrafJITrGqhFkB5XsQCHkD0NiXk9cKu8ZEE/GxPZuBIIA1WpRyahZneIO3UC
++RkIhk3y4kw3IVRgm63RgtrJaQTJ5h4HYcz99AmNVdFARtMEX4FHGoSAc4mQHqhX7
++x5KiuJ64exNcZ73DML8dMsDUgG4QIEsma0D7WXOXaVt1AzKcVRFIyKCOUHJbkVHN
++qYo5oy0vogBwu2TFCZEnsBugtUHPQD1gp4XH8Hh6hrr0CwJO6h5+5m5E9qy4gFCU
++FgD91EWeMsscUD/78XXkVqQNXCKzcU5OsngRQYFXG79AUHwa8VDB+lnSZiAp6KoP
++OLFww1jPg4S4kzA6BM66EhklhpvT6GQ8ZqbDmp5mga3CMDGGlsFF1JmCyY8ScQnz
++jLbW4mc1g4nAFMXoF5aZVQr41qMHxXCpcCcqWldlg3VXEM0fPFyjJwQAdQriXGCv
++76KQMunMBKObRHn63QkafulKEL5eUhMll9pOsbwUEcKLBhgbCAAAACwFglHQxoAC
++mwwioQYjV/rqh3X2mssRGD+Bt2XMMNt9rydognur4gKhbQfUqgAAAAC0cBCz1ye/
++sLHPNDv0q8jcByQnFR8sZlxleydui676jF2vDNQd03GgVxi487GDadguGaKR2PHP
++H82BB/UVomvG8ptNy2lKjPyT6+gr/oqC0MwjBw==
++-----END PGP PUBLIC KEY BLOCK-----
+\ No newline at end of file
+diff --git a/tests/pqc/v6-eddsa-sample-sk.asc b/tests/pqc/v6-eddsa-sample-sk.asc
+new file mode 100644
+index 0000000..b0c9f5d
+--- /dev/null
++++ b/tests/pqc/v6-eddsa-sample-sk.asc
+@@ -0,0 +1,47 @@
++-----BEGIN PGP PRIVATE KEY BLOCK-----
++
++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
++-----END PGP PRIVATE KEY BLOCK-----
+\ No newline at end of file
+diff --git a/tests/security.rs b/tests/security.rs
+index 64b2e09..03996bc 100644
+--- a/tests/security.rs
++++ b/tests/security.rs
+@@ -209,22 +209,24 @@ fn rpg_021_signed_secret_key_encrypt_panic2() {
+         0x00, 0x00, 0x00, 0x29,
+     ];
+     // no particular meaning of this data
+-    let dummy_plaintext = vec![0u8; 1];
++    // let dummy_plaintext = vec![0u8; 1];
+     // note, this is non-deterministic, but does not matter for reproduction
+-    let mut rng = rand::thread_rng();
+-    let key = pgp::composed::SignedSecretKey::from_bytes(bad_input).unwrap();
+-    // expected bug behavior:
+-    // thread '[..]' panicked at [..]/src/crypto/x448.rs:149:75:
+-    // 56
+-    //
+-    // crash also happens with pgp::types::EskType::V3_4
+-    let _ciphertext = {
+-        key.encrypt(
+-            &mut rng,
+-            dummy_plaintext.as_slice(),
+-            pgp::types::EskType::V6,
+-        )
+-    };
++    // let mut rng = rand::thread_rng();
++    let key = pgp::composed::SignedSecretKey::from_bytes(bad_input);
++    assert!(key.is_err());
++    // stricter parsing triggers checks earlier
++    // // expected bug behavior:
++    // // thread '[..]' panicked at [..]/src/crypto/x448.rs:149:75:
++    // // 56
++    // //
++    // // crash also happens with pgp::types::EskType::V3_4
++    // let _ciphertext = {
++    //     key.encrypt(
++    //         &mut rng,
++    //         dummy_plaintext.as_slice(),
++    //         pgp::types::EskType::V6,
++    //     )
++    // };
+ }
+ 
+ /// RPG-020

@@ -1,0 +1,98 @@
+diff --git a/crypto/kex-hybrid.c b/crypto/kex-hybrid.c
+index 8a266f90..e7291342 100644
+--- a/crypto/kex-hybrid.c
++++ b/crypto/kex-hybrid.c
+@@ -124,8 +124,43 @@ static void hybrid_client_getpublic(ecdh_key *ek, BinarySink *bs)
+  */
+ static bool hybrid_client_getkey(ecdh_key *ek, ptrlen remoteKey, BinarySink *bs)
+ {
++    hybrid_client_state *s = container_of(ek, hybrid_client_state, ek);
++
++    BinarySource src[1];
++    BinarySource_BARE_INIT_PL(src, remoteKey);
++
++    ssh_hash *h = ssh_hash_new(s->alg->combining_hash);
++
++    ptrlen pq_ciphertext = get_data(src, s->alg->pq_alg->c_len);
++    if (get_err(src)) {
++        ssh_hash_free(h);
++        return false;                  /* not enough data */
++    }
++    if (!pq_kem_decaps(s->pq_dk, BinarySink_UPCAST(h), pq_ciphertext)) {
++        ssh_hash_free(h);
++        return false;                  /* pq ciphertext didn't validate */
++    }
++
++    ptrlen classical_data = get_data(src, get_avail(src));
++    strbuf *classical_key = strbuf_new();
++    if (!ecdh_key_getkey(s->classical, classical_data,
++                         BinarySink_UPCAST(classical_key))) {
++        ssh_hash_free(h);
++        return false;                  /* classical DH key didn't validate */
++    }
++    s->alg->reformat(ptrlen_from_strbuf(classical_key), BinarySink_UPCAST(h));
++    strbuf_free(classical_key);
++
++    /*
++     * Finish up: compute the final output hash and return it encoded
++     * as a string.
++     */
++    unsigned char hashdata[MAX_HASH_LEN];
++    ssh_hash_final(h, hashdata);
++    put_stringpl(bs, make_ptrlen(hashdata, s->alg->combining_hash->hlen));
++    smemclr(hashdata, sizeof(hashdata));
++
++    return true;
+-    (void)ek; (void)remoteKey; (void)bs;
+-    return false;
+ }
+ 
+ static const ecdh_keyalg hybrid_client_vt = {
+@@ -178,8 +213,45 @@ static void hybrid_server_free(ecdh_key *ek)
+  */
+ static bool hybrid_server_getkey(ecdh_key *ek, ptrlen remoteKey, BinarySink *bs)
+ {
++    hybrid_server_state *s = container_of(ek, hybrid_server_state, ek);
++
++    BinarySource src[1];
++    BinarySource_BARE_INIT_PL(src, remoteKey);
++
++    ssh_hash *h = ssh_hash_new(s->alg->combining_hash);
++
++    ptrlen pq_ek = get_data(src, s->alg->pq_alg->ek_len);
++    if (get_err(src)) {
++        ssh_hash_free(h);
++        return false;                  /* not enough data */
++    }
++    if (!pq_kem_encaps(s->alg->pq_alg,
++                       BinarySink_UPCAST(s->pq_ciphertext),
++                       BinarySink_UPCAST(h), pq_ek)) {
++        ssh_hash_free(h);
++        return false;                  /* pq encryption key didn't validate */
++    }
++
++    ptrlen classical_data = get_data(src, get_avail(src));
++    strbuf *classical_key = strbuf_new();
++    if (!ecdh_key_getkey(s->classical, classical_data,
++                         BinarySink_UPCAST(classical_key))) {
++        ssh_hash_free(h);
++        return false;                  /* classical DH key didn't validate */
++    }
++    s->alg->reformat(ptrlen_from_strbuf(classical_key), BinarySink_UPCAST(h));
++    strbuf_free(classical_key);
++
++    /*
++     * Finish up: compute the final output hash and return it encoded
++     * as a string.
++     */
++    unsigned char hashdata[MAX_HASH_LEN];
++    ssh_hash_final(h, hashdata);
++    put_stringpl(bs, make_ptrlen(hashdata, s->alg->combining_hash->hlen));
++    smemclr(hashdata, sizeof(hashdata));
++
++    return true;
+-    (void)ek; (void)remoteKey; (void)bs;
+-    return false;
+ }
+ 
+ static void hybrid_server_getpublic(ecdh_key *ek, BinarySink *bs)

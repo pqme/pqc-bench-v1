@@ -1,0 +1,24 @@
+diff --git a/src/rust/cryptography-openssl/src/mldsa.rs b/src/rust/cryptography-openssl/src/mldsa.rs
+index f7c5bed..617d82e 100644
+--- a/src/rust/cryptography-openssl/src/mldsa.rs
++++ b/src/rust/cryptography-openssl/src/mldsa.rs
+@@ -42,8 +42,17 @@ extern "C" {
+ pub fn new_raw_private_key(
+     data: &[u8],
+ ) -> OpenSSLResult<openssl::pkey::PKey<openssl::pkey::Private>> {
++    // SAFETY: EVP_PKEY_pqdsa_new_raw_private_key creates a new EVP_PKEY from
++    // raw key bytes. For ML-DSA-65, a 32-byte seed expands into the full
++    // keypair.
++    unsafe {
++        let pkey = cvt_p(ffi::EVP_PKEY_pqdsa_new_raw_private_key(
++            NID_ML_DSA_65,
++            data.as_ptr(),
++            data.len(),
++        ))?;
++        Ok(openssl::pkey::PKey::from_ptr(pkey))
++    }
+-    let _ = data;
+-    Err(openssl::error::ErrorStack::get())
+ }
+ 
+ pub fn new_raw_public_key(

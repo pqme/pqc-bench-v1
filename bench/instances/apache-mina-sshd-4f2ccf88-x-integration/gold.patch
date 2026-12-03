@@ -1,0 +1,39 @@
+diff --git a/sshd-core/src/main/java/org/apache/sshd/common/BaseBuilder.java b/sshd-core/src/main/java/org/apache/sshd/common/BaseBuilder.java
+index 3386e8085..0c2ecc950 100644
+--- a/sshd-core/src/main/java/org/apache/sshd/common/BaseBuilder.java
++++ b/sshd-core/src/main/java/org/apache/sshd/common/BaseBuilder.java
+@@ -87,6 +87,7 @@ public class BaseBuilder<T extends AbstractFactoryManager, S extends BaseBuilder
+      */
+     public static final List<BuiltinDHFactories> DEFAULT_KEX_PREFERENCE = Collections.unmodifiableList(
+             Arrays.asList(
++                    BuiltinDHFactories.sntrup761x25519,
+                     BuiltinDHFactories.curve25519,
+                     BuiltinDHFactories.curve25519_libssh,
+                     BuiltinDHFactories.curve448,
+diff --git a/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinDHFactories.java b/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinDHFactories.java
+index 209c4793d..c0c3c5a21 100644
+--- a/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinDHFactories.java
++++ b/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinDHFactories.java
+@@ -319,7 +319,21 @@ public enum BuiltinDHFactories implements DHFactory {
+     sntrup761x25519(Constants.SNTRUP761_25519_SHA512) {
+         @Override
+         public XDH create(Object... params) throws Exception {
++            if (!GenericUtils.isEmpty(params)) {
++                throw new IllegalArgumentException("No accepted parameters for " + getName());
++            }
++            return new XDH(MontgomeryCurve.x25519) {
++
++                @Override
++                public KeyEncapsulationMethod getKeyEncapsulation() {
++                    return BuiltinKEM.sntrup761;
++                }
++
++                @Override
++                public Digest getHash() throws Exception {
++                    return BuiltinDigests.sha512.create();
++                }
++            };
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override

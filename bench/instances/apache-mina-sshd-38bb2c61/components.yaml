@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-KEM key pair generation of the key encapsulation method client (FIPS 203): `init` and
+      `getPublicKey` of the `Client` in `sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java`,
+      which `BuiltinKEM.mlkem768` and `mlkem1024` hand out. `init` generates a new key pair, and
+      `getPublicKey` returns its ML-KEM public key.
+    hole_patch_path: holes/keygen.patch
+  - id: encaps
+    role: encaps
+    description: >-
+      The ML-KEM encapsulation of the key encapsulation method server (FIPS 203): `init`,
+      `getSecret` and `getEncapsulation` of the `Server` in
+      `sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java`. `init` takes a message that
+      starts with the client's ML-KEM public key, encapsulates to it and hands back the bytes that
+      follow the key; a message too short to hold the key is refused with an error.
+    hole_patch_path: holes/encaps.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The ML-KEM decapsulation of the key encapsulation method client (FIPS 203): `extractSecret` and
+      `getEncapsulationLength` of the `Client` in
+      `sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java`. It recovers the shared secret
+      from an encapsulation made to the client's public key; an encapsulation of the wrong length is
+      refused with an error.
+    hole_patch_path: holes/decaps.patch
+  - id: integration
+    role: integration
+    description: >-
+      The ML-KEM hybrid key exchanges `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and
+      `mlkem1024nistp384-sha384`: how `BuiltinDHFactories` builds each from a KEM and a
+      Diffie-Hellman part (`create`), and how `BuiltinKEM.mlkem768` and `mlkem1024` provide their
+      client and server. Each factory's key exchange must use the KEM and hash its name says.
+    hole_patch_path: holes/integration.patch

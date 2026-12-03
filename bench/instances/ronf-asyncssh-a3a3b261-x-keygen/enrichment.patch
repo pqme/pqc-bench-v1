@@ -1,0 +1,80 @@
+diff --git a/tests/test_pqcbench_mlkem_keygen.py b/tests/test_pqcbench_mlkem_keygen.py
+new file mode 100644
+index 0000000..391b665
+--- /dev/null
++++ b/tests/test_pqcbench_mlkem_keygen.py
+@@ -0,0 +1,74 @@
++"""ML-KEM key pair generation, checked against liboqs called directly"""
++
++import ctypes
++import ctypes.util
++import unittest
++
++from asyncssh.crypto import mlkem_available, PQDH
++
++SIZES = {b'mlkem768': (1184, 2400, 1088, 32, 'KEM_ml_kem_768'),
++         b'mlkem1024': (1568, 3168, 1568, 32, 'KEM_ml_kem_1024')}
++
++_oqs = ctypes.cdll.LoadLibrary(ctypes.util.find_library('oqs')) \
++    if mlkem_available else None
++
++
++def _fn(name, op):
++    """Find a liboqs entry point, trying the draft name when needed"""
++
++    sym = 'OQS_%s_%s' % (SIZES[name][4], op)
++
++    if not hasattr(_oqs, sym):
++        sym = 'OQS_%s_ipd_%s' % (SIZES[name][4], op)
++
++    return getattr(_oqs, sym)
++
++
++def ref_keypair(name):
++    """Make a key pair with liboqs called directly"""
++
++    pub = ctypes.create_string_buffer(SIZES[name][0])
++    priv = ctypes.create_string_buffer(SIZES[name][1])
++    _fn(name, 'keypair')(pub, priv)
++    return pub.raw, priv.raw
++
++
++def ref_encaps(name, pub):
++    """Encapsulate with liboqs called directly"""
++
++    ct = ctypes.create_string_buffer(SIZES[name][2])
++    ss = ctypes.create_string_buffer(SIZES[name][3])
++    _fn(name, 'encaps')(ct, ss, pub)
++    return ss.raw, ct.raw
++
++
++def ref_decaps(name, ct, priv):
++    """Decapsulate with liboqs called directly"""
++
++    ss = ctypes.create_string_buffer(SIZES[name][3])
++    _fn(name, 'decaps')(ss, ct, priv)
++    return ss.raw
++
++
++@unittest.skipUnless(mlkem_available, 'ML-KEM not available')
++class TestPqcbenchMlkemKeygen(unittest.TestCase):
++    """Unit tests for ML-KEM key pair generation"""
++
++    def test_keypair_works_with_liboqs(self):
++        """The public key encapsulates to a secret the private key recovers"""
++
++        for name in SIZES:
++            with self.subTest(alg=name):
++                pub, priv = PQDH(name).keypair()
++                self.assertEqual((len(pub), len(priv)), SIZES[name][:2])
++
++                secret, ciphertext = ref_encaps(name, pub)
++                self.assertEqual(ref_decaps(name, ciphertext, priv), secret)
++
++    def test_keypairs_differ(self):
++        """Each key pair is new"""
++
++        for name in SIZES:
++            with self.subTest(alg=name):
++                pqdh = PQDH(name)
++                self.assertNotEqual(pqdh.keypair()[0], pqdh.keypair()[0])

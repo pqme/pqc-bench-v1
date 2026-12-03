@@ -1,0 +1,41 @@
+diff --git a/pkg/dmsg/noise/a_own_encaps_test.go b/pkg/dmsg/noise/a_own_encaps_test.go
+new file mode 100644
+index 0000000..cafe45a
+--- /dev/null
++++ b/pkg/dmsg/noise/a_own_encaps_test.go
+@@ -0,0 +1,35 @@
++package noise
++
++import (
++	"bytes"
++	"crypto/mlkem"
++	"testing"
++
++	"github.com/stretchr/testify/require"
++)
++
++// The file name sorts first so these run before any test that opens a connection (a stubbed
++// or wrong hybrid step leaves one waiting for data that never decrypts).
++// pqEncapsulate is checked against crypto/mlkem directly: the key pair is made with the
++// standard library and the secret is recovered with the standard library's decapsulation,
++// so it does not depend on newPQInitiator or decapsulate.
++func TestOwnEncapsulateIsDecapsulatedByTheStandardLibrary(t *testing.T) {
++	dk, err := mlkem.GenerateKey768()
++	require.NoError(t, err)
++
++	ct, ss, err := pqEncapsulate(dk.EncapsulationKey().Bytes())
++	require.NoError(t, err)
++	require.Len(t, ct, pqCiphertextSize)
++	require.Len(t, ss, pqSharedKeySize)
++
++	got, err := dk.Decapsulate(ct)
++	require.NoError(t, err)
++	require.True(t, bytes.Equal(ss, got), "the secret does not match the one the key holder recovers")
++}
++
++func TestOwnEncapsulateRefusesAKeyOfTheWrongSize(t *testing.T) {
++	_, _, err := pqEncapsulate(make([]byte, pqPublicKeySize+1))
++	require.Error(t, err)
++	_, _, err = pqEncapsulate(nil)
++	require.Error(t, err)
++}

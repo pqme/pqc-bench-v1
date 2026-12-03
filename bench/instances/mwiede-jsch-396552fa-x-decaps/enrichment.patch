@@ -1,0 +1,42 @@
+diff --git a/src/test/java/com/jcraft/jsch/PqcbenchMlkemDecapsTest.java b/src/test/java/com/jcraft/jsch/PqcbenchMlkemDecapsTest.java
+new file mode 100644
+index 0000000..cfc4dc4
+--- /dev/null
++++ b/src/test/java/com/jcraft/jsch/PqcbenchMlkemDecapsTest.java
+@@ -0,0 +1,36 @@
++package com.jcraft.jsch;
++
++import static org.junit.jupiter.api.Assertions.assertArrayEquals;
++import static org.junit.jupiter.api.Assertions.assertEquals;
++
++import com.jcraft.jsch.bc.MLKEM1024;
++import com.jcraft.jsch.bc.MLKEM768;
++import java.security.SecureRandom;
++import org.bouncycastle.crypto.SecretWithEncapsulation;
++import org.bouncycastle.pqc.crypto.mlkem.MLKEMGenerator;
++import org.bouncycastle.pqc.crypto.mlkem.MLKEMParameters;
++import org.bouncycastle.pqc.crypto.mlkem.MLKEMPublicKeyParameters;
++import org.junit.jupiter.api.Test;
++
++public class PqcbenchMlkemDecapsTest {
++
++  private static void checkDecapsulation(KEM kem, MLKEMParameters params, int encapsulationLength)
++      throws Exception {
++    kem.init();
++    // Bouncy Castle used directly encapsulates to the public key; the KEM recovers the secret.
++    SecretWithEncapsulation encapsulated = new MLKEMGenerator(new SecureRandom())
++        .generateEncapsulated(new MLKEMPublicKeyParameters(params, kem.getPublicKey()));
++    assertEquals(encapsulationLength, encapsulated.getEncapsulation().length);
++    assertArrayEquals(encapsulated.getSecret(), kem.decapsulate(encapsulated.getEncapsulation()));
++  }
++
++  @Test
++  public void testMlkem768() throws Exception {
++    checkDecapsulation(new MLKEM768(), MLKEMParameters.ml_kem_768, 1088);
++  }
++
++  @Test
++  public void testMlkem1024() throws Exception {
++    checkDecapsulation(new MLKEM1024(), MLKEMParameters.ml_kem_1024, 1568);
++  }
++}

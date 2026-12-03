@@ -1,0 +1,100 @@
+diff --git a/packages/sdk/src/crypto.ts b/packages/sdk/src/crypto.ts
+index 502e279..794aab1 100644
+--- a/packages/sdk/src/crypto.ts
++++ b/packages/sdk/src/crypto.ts
+@@ -1,7 +1,9 @@
+ /**
+  * Cryptographic primitives, matching ngtypes exactly:
+  *   - content hash: BLAKE3-256 (utils.Hash256)
++ *   - keys: derived from a 32-byte seed via a SHAKE256 DRBG
++ *     (SHAKE256("ngcore-keygen" ‖ scheme ‖ seed)), exactly like ngcore's
++ *     NewKeyFromSeed, so the same seed yields the same address in either impl
+- *   - keys: derived from a 32-byte seed, one `fromSeed(scheme, seed)` per scheme
+  *   - signatures, per scheme:
+  *       secp256k1  — ECDSA with public-key recovery, btcec's 65-byte
+  *                    compact-recoverable form ([27+recid+4] ‖ r ‖ s); carried
+@@ -14,6 +16,7 @@
+  *   - address: base58( blake3(0x01 ‖ scheme ‖ pubKey) )
+  */
+ import { blake3 } from '@noble/hashes/blake3';
++import { shake256 } from '@noble/hashes/sha3';
+ import { secp256k1 } from '@noble/curves/secp256k1';
+ import { base58 } from '@scure/base';
+ import { ml_dsa44 } from '@noble/post-quantum/ml-dsa.js';
+@@ -21,6 +24,7 @@ import { slh_dsa_shake_128s } from '@noble/post-quantum/slh-dsa.js';
+ import { ADDRESS_VERSION, SigScheme, TX_DOMAIN } from './constants.js';
+ 
+ const utf8 = (s: string) => new TextEncoder().encode(s);
++const KEYGEN_LABEL = utf8('ngcore-keygen');
+ const TX_DOMAIN_BYTES = utf8(TX_DOMAIN);
+ const KEY_SEED_SIZE = 32;
+ 
+@@ -71,11 +75,32 @@ export function hexToBytes(hex: string): Uint8Array {
+   return out;
+ }
+ 
++/**
++ * ngcore's keygen DRBG: the first `n` bytes of
++ * SHAKE256("ngcore-keygen" ‖ scheme ‖ seed). Each scheme consumes a fixed
++ * prefix of this stream (secp: 32, ML-DSA: 32, SLH-DSA: 48).
++ */
++function keygenStream(scheme: SigScheme, seed: Uint8Array, n: number): Uint8Array {
++  return shake256(concatBytes(KEYGEN_LABEL, new Uint8Array([scheme]), seed), { dkLen: n });
++}
++
++/** Reduce 32 big-endian bytes mod the secp256k1 group order (matches btcec SetByteSlice). */
++function secpScalarFromSeed(stream: Uint8Array): Uint8Array {
++  let x = 0n;
++  for (const b of stream) x = (x << 8n) | BigInt(b);
++  const scalar = x % secp256k1.CURVE.n;
++  if (scalar === 0n) throw new Error('derived secp256k1 scalar is zero (retry with a different seed)');
++  return hexToBytes(scalar.toString(16).padStart(64, '0'));
++}
++
+ /**
+  * A key pair under a chosen signature scheme, addressed by its scheme byte.
+  *
++ * The canonical constructor is `fromSeed(scheme, seed)`: a 32-byte seed is
++ * expanded exactly like ngcore's NewKeyFromSeed, so the wallet format
++ * (scheme ‖ seed) is portable between this SDK and the node. secp256k1,
++ * ML-DSA-44 and SLH-DSA-128s are supported; FN-DSA-512 (Falcon) is not
++ * derivable in pure JS (its keygen does not match go-fn-dsa).
+- * The canonical constructor is `fromSeed(scheme, seed)`. secp256k1, ML-DSA-44
+- * and SLH-DSA-128s are supported; FN-DSA-512 (Falcon) is not derivable in pure JS.
+  */
+ export class KeyPair {
+   readonly scheme: SigScheme;
+@@ -101,9 +126,31 @@ export class KeyPair {
+     this.pqSecret = fields.pqSecret;
+   }
+ 
++  /** Derive a key from a 32-byte seed under `scheme`, exactly like ngcore. */
+-  /** Derive a key from a 32-byte seed under `scheme`. */
+   static fromSeed(scheme: SigScheme, seed: Uint8Array): KeyPair {
++    if (seed.length !== KEY_SEED_SIZE) throw new Error(`seed must be ${KEY_SEED_SIZE} bytes`);
++    const seedCopy = seed.slice();
++    switch (scheme) {
++      case SigScheme.Secp256k1: {
++        const priv = secpScalarFromSeed(keygenStream(scheme, seedCopy, 32));
++        return new KeyPair({ scheme, seed: seedCopy, priv, publicKey: secp256k1.getPublicKey(priv, true) });
++      }
++      case SigScheme.MLDSA44: {
++        const { publicKey, secretKey } = ml_dsa44.keygen(keygenStream(scheme, seedCopy, 32));
++        return new KeyPair({ scheme, seed: seedCopy, pqSecret: secretKey, publicKey });
++      }
++      case SigScheme.SLHDSA128: {
++        const { publicKey, secretKey } = slh_dsa_shake_128s.keygen(keygenStream(scheme, seedCopy, 48));
++        return new KeyPair({ scheme, seed: seedCopy, pqSecret: secretKey, publicKey });
++      }
++      case SigScheme.FNDSA512:
++        throw new Error(
++          'FN-DSA-512 (Falcon) keys are not derivable in pure JS — its keygen does not match go-fn-dsa. ' +
++            'Use secp256k1, ML-DSA-44, or SLH-DSA-128s (or a wasm signer).',
++        );
++      default:
++        throw new Error(`unsupported scheme 0x${scheme.toString(16)}`);
++    }
+-    throw new Error('unimplemented');
+   }
+ 
+   /**

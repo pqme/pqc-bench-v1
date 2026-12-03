@@ -1,0 +1,34 @@
+diff --git a/src/test/java/com/jcraft/jsch/MLKEMContractTest.java b/src/test/java/com/jcraft/jsch/MLKEMContractTest.java
+new file mode 100644
+index 0000000..38d1ac9
+--- /dev/null
++++ b/src/test/java/com/jcraft/jsch/MLKEMContractTest.java
+@@ -0,0 +1,28 @@
++package com.jcraft.jsch;
++
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import org.junit.jupiter.api.Test;
++
++public class MLKEMContractTest {
++
++  @Test
++  public void testKexAlgorithmsRegistered() throws Exception {
++    for (String name : new String[] {"mlkem768x25519-sha256", "mlkem768nistp256-sha256",
++        "mlkem1024nistp384-sha384"}) {
++      String className = JSch.getConfig(name);
++      assertNotNull(className, name);
++      assertTrue(KeyExchange.class.isAssignableFrom(Class.forName(className)), name);
++    }
++  }
++
++  @Test
++  public void testKemsRegistered() throws Exception {
++    for (String name : new String[] {"mlkem768", "mlkem1024"}) {
++      String className = JSch.getConfig(name);
++      assertNotNull(className, name);
++      assertTrue(KEM.class.isAssignableFrom(Class.forName(className)), name);
++    }
++  }
++}

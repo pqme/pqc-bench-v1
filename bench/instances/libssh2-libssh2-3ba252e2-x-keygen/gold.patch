@@ -1,0 +1,95 @@
+diff --git a/src/openssl.c b/src/openssl.c
+index 687be92d..a9669855 100644
+--- a/src/openssl.c
++++ b/src/openssl.c
+@@ -2753,11 +2753,85 @@ _libssh2_mlkem_new(LIBSSH2_SESSION *session,
+                    unsigned char **out_public_key,
+                    unsigned char **out_private_key)
+ {
++    EVP_PKEY *key = NULL;
++    EVP_PKEY_CTX *pctx = NULL;
++    unsigned char *priv = NULL, *pub = NULL;
++    const char *evp_name;
++    size_t privLen, actualPrivLen, pubLen, actualPubLen;
++    int rc = -1;
++
++    switch(ml_kem_size) {
++        case 512:
++            evp_name = "ML-KEM-512";
++            privLen = LIBSSH2_MLKEM_512_PRIVATE_KEY_LEN;
++            pubLen = LIBSSH2_MLKEM_512_PUBLIC_KEY_LEN;
++            break;
++        case 768:
++            evp_name = "ML-KEM-768";
++            privLen = LIBSSH2_MLKEM_768_PRIVATE_KEY_LEN;
++            pubLen = LIBSSH2_MLKEM_768_PUBLIC_KEY_LEN;
++            break;
++        case 1024:
++            evp_name = "ML-KEM-1024";
++            privLen = LIBSSH2_MLKEM_1024_PRIVATE_KEY_LEN;
++            pubLen = LIBSSH2_MLKEM_1024_PUBLIC_KEY_LEN;
++            break;
++        default:
++            goto clean_exit;
++    }
++
++    pctx = EVP_PKEY_CTX_new_from_name(NULL, evp_name, NULL);
++    if(!pctx)
++        return -1;
++
++    if(EVP_PKEY_keygen_init(pctx) != 1 ||
++       EVP_PKEY_keygen(pctx, &key) != 1) {
++        goto clean_exit;
++    }
++
++    if(out_private_key) {
++        priv = LIBSSH2_ALLOC(session, privLen);
++        actualPrivLen = privLen;
++        if(!priv)
++            goto clean_exit;
++        if(EVP_PKEY_get_raw_private_key(key, priv, &actualPrivLen) != 1 ||
++           privLen != actualPrivLen) {
++            goto clean_exit;
++        }
++
++        *out_private_key = priv;
++        priv = NULL;
++    }
++
++    if(out_public_key) {
++        pub = LIBSSH2_ALLOC(session, pubLen);
++        if(!pub)
++            goto clean_exit;
++
++        if(EVP_PKEY_get_raw_public_key(key, pub, &actualPubLen) != 1 ||
++           pubLen != actualPubLen) {
++            goto clean_exit;
++        }
++
++        *out_public_key = pub;
++        pub = NULL;
++    }
++
++    /* success */
++    rc = 0;
++
++clean_exit:
++
++    if(pctx)
++        EVP_PKEY_CTX_free(pctx);
++    if(key)
++        EVP_PKEY_free(key);
++    if(priv)
++        LIBSSH2_FREE(session, priv);
++    if(pub)
++        LIBSSH2_FREE(session, pub);
++
++    return rc;
+-    (void)session;
+-    (void)ml_kem_size;
+-    (void)out_public_key;
+-    (void)out_private_key;
+-    return -1;
+ }
+ 
+ int

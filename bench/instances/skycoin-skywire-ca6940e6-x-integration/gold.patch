@@ -1,0 +1,78 @@
+diff --git a/pkg/dmsg/noise/noise.go b/pkg/dmsg/noise/noise.go
+index 982dea4..9149bd3 100644
+--- a/pkg/dmsg/noise/noise.go
++++ b/pkg/dmsg/noise/noise.go
+@@ -164,6 +164,19 @@ func (ns *Noise) ProcessHandshakeMessage(msg []byte) (err error) {
+ // not doing PQ / I'm an older visor" signal that yields a classical handshake.
+ // Best-effort: an ML-KEM keygen failure silently proceeds classical.
+ func (ns *Noise) pqOfferPayload() []byte {
++	if ns.init && ns.pqInit == nil && ns.pqSecret == nil {
++		k, err := newPQInitiator()
++		if err != nil {
++			return nil
++		}
++		ns.pqInit = k
++		return k.PublicKey
++	}
++	if ns.pqSendData != nil {
++		out := ns.pqSendData
++		ns.pqSendData = nil
++		return out
++	}
+ 	return nil
+ }
+ 
+@@ -173,6 +186,21 @@ func (ns *Noise) pqOfferPayload() []byte {
+ // payload simply leaves PQ off (classical fallback) — it NEVER fails the
+ // handshake, which is what makes this reverse-compatible with older visors.
+ func (ns *Noise) pqHandlePeerPayload(payload []byte) {
++	if len(payload) == 0 || ns.pqSecret != nil {
++		return
++	}
++	switch {
++	case !ns.init && len(payload) == pqPublicKeySize:
++		ct, ss, err := pqEncapsulate(payload)
++		if err == nil {
++			ns.pqSecret = ss
++			ns.pqSendData = ct
++		}
++	case ns.init && ns.pqInit != nil && len(payload) == pqCiphertextSize:
++		if ss, err := ns.pqInit.decapsulate(payload); err == nil {
++			ns.pqSecret = ss
++		}
++	}
+ }
+ 
+ // applyHybrid mixes the ML-KEM shared secret into the post-Split transport
+@@ -182,6 +210,31 @@ func (ns *Noise) pqHandlePeerPayload(payload []byte) {
+ // wasn't negotiated. After this, EncryptUnsafe/DecryptUnsafe transparently use
+ // the hybrid key via the new CipherState (skywire's external nonce is unchanged).
+ func (ns *Noise) applyHybrid() error {
++	if ns.pqSecret == nil || ns.enc == nil || ns.dec == nil {
++		return nil
++	}
++	cb := ns.hs.ChannelBinding()
++	encKey := ns.enc.UnsafeKey()
++	decKey := ns.dec.UnsafeKey()
++	newEnc, err := combineHybridKey(encKey[:], ns.pqSecret, cb, 32)
++	if err != nil {
++		return err
++	}
++	newDec, err := combineHybridKey(decKey[:], ns.pqSecret, cb, 32)
++	if err != nil {
++		return err
++	}
++	var ek, dk [32]byte
++	copy(ek[:], newEnc)
++	copy(dk[:], newDec)
++	ns.enc = noise.UnsafeNewCipherState(ns.suite, ek, 0)
++	ns.dec = noise.UnsafeNewCipherState(ns.suite, dk, 0)
++	ns.pqActive = true
++	// Best-effort wipe of the shared secret; it's no longer needed.
++	for i := range ns.pqSecret {
++		ns.pqSecret[i] = 0
++	}
++	ns.pqSecret = nil
+ 	return nil
+ }
+ 

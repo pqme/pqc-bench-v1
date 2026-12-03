@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The ML-KEM key pair generation of the Bouncy Castle KEM wrapper (FIPS 203): `init` and
+      `getPublicKey` of `bc/MLKEM.java`, the base of `MLKEM768` and `MLKEM1024`. `init` generates a
+      new key pair, and `getPublicKey` returns its ML-KEM public key.
+    hole_patch_path: holes/keygen.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The ML-KEM decapsulation of the Bouncy Castle KEM wrapper (FIPS 203): `decapsulate` of
+      `bc/MLKEM.java`. It recovers the shared secret from an encapsulation made to the public key
+      that `getPublicKey` returned.
+    hole_patch_path: holes/decaps.patch
+  - id: integration
+    role: integration
+    description: >-
+      The hybrid ML-KEM key exchange of the client: the `DHECNKEM` key exchange in
+      `src/main/java/com/jcraft/jsch/DHECNKEM.java` for the NIST-curve variants, the three
+      algorithms `mlkem768x25519-sha256`, `mlkem768nistp256-sha256` and
+      `mlkem1024nistp384-sha384` registered in `JSch.java`, and the classes that configure each
+      one (the X25519 one builds on the existing `DHXECKEM`). A session that proposes one of
+      them completes the exchange with a server that supports it.
+    hole_patch_path: holes/integration.patch

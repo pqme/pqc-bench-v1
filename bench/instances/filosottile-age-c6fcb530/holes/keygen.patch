@@ -1,0 +1,17 @@
+diff --git a/pq.go b/pq.go
+index 46a5b06..10806eb 100644
+--- a/pq.go
++++ b/pq.go
+@@ -112,11 +112,7 @@ func newHybridIdentity(secretKey []byte) (*HybridIdentity, error) {
+ 
+ // GenerateHybridIdentity randomly generates a new [HybridIdentity].
+ func GenerateHybridIdentity() (*HybridIdentity, error) {
+-	k, err := hpke.MLKEM768X25519().GenerateKey()
+-	if err != nil {
+-		return nil, fmt.Errorf("failed to generate post-quantum identity: %v", err)
+-	}
+-	return &HybridIdentity{k: k}, nil
++	return nil, errors.New("not implemented")
+ }
+ 
+ // ParseHybridIdentity returns a new [HybridIdentity] from a Bech32 private key

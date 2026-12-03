@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: libssh2-openssl35-cmake
+description: >-
+  Debian 13 with OpenSSL 3.5, CMake, and Ninja. Builds the library, examples,
+  and upstream tests. Scoped to the crypto-related tests: the KEX probes from
+  enrichment.patch, the contract test, and the local-sshd session tests
+  (test_sshd), which negotiate a real key exchange. `USER=root` because
+  test_sshd needs a username and the container has none set. Tests requiring a Docker
+  daemon are disabled. ML-KEM is provided by OpenSSL.
+base_image: debian:trixie-slim
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config git ca-certificates python3 libssl-dev zlib1g-dev openssh-client openssh-server
+  - mkdir -p /run/sshd && ln -sf /usr/sbin/sshd /usr/local/bin/sshd
+build_command: >-
+  mkdir -p .git/info
+  && printf '\n/build/\n/pqcbench-junit-report.xml\n' >> .git/info/exclude
+  && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+  -DCRYPTO_BACKEND=OpenSSL -DBUILD_STATIC_LIBS=ON -DBUILD_SHARED_LIBS=ON
+  -DBUILD_EXAMPLES=ON -DBUILD_TESTING=ON -DRUN_DOCKER_TESTS=OFF
+  -DRUN_SSHD_TESTS=ON
+  && cmake --build build --parallel 2
+  && if test -f tests/pqcbench_probe.c; then
+  cc tests/pqcbench_probe.c -Iinclude -Lbuild/src
+  -Wl,-rpath,"$PWD/build/src" -lssh2 -o build/pqcbench_probe
+  && python3 tests/pqcbench_register.py; fi
+  && if test -f tests/pqcbench_contract.c; then
+  cc tests/pqcbench_contract.c -Iinclude -Lbuild/src
+  -Wl,-rpath,"$PWD/build/src" -lssh2 -o build/pqcbench_contract
+  && printf '\nadd_test("pqcbench_contract" "%s")\n' "$PWD/build/pqcbench_contract"
+  >> build/CTestTestfile.cmake; fi
+test_command: >-
+  cc tests/pqcbench_mlkem_decaps.c -Iinclude build/src/libssh2.a -lssl -lcrypto -lz
+  -o build/pqcbench_mlkem_decaps
+  && printf '\nadd_test("pqcbench_mlkem_decaps" "%s")\n' "$PWD/build/pqcbench_mlkem_decaps"
+  >> build/CTestTestfile.cmake;
+  USER=root ctest --test-dir build --output-on-failure --no-tests=error
+  -R '^(pqcbench_|test_sshd$)'
+  --timeout 300 --output-junit /workspace/repo/pqcbench-junit-report.xml
+workdir: /workspace
+timeout_seconds: 1800
+tags: [c, libssh2, openssl-3-5, ml-kem, ssh, integration]

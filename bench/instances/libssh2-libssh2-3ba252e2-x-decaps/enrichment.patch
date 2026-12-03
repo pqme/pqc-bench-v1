@@ -1,0 +1,102 @@
+diff --git a/tests/pqcbench_mlkem_decaps.c b/tests/pqcbench_mlkem_decaps.c
+new file mode 100644
+index 00000000..c4258a06
+--- /dev/null
++++ b/tests/pqcbench_mlkem_decaps.c
+@@ -0,0 +1,96 @@
++/* Client ML-KEM decapsulation, with the key pair and ciphertext made by
++ * OpenSSL directly so key generation is not involved. */
++#include <libssh2.h>
++#include <openssl/evp.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++
++int _libssh2_mlkem_get_sk(unsigned char *out_shared_key, int ml_kem_size,
++                          uint8_t *private_key, uint8_t *server_ciphertext);
++
++struct size_case {
++    int size;
++    const char *name;
++    size_t pub_len;
++    size_t priv_len;
++};
++
++static int check(const struct size_case *c)
++{
++    unsigned char *pub = NULL, *priv = NULL, *ct = NULL, *ss = NULL;
++    unsigned char out[32], other[32];
++    size_t ct_len = 0, ss_len = 0, len;
++    EVP_PKEY *key = NULL, *pk = NULL;
++    EVP_PKEY_CTX *ectx = NULL;
++    int rc = 1;
++
++    key = EVP_PKEY_Q_keygen(NULL, NULL, c->name);
++    if(!key)
++        goto done;
++    pub = OPENSSL_malloc(c->pub_len);
++    priv = OPENSSL_malloc(c->priv_len);
++    len = c->pub_len;
++    if(!pub || !priv || EVP_PKEY_get_raw_public_key(key, pub, &len) != 1)
++        goto done;
++    len = c->priv_len;
++    if(EVP_PKEY_get_raw_private_key(key, priv, &len) != 1)
++        goto done;
++    pk = EVP_PKEY_new_raw_public_key_ex(NULL, c->name, NULL, pub, c->pub_len);
++    ectx = pk ? EVP_PKEY_CTX_new(pk, NULL) : NULL;
++    if(!ectx || EVP_PKEY_encapsulate_init(ectx, NULL) <= 0 ||
++       EVP_PKEY_encapsulate(ectx, NULL, &ct_len, NULL, &ss_len) <= 0)
++        goto done;
++    ct = OPENSSL_malloc(ct_len);
++    ss = OPENSSL_malloc(ss_len);
++    if(!ct || !ss || EVP_PKEY_encapsulate(ectx, ct, &ct_len, ss, &ss_len) <= 0)
++        goto done;
++
++    if(_libssh2_mlkem_get_sk(out, c->size, priv, ct) != 0) {
++        fprintf(stderr, "%s: decapsulation failed\n", c->name);
++        goto done;
++    }
++    if(ss_len != sizeof(out) || memcmp(out, ss, sizeof(out)) != 0) {
++        fprintf(stderr, "%s: wrong shared secret\n", c->name);
++        goto done;
++    }
++    /* A tampered ciphertext still decapsulates (implicit rejection) but to a
++     * different secret. */
++    ct[ct_len / 2] ^= 1;
++    if(_libssh2_mlkem_get_sk(other, c->size, priv, ct) != 0 ||
++       memcmp(other, ss, sizeof(other)) == 0) {
++        fprintf(stderr, "%s: tampered ciphertext gave the real secret\n",
++                c->name);
++        goto done;
++    }
++    rc = 0;
++done:
++    EVP_PKEY_free(key);
++    EVP_PKEY_free(pk);
++    EVP_PKEY_CTX_free(ectx);
++    OPENSSL_free(pub);
++    OPENSSL_free(priv);
++    OPENSSL_free(ct);
++    OPENSSL_free(ss);
++    return rc;
++}
++
++int main(void)
++{
++    static const struct size_case cases[] = {
++        { 512, "ML-KEM-512", 800, 1632 },
++        { 768, "ML-KEM-768", 1184, 2400 },
++        { 1024, "ML-KEM-1024", 1568, 3168 },
++    };
++    unsigned char out[32], priv[3168] = { 0 }, ct[1568] = { 0 };
++    int rc = 0;
++    size_t i;
++
++    for(i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
++        rc |= check(&cases[i]);
++    if(_libssh2_mlkem_get_sk(out, 100, priv, ct) == 0) {
++        fprintf(stderr, "unsupported ML-KEM size was accepted\n");
++        rc = 1;
++    }
++    return rc;
++}

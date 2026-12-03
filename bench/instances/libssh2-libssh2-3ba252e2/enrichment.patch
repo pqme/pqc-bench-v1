@@ -1,0 +1,67 @@
+diff --git a/tests/pqcbench_probe.c b/tests/pqcbench_probe.c
+new file mode 100644
+--- /dev/null
++++ b/tests/pqcbench_probe.c
+@@ -0,0 +1,41 @@
++#include <libssh2.h>
++#include <stdio.h>
++#include <string.h>
++
++int main(int argc, char **argv)
++{
++    LIBSSH2_SESSION *session;
++    const char **algorithms = NULL;
++    int count, i, found = 0, rc = 1;
++    if(argc != 2 || libssh2_init(0) != 0)
++        return 2;
++    session = libssh2_session_init();
++    if(!session) {
++        libssh2_exit();
++        return 2;
++    }
++    count = libssh2_session_supported_algs(session, LIBSSH2_METHOD_KEX,
++                                          &algorithms);
++    if(count <= 0) {
++        fprintf(stderr, "No supported KEX algorithms returned\n");
++        goto cleanup;
++    }
++    for(i = 0; i < count; i++)
++        if(strcmp(algorithms[i], argv[1]) == 0)
++            found = 1;
++    if(!found) {
++        fprintf(stderr, "Required KEX algorithm unavailable: %s\n", argv[1]);
++        goto cleanup;
++    }
++    if(libssh2_session_method_pref(session, LIBSSH2_METHOD_KEX, argv[1]) != 0) {
++        fprintf(stderr, "Cannot select supported KEX algorithm: %s\n", argv[1]);
++        goto cleanup;
++    }
++    rc = 0;
++cleanup:
++    if(algorithms)
++        libssh2_free(session, (void *)algorithms);
++    libssh2_session_free(session);
++    libssh2_exit();
++    return rc;
++}
+diff --git a/tests/pqcbench_register.py b/tests/pqcbench_register.py
+new file mode 100644
+--- /dev/null
++++ b/tests/pqcbench_register.py
+@@ -0,0 +1,16 @@
++"""Register feature probes alongside existing CTest tests."""
++from pathlib import Path
++
++build = Path('build').resolve()
++probe = (build / 'pqcbench_probe').as_posix()
++algorithms = [
++    'mlkem768x25519-sha256',
++    'mlkem768nistp256-sha256',
++    'mlkem1024nistp384-sha384',
++    'curve25519-sha256',
++]
++with (build / 'CTestTestfile.cmake').open('a', encoding='utf-8') as output:
++    for algorithm in algorithms:
++        name = 'pqcbench_kex_' + algorithm
++        output.write(f'\nadd_test("{name}" "{probe}" "{algorithm}")\n')
++        output.write(f'set_tests_properties("{name}" PROPERTIES TIMEOUT 30)\n')

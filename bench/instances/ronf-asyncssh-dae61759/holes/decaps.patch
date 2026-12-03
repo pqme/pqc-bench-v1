@@ -1,0 +1,18 @@
+diff --git a/asyncssh/crypto/sntrup.py b/asyncssh/crypto/sntrup.py
+index 1927894..9e83b18 100644
+--- a/asyncssh/crypto/sntrup.py
++++ b/asyncssh/crypto/sntrup.py
+@@ -72,11 +72,4 @@ def sntrup761_encaps(pubkey: bytes) -> Tuple[bytes, bytes]:
+ def sntrup761_decaps(ciphertext: bytes, privkey: bytes) -> bytes:
+     """Decrypt an encrypted secret using a private key"""
+ 
+-    if len(ciphertext) != sntrup761_ciphertext_bytes:
+-        raise ValueError('Invalid SNTRUP761 ciphertext')
+-
+-    secret = ctypes.create_string_buffer(sntrup761_secret_bytes)
+-
+-    _sntrup761_decaps(secret, ciphertext, privkey)
+-
+-    return secret.raw
++    raise NotImplementedError
+\ No newline at end of file

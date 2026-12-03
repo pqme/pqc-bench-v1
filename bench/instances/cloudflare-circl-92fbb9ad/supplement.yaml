@@ -1,0 +1,12 @@
+languages: []
+bucket: native
+crypto_change:
+  before: [Ed25519, Ed448]
+  after: [SLH-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: ''
+split_provenance: null
+problem_statement: Add SLH-DSA (FIPS 205) with its twelve parameter sets.

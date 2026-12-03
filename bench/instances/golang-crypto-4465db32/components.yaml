@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: params
+    role: params
+    description: >-
+      The ML-DSA parameter sets of the three algorithms, `mldsaParameters` and `mldsaKeyAlgo` in
+      `ssh/mldsa.go`: the algorithm names `ssh-mldsa-44`, `ssh-mldsa-65` and `ssh-mldsa-87` map to
+      the `crypto/mldsa` parameter sets ML-DSA-44, ML-DSA-65 and ML-DSA-87 and back; any other
+      algorithm name is an error.
+    hole_patch_path: holes/params.patch
+  - id: key-encoding
+    role: key-encoding
+    description: >-
+      The ML-DSA public key wire format, `parseMLDSA` and `mldsaPublicKey.Marshal` in
+      `ssh/mldsa.go`: a key is the algorithm name followed by its raw key bytes as an SSH string;
+      parsing returns the bytes that follow the key, and refuses bytes that are not a public key of
+      the algorithm's parameter set.
+    hole_patch_path: holes/key-encoding.patch
+  - id: verify
+    role: verify
+    description: >-
+      Signature verification, `mldsaPublicKey.Verify` in `ssh/mldsa.go`: the signature's format must
+      be the key's algorithm name, and the blob must verify as pure ML-DSA with an empty context
+      (`draft-sfluhrer-ssh-mldsa`, sections 6 and 8); any failure is the error
+      `ssh: signature did not verify`.
+    hole_patch_path: holes/verify.patch
+  - id: api
+    role: api
+    description: >-
+      The wiring of the three ML-DSA algorithms into the `ssh` package: they join the supported and
+      default host key and public key authentication algorithm lists in the `init` of
+      `ssh/common.go`, `hashFunc` says they do not pre-hash, `keyFormatForAlgorithm` knows them,
+      `parsePubKey` in `ssh/keys.go` parses them, and `newMLDSAPublicKey` in `ssh/mldsa.go`, which
+      `NewPublicKey` uses, wraps a `*mldsa.PublicKey` (a nil or zero key is an error).
+    hole_patch_path: holes/api.patch
+  - id: integration
+    role: integration
+    description: >-
+      The rule that ML-DSA keys can't be certified, `checkCertifiableKey` in `ssh/certs.go`: a nil
+      key, or a key type for which no certificate algorithm is defined (as for ML-DSA), is an
+      error, and `NewCertSigner`, `CertChecker.CheckCert` and `Certificate.SignCert` refuse such a
+      key; an ML-DSA key can still sign a certificate.
+    hole_patch_path: holes/integration.patch

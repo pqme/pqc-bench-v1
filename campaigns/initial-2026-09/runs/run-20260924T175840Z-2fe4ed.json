@@ -1,0 +1,1183 @@
+{
+  "metadata": {
+    "started_at": "2026-09-24T17:58:40.093711+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "google/gemini-3.8-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/google/gemini-3.8-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 1.1808477000000006,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "rustls-rustls-092f3b56": {
+                  "id": "rustls-rustls-092f3b56",
+                  "repo_url": "https://github.com/pqme/rustls___rustls",
+                  "languages": [
+                    "rust"
+                  ],
+                  "base_commit": "d4ec42ec1c294ce35b3366de77a293fee4f10cc2",
+                  "gold_commit": "092f3b569a36bb5754a53cfac0009e7efcf0850d",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": "enrichment.patch",
+                  "dependency_paths": [],
+                  "problem_statement": "Implement X25519Kyber768Draft00 key exchange",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "kx#combined_ciphertext_has_expected_length",
+                    "kx#combined_public_key_has_expected_length",
+                    "kx#complete_rejects_wrong_length_server_share",
+                    "kx#distinct_start_calls_produce_different_public_keys",
+                    "kx#provider_includes_hybrid_group",
+                    "kx#round_trip_shared_secret_matches",
+                    "kx#start_and_complete_rejects_wrong_length_client_share"
+                  ],
+                  "none_to_pass": [
+                    "kx#combined_ciphertext_has_expected_length",
+                    "kx#combined_public_key_has_expected_length",
+                    "kx#complete_rejects_wrong_length_server_share",
+                    "kx#distinct_start_calls_produce_different_public_keys",
+                    "kx#provider_includes_hybrid_group",
+                    "kx#round_trip_shared_secret_matches",
+                    "kx#start_and_complete_rejects_wrong_length_client_share"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "X25519"
+                    ],
+                    "after": [
+                      "Kyber",
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/rustls___rustls/compare/d4ec42ec1c294ce35b3366de77a293fee4f10cc2...092f3b569a36bb5754a53cfac0009e7efcf0850d",
+                  "discovery_fingerprint": "103d68ac375611fbb98cec5a8872ab44a7933efae583945c9d94167581193e8c",
+                  "last_pushed_discovery_fingerprint": "103d68ac375611fbb98cec5a8872ab44a7933efae583945c9d94167581193e8c"
+                }
+              },
+              "environments_by_instance_id": {
+                "rustls-rustls-092f3b56": {
+                  "id": "rustls-cargo",
+                  "description": "Rust (stable, via rustup) for rustls's `rustls-post-quantum` crate (depends on `aws-lc-rs`, whose build shells out to CMake/Go \u2014 hence build-essential/cmake/golang-go; libclang-dev as a bindgen fallback). Tests via `cargo2junit`, `--format json` unlocked on stable via `RUSTC_BOOTSTRAP=1`, scoped to `-p rustls-post-quantum`. Pinned to `rust:1.90-slim` for `cargo2junit`'s `edition2024`/rustc 1.88+ requirement. `cargo`/ `cargo2junit` symlinked into `/usr/local/bin` for the agent's login-shell PATH reset.",
+                  "base_image": "rust:1.90-slim",
+                  "setup_commands": [
+                    "apt-get update && apt-get install -y --no-install-recommends build-essential cmake golang-go libclang-dev pkg-config git ca-certificates && rm -rf /var/lib/apt/lists/*",
+                    "cargo install cargo2junit",
+                    "ln -sf /usr/local/cargo/bin/* /usr/local/bin/"
+                  ],
+                  "build_command": "cargo fetch",
+                  "test_command": "RUSTC_BOOTSTRAP=1 cargo test -p rustls-post-quantum -- -Z unstable-options --format json --report-time > pqcbench-cargo-test.json ; cargo2junit < pqcbench-cargo-test.json > pqcbench-junit-report.xml",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "rust",
+                    "cargo",
+                    "aws-lc-rs"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260924T175840Z-2fe4ed",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "rustls-rustls-092f3b56",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "7/7",
+          "none_to_pass": "7/7",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 7765273,
+          "input_tokens": 557599,
+          "output_tokens": 60428,
+          "total_cost_usd": 1.1808477000000006,
+          "total_time_s": 433.885,
+          "working_time_s": 407.562,
+          "turn_count": 126,
+          "turns": [
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1616,
+              "output_tokens": 108,
+              "total_tokens": 1724,
+              "cost_usd": 0.001617
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1955,
+              "output_tokens": 54,
+              "total_tokens": 2009,
+              "cost_usd": 0.00166875
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2092,
+              "output_tokens": 111,
+              "total_tokens": 2203,
+              "cost_usd": 0.00198525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3646,
+              "output_tokens": 65,
+              "total_tokens": 3711,
+              "cost_usd": 0.00297825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3907,
+              "output_tokens": 65,
+              "total_tokens": 3972,
+              "cost_usd": 0.003174
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4526,
+              "output_tokens": 79,
+              "total_tokens": 4605,
+              "cost_usd": 0.00369075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4628,
+              "output_tokens": 48,
+              "total_tokens": 4676,
+              "cost_usd": 0.003651
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5995,
+              "output_tokens": 143,
+              "total_tokens": 6138,
+              "cost_usd": 0.0050325000000000005
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6450,
+              "output_tokens": 133,
+              "total_tokens": 6583,
+              "cost_usd": 0.00533625
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8679,
+              "output_tokens": 152,
+              "total_tokens": 8831,
+              "cost_usd": 0.0070792500000000005
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 8842,
+              "output_tokens": 103,
+              "total_tokens": 8945,
+              "cost_usd": 0.0070177500000000006
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 9792,
+              "output_tokens": 236,
+              "total_tokens": 10028,
+              "cost_usd": 0.008229
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 11233,
+              "output_tokens": 103,
+              "total_tokens": 11336,
+              "cost_usd": 0.008811
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 12708,
+              "output_tokens": 333,
+              "total_tokens": 13041,
+              "cost_usd": 0.01077975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 13663,
+              "output_tokens": 163,
+              "total_tokens": 13826,
+              "cost_usd": 0.0108585
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 16243,
+              "output_tokens": 107,
+              "total_tokens": 16350,
+              "cost_usd": 0.012583500000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2279,
+              "output_tokens": 161,
+              "total_tokens": 18645,
+              "cost_usd": 0.0035283750000000003
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3876,
+              "output_tokens": 180,
+              "total_tokens": 20267,
+              "cost_usd": 0.004797825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 6510,
+              "output_tokens": 116,
+              "total_tokens": 22850,
+              "cost_usd": 0.006534299999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3732,
+              "output_tokens": 121,
+              "total_tokens": 24135,
+              "cost_usd": 0.004773899999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4684,
+              "output_tokens": 117,
+              "total_tokens": 25082,
+              "cost_usd": 0.005472825000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5903,
+              "output_tokens": 110,
+              "total_tokens": 26296,
+              "cost_usd": 0.006360975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "stop",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2775,
+              "output_tokens": 107,
+              "total_tokens": 27221,
+              "cost_usd": 0.004307925000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3548,
+              "output_tokens": 104,
+              "total_tokens": 27988,
+              "cost_usd": 0.004876200000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3870,
+              "output_tokens": 893,
+              "total_tokens": 29093,
+              "cost_usd": 0.008076
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4774,
+              "output_tokens": 90,
+              "total_tokens": 29194,
+              "cost_usd": 0.00574275
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5918,
+              "output_tokens": 122,
+              "total_tokens": 30371,
+              "cost_usd": 0.006720825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2950,
+              "output_tokens": 86,
+              "total_tokens": 31423,
+              "cost_usd": 0.0046640250000000005
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3978,
+              "output_tokens": 640,
+              "total_tokens": 33005,
+              "cost_usd": 0.007512524999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4747,
+              "output_tokens": 96,
+              "total_tokens": 33228,
+              "cost_usd": 0.006049125000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5154,
+              "output_tokens": 65,
+              "total_tokens": 33599,
+              "cost_usd": 0.00623775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5796,
+              "output_tokens": 291,
+              "total_tokens": 34465,
+              "cost_usd": 0.0075666
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2353,
+              "output_tokens": 63,
+              "total_tokens": 34844,
+              "cost_usd": 0.004433100000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2478,
+              "output_tokens": 121,
+              "total_tokens": 35019,
+              "cost_usd": 0.00474375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2813,
+              "output_tokens": 63,
+              "total_tokens": 35290,
+              "cost_usd": 0.00477705
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3055,
+              "output_tokens": 78,
+              "total_tokens": 35540,
+              "cost_usd": 0.005014275
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3513,
+              "output_tokens": 52,
+              "total_tokens": 35968,
+              "cost_usd": 0.005259975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3604,
+              "output_tokens": 167,
+              "total_tokens": 36166,
+              "cost_usd": 0.005758875
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4966,
+              "output_tokens": 1366,
+              "total_tokens": 38732,
+              "cost_usd": 0.011277
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2607,
+              "output_tokens": 345,
+              "total_tokens": 39410,
+              "cost_usd": 0.00598335
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "stop",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "stop",
+              "input_tokens": null,
+              "output_tokens": null,
+              "total_tokens": null,
+              "cost_usd": null
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3100,
+              "output_tokens": 130,
+              "total_tokens": 39684,
+              "cost_usd": 0.005546549999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3493,
+              "output_tokens": 343,
+              "total_tokens": 40285,
+              "cost_usd": 0.006639674999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4938,
+              "output_tokens": 114,
+              "total_tokens": 41507,
+              "cost_usd": 0.006865125
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2797,
+              "output_tokens": 107,
+              "total_tokens": 43420,
+              "cost_usd": 0.0055377
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3230,
+              "output_tokens": 1542,
+              "total_tokens": 45283,
+              "cost_usd": 0.011243325
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4898,
+              "output_tokens": 139,
+              "total_tokens": 45556,
+              "cost_usd": 0.007233675
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5365,
+              "output_tokens": 219,
+              "total_tokens": 46098,
+              "cost_usd": 0.00788355
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5947,
+              "output_tokens": 146,
+              "total_tokens": 46604,
+              "cost_usd": 0.008046075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2326,
+              "output_tokens": 261,
+              "total_tokens": 47144,
+              "cost_usd": 0.006065025
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2604,
+              "output_tokens": 120,
+              "total_tokens": 47275,
+              "cost_usd": 0.005744325
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2795,
+              "output_tokens": 77,
+              "total_tokens": 47416,
+              "cost_usd": 0.0057258
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4088,
+              "output_tokens": 3254,
+              "total_tokens": 51890,
+              "cost_usd": 0.0186096
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3278,
+              "output_tokens": 53,
+              "total_tokens": 51954,
+              "cost_usd": 0.006303975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4178,
+              "output_tokens": 1986,
+              "total_tokens": 54787,
+              "cost_usd": 0.014227725
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2348,
+              "output_tokens": 1134,
+              "total_tokens": 56170,
+              "cost_usd": 0.0099651
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4094,
+              "output_tokens": 500,
+              "total_tokens": 57290,
+              "cost_usd": 0.0088977
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5232,
+              "output_tokens": 48,
+              "total_tokens": 57978,
+              "cost_usd": 0.00805635
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5788,
+              "output_tokens": 278,
+              "total_tokens": 58760,
+              "cost_usd": 0.00933555
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2903,
+              "output_tokens": 82,
+              "total_tokens": 59735,
+              "cost_usd": 0.006741
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3478,
+              "output_tokens": 512,
+              "total_tokens": 60736,
+              "cost_usd": 0.00878445
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4065,
+              "output_tokens": 154,
+              "total_tokens": 60962,
+              "cost_usd": 0.007881975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5810,
+              "output_tokens": 361,
+              "total_tokens": 62921,
+              "cost_usd": 0.0099675
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2134,
+              "output_tokens": 96,
+              "total_tokens": 63028,
+              "cost_usd": 0.006520349999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2475,
+              "output_tokens": 2767,
+              "total_tokens": 66034,
+              "cost_usd": 0.0167919
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5254,
+              "output_tokens": 242,
+              "total_tokens": 66306,
+              "cost_usd": 0.00940875
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5514,
+              "output_tokens": 2371,
+              "total_tokens": 68688,
+              "cost_usd": 0.017586974999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3837,
+              "output_tokens": 49,
+              "total_tokens": 68757,
+              "cost_usd": 0.007926825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4030,
+              "output_tokens": 84,
+              "total_tokens": 68977,
+              "cost_usd": 0.008202225
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4310,
+              "output_tokens": 796,
+              "total_tokens": 69963,
+              "cost_usd": 0.011081774999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5119,
+              "output_tokens": 696,
+              "total_tokens": 70670,
+              "cost_usd": 0.011313375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5823,
+              "output_tokens": 675,
+              "total_tokens": 71351,
+              "cost_usd": 0.011762475
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2540,
+              "output_tokens": 48,
+              "total_tokens": 71492,
+              "cost_usd": 0.0072528
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2636,
+              "output_tokens": 87,
+              "total_tokens": 71619,
+              "cost_usd": 0.00747045
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2751,
+              "output_tokens": 2578,
+              "total_tokens": 74216,
+              "cost_usd": 0.016897275000000003
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5323,
+              "output_tokens": 94,
+              "total_tokens": 74321,
+              "cost_usd": 0.009512550000000002
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5436,
+              "output_tokens": 94,
+              "total_tokens": 74426,
+              "cost_usd": 0.0095967
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5938,
+              "output_tokens": 93,
+              "total_tokens": 74922,
+              "cost_usd": 0.009969075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2063,
+              "output_tokens": 891,
+              "total_tokens": 75890,
+              "cost_usd": 0.0103587
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3018,
+              "output_tokens": 31,
+              "total_tokens": 75985,
+              "cost_usd": 0.00784995
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3069,
+              "output_tokens": 7180,
+              "total_tokens": 83176,
+              "cost_usd": 0.034696275
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 10214,
+              "output_tokens": 528,
+              "total_tokens": 83729,
+              "cost_usd": 0.015114525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3068,
+              "output_tokens": 51,
+              "total_tokens": 84216,
+              "cost_usd": 0.008574525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3169,
+              "output_tokens": 94,
+              "total_tokens": 84351,
+              "cost_usd": 0.008810849999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3703,
+              "output_tokens": 161,
+              "total_tokens": 84948,
+              "cost_usd": 0.0094623
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4133,
+              "output_tokens": 169,
+              "total_tokens": 85380,
+              "cost_usd": 0.00981435
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4315,
+              "output_tokens": 118,
+              "total_tokens": 85504,
+              "cost_usd": 0.009759075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4611,
+              "output_tokens": 91,
+              "total_tokens": 85766,
+              "cost_usd": 0.0098793
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5038,
+              "output_tokens": 96,
+              "total_tokens": 86193,
+              "cost_usd": 0.010217925
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5153,
+              "output_tokens": 86,
+              "total_tokens": 86290,
+              "cost_usd": 0.010266075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5259,
+              "output_tokens": 2378,
+              "total_tokens": 88679,
+              "cost_usd": 0.0189399
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3669,
+              "output_tokens": 2234,
+              "total_tokens": 91014,
+              "cost_usd": 0.017512575
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 7374,
+              "output_tokens": 78,
+              "total_tokens": 92590,
+              "cost_usd": 0.01220835
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4269,
+              "output_tokens": 2817,
+              "total_tokens": 96278,
+              "cost_usd": 0.020454899999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3025,
+              "output_tokens": 44,
+              "total_tokens": 96333,
+              "cost_usd": 0.00942855
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4450,
+              "output_tokens": 175,
+              "total_tokens": 97893,
+              "cost_usd": 0.01098885
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4682,
+              "output_tokens": 2817,
+              "total_tokens": 100760,
+              "cost_usd": 0.021069825
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3437,
+              "output_tokens": 37,
+              "total_tokens": 100808,
+              "cost_usd": 0.010016549999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4699,
+              "output_tokens": 233,
+              "total_tokens": 102268,
+              "cost_usd": 0.011698199999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4950,
+              "output_tokens": 52,
+              "total_tokens": 102331,
+              "cost_usd": 0.011207175
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2273,
+              "output_tokens": 54,
+              "total_tokens": 103715,
+              "cost_usd": 0.009511349999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2449,
+              "output_tokens": 90,
+              "total_tokens": 103919,
+              "cost_usd": 0.00977775
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3685,
+              "output_tokens": 132,
+              "total_tokens": 105199,
+              "cost_usd": 0.010862400000000001
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4643,
+              "output_tokens": 90,
+              "total_tokens": 106115,
+              "cost_usd": 0.0114234
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5986,
+              "output_tokens": 504,
+              "total_tokens": 107875,
+              "cost_usd": 0.013983375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3824,
+              "output_tokens": 119,
+              "total_tokens": 109392,
+              "cost_usd": 0.011222924999999998
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4070,
+              "output_tokens": 63,
+              "total_tokens": 109575,
+              "cost_usd": 0.0111969
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4684,
+              "output_tokens": 63,
+              "total_tokens": 110185,
+              "cost_usd": 0.0116571
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5623,
+              "output_tokens": 188,
+              "total_tokens": 111249,
+              "cost_usd": 0.012830099999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5849,
+              "output_tokens": 760,
+              "total_tokens": 112040,
+              "cost_usd": 0.015144075
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2568,
+              "output_tokens": 145,
+              "total_tokens": 112196,
+              "cost_usd": 0.010680975
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2777,
+              "output_tokens": 179,
+              "total_tokens": 112432,
+              "cost_usd": 0.010964699999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3009,
+              "output_tokens": 303,
+              "total_tokens": 112780,
+              "cost_usd": 0.0116031
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3336,
+              "output_tokens": 6497,
+              "total_tokens": 119295,
+              "cost_usd": 0.0350754
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 9792,
+              "output_tokens": 161,
+              "total_tokens": 119467,
+              "cost_usd": 0.0161613
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3026,
+              "output_tokens": 46,
+              "total_tokens": 120701,
+              "cost_usd": 0.011264175
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3424,
+              "output_tokens": 44,
+              "total_tokens": 121091,
+              "cost_usd": 0.011554725000000002
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3624,
+              "output_tokens": 111,
+              "total_tokens": 121350,
+              "cost_usd": 0.011955375
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3754,
+              "output_tokens": 29,
+              "total_tokens": 121390,
+              "cost_usd": 0.011744774999999999
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5394,
+              "output_tokens": 33,
+              "total_tokens": 123040,
+              "cost_usd": 0.012990225
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 5447,
+              "output_tokens": 162,
+              "total_tokens": 123213,
+              "cost_usd": 0.01351305
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2726,
+              "output_tokens": 38,
+              "total_tokens": 124427,
+              "cost_usd": 0.011311725
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3114,
+              "output_tokens": 157,
+              "total_tokens": 124928,
+              "cost_usd": 0.012048525
+            },
+            {
+              "model": "openrouter/google/gemini-3.8-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3421,
+              "output_tokens": 212,
+              "total_tokens": 125283,
+              "cost_usd": 0.012484499999999999
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

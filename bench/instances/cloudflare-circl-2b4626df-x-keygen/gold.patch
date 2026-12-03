@@ -1,0 +1,64 @@
+diff --git a/pke/kyber/kyber1024/kyber.go b/pke/kyber/kyber1024/kyber.go
+index 1eea001..86cc6c6 100644
+--- a/pke/kyber/kyber1024/kyber.go
++++ b/pke/kyber/kyber1024/kyber.go
+@@ -78,7 +78,10 @@ func NewKeyFromSeedMLKEM(seed []byte) (*PublicKey, *PrivateKey) {
+ 	if len(seed) != KeySeedSize {
+ 		panic("seed must be of length KeySeedSize")
+ 	}
++	var seed2 [33]byte
++	copy(seed2[:32], seed)
++	seed2[32] = byte(internal.K)
++	pk, sk := internal.NewKeyFromSeed(seed2[:])
+-	pk, sk := internal.NewKeyFromSeed(seed)
+ 	return (*PublicKey)(pk), (*PrivateKey)(sk)
+ }
+ 
+diff --git a/pke/kyber/kyber512/kyber.go b/pke/kyber/kyber512/kyber.go
+index 621a1fe..d4b166a 100644
+--- a/pke/kyber/kyber512/kyber.go
++++ b/pke/kyber/kyber512/kyber.go
+@@ -78,7 +78,10 @@ func NewKeyFromSeedMLKEM(seed []byte) (*PublicKey, *PrivateKey) {
+ 	if len(seed) != KeySeedSize {
+ 		panic("seed must be of length KeySeedSize")
+ 	}
++	var seed2 [33]byte
++	copy(seed2[:32], seed)
++	seed2[32] = byte(internal.K)
++	pk, sk := internal.NewKeyFromSeed(seed2[:])
+-	pk, sk := internal.NewKeyFromSeed(seed)
+ 	return (*PublicKey)(pk), (*PrivateKey)(sk)
+ }
+ 
+diff --git a/pke/kyber/kyber768/kyber.go b/pke/kyber/kyber768/kyber.go
+index 325fcee..75bb7bd 100644
+--- a/pke/kyber/kyber768/kyber.go
++++ b/pke/kyber/kyber768/kyber.go
+@@ -78,7 +78,10 @@ func NewKeyFromSeedMLKEM(seed []byte) (*PublicKey, *PrivateKey) {
+ 	if len(seed) != KeySeedSize {
+ 		panic("seed must be of length KeySeedSize")
+ 	}
++	var seed2 [33]byte
++	copy(seed2[:32], seed)
++	seed2[32] = byte(internal.K)
++	pk, sk := internal.NewKeyFromSeed(seed2[:])
+-	pk, sk := internal.NewKeyFromSeed(seed)
+ 	return (*PublicKey)(pk), (*PrivateKey)(sk)
+ }
+ 
+diff --git a/pke/kyber/templates/pkg.templ.go b/pke/kyber/templates/pkg.templ.go
+index 4a03c78..1e4ed5b 100644
+--- a/pke/kyber/templates/pkg.templ.go
++++ b/pke/kyber/templates/pkg.templ.go
+@@ -82,7 +82,10 @@ func NewKeyFromSeedMLKEM(seed []byte) (*PublicKey, *PrivateKey) {
+ 	if len(seed) != KeySeedSize {
+ 		panic("seed must be of length KeySeedSize")
+ 	}
++	var seed2 [33]byte
++	copy(seed2[:32], seed)
++	seed2[32] = byte(internal.K)
++	pk, sk := internal.NewKeyFromSeed(seed2[:])
+-	pk, sk := internal.NewKeyFromSeed(seed)
+ 	return (*PublicKey)(pk), (*PrivateKey)(sk)
+ }
+ 

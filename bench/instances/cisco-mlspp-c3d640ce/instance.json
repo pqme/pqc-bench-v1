@@ -1,0 +1,97 @@
+{
+  "id": "cisco-mlspp-c3d640ce",
+  "repo_url": "https://github.com/pqme/cisco___mlspp",
+  "languages": [
+    "cpp",
+    "c"
+  ],
+  "base_commit": "c13d725e6cce923f66496ecc3c43d5d3cd831ec2",
+  "gold_commit": "c3d640ceb9a92b95918a34d817c02190594380d4",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "test.patch",
+  "contract_test_path": "contract.patch",
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [
+    "CMakeLists.txt",
+    "lib/hpke/CMakeLists.txt",
+    "vcpkg"
+  ],
+  "problem_statement": "Add ML-KEM.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair is deterministic",
+    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair round-trip with deserialize_private",
+    "hpke_test.mlkem_enrichment#MLKEM encap/decap round-trip",
+    "hpke_test.mlkem_enrichment#MLKEM public key serialize/deserialize round-trip",
+    "hpke_test.mlkem_enrichment#MLKEM sizes"
+  ],
+  "none_to_pass": [
+    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair is deterministic",
+    "hpke_test.mlkem_enrichment#MLKEM derive_key_pair round-trip with deserialize_private",
+    "hpke_test.mlkem_enrichment#MLKEM encap/decap round-trip",
+    "hpke_test.mlkem_enrichment#MLKEM public key serialize/deserialize round-trip",
+    "hpke_test.mlkem_enrichment#MLKEM sizes"
+  ],
+  "pass_to_pass": [
+    "hpke_test.aead#AEAD Known-Answer",
+    "hpke_test.aead#AEAD Round-Trip",
+    "hpke_test.base64#To Base64 / To Base64Url",
+    "hpke_test.certificate#Certificate Known-Answer depth 2",
+    "hpke_test.certificate#Certificate Known-Answer depth 2 with SAN RFC822Name",
+    "hpke_test.certificate#Certificate Known-Answer depth 2 with SKID/ADID",
+    "hpke_test.certificate#Ecdsa p256 Certificate",
+    "hpke_test.certificate#PEM parsing",
+    "hpke_test.certificate#RSA-SHA256 Certificate Known-Answer depth 2",
+    "hpke_test.certificate#RSA-SHA384 Certificate Known-Answer depth 2",
+    "hpke_test.certificate#Test Certificate active status",
+    "hpke_test.certificate#Test Certificate notAfter status",
+    "hpke_test.certificate#Test Subject Parsing",
+    "hpke_test.hpke#HPKE Round-Trip",
+    "hpke_test.hpke#HPKE Test Vectors",
+    "hpke_test.kdf#KDF Known-Answer",
+    "hpke_test.kem#KEM round-trip",
+    "hpke_test.kem#KEM round-trip/AuthEncap/AuthDecap",
+    "hpke_test.kem#KEM round-trip/Encap/Decap",
+    "hpke_test.random#Random bytes",
+    "hpke_test.signature#Signature Key JWK Known-Answer",
+    "hpke_test.signature#Signature Key JWK Round-Trip",
+    "hpke_test.signature#Signature Known-Answer",
+    "hpke_test.signature#Signature Round-Trip",
+    "hpke_test.signature#Signature Verify Known-Answer",
+    "hpke_test.userinfo_vc#UserInfoClaims Edge Cases",
+    "hpke_test.userinfo_vc#UserInfoClaims Field Parsing",
+    "hpke_test.userinfo_vc#UserInfoVC Parsing and Validation"
+  ],
+  "crypto_change": {
+    "before": [
+      "X448"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/cisco___mlspp/compare/c13d725e6cce923f66496ecc3c43d5d3cd831ec2...c3d640ceb9a92b95918a34d817c02190594380d4",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": null,
+  "component": null,
+  "component_role": null,
+  "hole_patch_path": null,
+  "discovery_fingerprint": "70524b8c241ed0e8e46ad248a30c7fa1c550329f80a1f1b6873bbf63ef909427",
+  "last_pushed_discovery_fingerprint": "2e88fc4ed9c82442bc45efd9912b48fac709d3f2adf645f286ef0cdb263b0c10",
+  "_todo": [],
+  "_gold_paths": [
+    ".gitmodules",
+    "CMakeLists.txt",
+    "lib/hpke/CMakeLists.txt",
+    "lib/hpke/include/hpke/hpke.h",
+    "lib/hpke/src/mlkem.cpp",
+    "lib/hpke/src/mlkem.h",
+    "third_party/CMakeLists.txt",
+    "third_party/liboqs"
+  ],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

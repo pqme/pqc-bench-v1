@@ -1,0 +1,79 @@
+{
+  "id": "ngchain-ngchain-js-8cf74468-x-key-encoding",
+  "repo_url": "https://github.com/pqme/ngchain___ngchain-js",
+  "languages": [
+    "typescript"
+  ],
+  "base_commit": "c156e6645f8a13b03558645cad249b5921cc6dab",
+  "gold_commit": "8cf74468702f444ad014d9b7bbdd6ec9fb731d75",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../ngchain-ngchain-js-8cf74468/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": null,
+  "dependency_paths": [],
+  "problem_statement": "Add ML-DSA-44 and SLH-DSA-128s.\n\nMost of this change is already in the repository. What is missing is the `key-encoding` part. The wallet format, `KeyPair.serialize` and `KeyPair.deserialize` in `packages/sdk/src/crypto.ts`: a key is stored as the scheme byte followed by its 32-byte seed, and read back by deriving the key from that seed; a key that has no seed cannot be serialized, and input of the wrong length is rejected. Its functions are in place as stubs that do nothing useful yet (they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "ML-DSA-44#wallet serialize round-trip preserves the key",
+    "SLH-DSA-128s#wallet serialize round-trip preserves the key",
+    "ngcore vectors ML-DSA-44#wallet round-trip keeps the ngcore address",
+    "ngcore vectors SLH-DSA-128s#wallet round-trip keeps the ngcore address",
+    "ngcore vectors secp256k1#wallet round-trip keeps the ngcore address",
+    "secp256k1#wallet serialize round-trip preserves the key"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "ML-DSA-44#address is derived from the public key",
+    "ML-DSA-44#different seeds derive different keys",
+    "ML-DSA-44#envelope carries a valid signature",
+    "ML-DSA-44#fromSeed is deterministic",
+    "SLH-DSA-128s#address is derived from the public key",
+    "SLH-DSA-128s#different seeds derive different keys",
+    "SLH-DSA-128s#envelope carries a valid signature",
+    "SLH-DSA-128s#fromSeed is deterministic",
+    "ngcore vectors ML-DSA-44#address matches ngcore",
+    "ngcore vectors ML-DSA-44#deterministic signature matches ngcore",
+    "ngcore vectors ML-DSA-44#envelope matches ngcore",
+    "ngcore vectors ML-DSA-44#public key matches ngcore",
+    "ngcore vectors SLH-DSA-128s#address matches ngcore",
+    "ngcore vectors SLH-DSA-128s#deterministic signature matches ngcore",
+    "ngcore vectors SLH-DSA-128s#envelope matches ngcore",
+    "ngcore vectors SLH-DSA-128s#public key matches ngcore",
+    "ngcore vectors secp256k1#address matches ngcore",
+    "ngcore vectors secp256k1#deterministic signature matches ngcore",
+    "ngcore vectors secp256k1#envelope matches ngcore",
+    "ngcore vectors secp256k1#public key matches ngcore",
+    "secp256k1#address is derived from the public key",
+    "secp256k1#different seeds derive different keys",
+    "secp256k1#envelope carries a valid signature",
+    "secp256k1#fromSeed is deterministic",
+    "test#FN-DSA-512 is rejected with a clear message"
+  ],
+  "crypto_change": {
+    "before": [
+      "DSA",
+      "ECDSA"
+    ],
+    "after": [
+      "FN-DSA",
+      "Falcon",
+      "ML-DSA",
+      "SLH-DSA"
+    ]
+  },
+  "source_url": "https://github.com/pqme/ngchain___ngchain-js/compare/c156e6645f8a13b03558645cad249b5921cc6dab...8cf74468702f444ad014d9b7bbdd6ec9fb731d75",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": "ngchain-ngchain-js-8cf74468",
+  "component": "key-encoding",
+  "component_role": "key-encoding",
+  "hole_patch_path": "../ngchain-ngchain-js-8cf74468/holes/key-encoding.patch",
+  "discovery_fingerprint": "d3f2635b48cef608c3c77deaf9c252cc1a340872ea219201cc683fd603aa2b32",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

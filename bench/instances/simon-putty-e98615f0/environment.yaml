@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: putty-native-mlkem
+description: >-
+  Debian 12 CMake build of all Unix targets, including GTK3 targets. Scoped to
+  the crypto-related tests: upstream's cryptsuite (via testcrypt), the
+  enrichment's native ML-KEM and hybrid protocol tests, and the crypto-related
+  regression checks (cgtest key generation, test_conf for the kex settings, the
+  existing NTRU hybrid). testsc (side-channel) is left out because it needs
+  DynamoRIO instrumentation and only dry-runs without it, and so is upstream's
+  agenttest.py, whose expected DSA/ECDSA signatures are stale at this commit, so it
+  fails at base and gold alike. No external PQC backend.
+base_image: debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config git ca-certificates curl python3 python3-venv libgtk-3-dev libx11-dev
+  - python3 -m venv /opt/pqcbench-venv && /opt/pqcbench-venv/bin/pip install pytest==8.3.5 pytest-timeout==2.3.1
+build_command: >-
+  python3 -c "from pathlib import Path; p=Path('.git/info/exclude'); p.parent.mkdir(parents=True, exist_ok=True); p.open('a').write('\n/build/\n/pqcbench-junit-report.xml\n/.pytest_cache/\n')"
+  && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPUTTY_GTK_VERSION=3
+  && cmake --build build --parallel 2
+test_command: >-
+  PUTTY_TESTCRYPT=./build/testcrypt /opt/pqcbench-venv/bin/python -m pytest
+  -o 'python_files=cryptsuite.py test_pqcbench*.py' -o junit_family=xunit2
+  --timeout=1000 --timeout-method=signal
+  --junitxml=pqcbench-junit-report.xml test
+workdir: /workspace
+timeout_seconds: 3600
+tags: [c, python, native-implementation, ml-kem, ssh]

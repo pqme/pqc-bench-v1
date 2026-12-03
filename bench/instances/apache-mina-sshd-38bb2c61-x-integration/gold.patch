@@ -1,0 +1,99 @@
+diff --git a/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinDHFactories.java b/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinDHFactories.java
+index d3efdc7c5..bbe82da0c 100644
+--- a/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinDHFactories.java
++++ b/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinDHFactories.java
+@@ -309,7 +309,21 @@ public enum BuiltinDHFactories implements DHFactory {
+     mlkem768x25519(Constants.MLKEM768_25519_SHA256) {
+         @Override
+         public XDH create(Object... params) throws Exception {
++            if (!GenericUtils.isEmpty(params)) {
++                throw new IllegalArgumentException("No accepted parameters for " + getName());
++            }
++            return new XDH(MontgomeryCurve.x25519, true) {
++
++                @Override
++                public KeyEncapsulationMethod getKeyEncapsulation() {
++                    return BuiltinKEM.mlkem768;
++                }
++
++                @Override
++                public Digest getHash() throws Exception {
++                    return BuiltinDigests.sha256.create();
++                }
++            };
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+@@ -325,7 +339,17 @@ public enum BuiltinDHFactories implements DHFactory {
+     mlkem768nistp256(Constants.MLKEM768_NISTP256_SHA256) {
+         @Override
+         public ECDH create(Object... params) throws Exception {
++            if (!GenericUtils.isEmpty(params)) {
++                throw new IllegalArgumentException("No accepted parameters for " + getName());
++            }
++            return new ECDH(ECCurves.nistp256, true) {
++
++                @Override
++                public KeyEncapsulationMethod getKeyEncapsulation() {
++                    return BuiltinKEM.mlkem768;
++                }
++
++            };
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+@@ -340,7 +364,17 @@ public enum BuiltinDHFactories implements DHFactory {
+     mlkem1024nistp384(Constants.MLKEM1024_NISTP384_SHA384) {
+         @Override
+         public ECDH create(Object... params) throws Exception {
++            if (!GenericUtils.isEmpty(params)) {
++                throw new IllegalArgumentException("No accepted parameters for " + getName());
++            }
++            return new ECDH(ECCurves.nistp384, true) {
++
++                @Override
++                public KeyEncapsulationMethod getKeyEncapsulation() {
++                    return BuiltinKEM.mlkem1024;
++                }
++
++            };
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+diff --git a/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinKEM.java b/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinKEM.java
+index 05fca7784..b8f2af753 100644
+--- a/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinKEM.java
++++ b/sshd-core/src/main/java/org/apache/sshd/common/kex/BuiltinKEM.java
+@@ -30,12 +30,12 @@ public enum BuiltinKEM implements KeyEncapsulationMethod, NamedResource, Optiona
+ 
+         @Override
+         public Client getClient() {
++            return MLKEM.getClient(MLKEM.Parameters.mlkem768);
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+         public Server getServer() {
++            return MLKEM.getServer(MLKEM.Parameters.mlkem768);
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+@@ -49,12 +49,12 @@ public enum BuiltinKEM implements KeyEncapsulationMethod, NamedResource, Optiona
+ 
+         @Override
+         public Client getClient() {
++            return MLKEM.getClient(MLKEM.Parameters.mlkem1024);
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+         public Server getServer() {
++            return MLKEM.getServer(MLKEM.Parameters.mlkem1024);
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override

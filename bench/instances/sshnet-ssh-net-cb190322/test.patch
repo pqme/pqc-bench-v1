@@ -1,0 +1,38 @@
+diff --git a/test/Renci.SshNet.IntegrationTests/KeyExchangeAlgorithmTests.cs b/test/Renci.SshNet.IntegrationTests/KeyExchangeAlgorithmTests.cs
+index bce4cc6d..cb939e60 100644
+--- a/test/Renci.SshNet.IntegrationTests/KeyExchangeAlgorithmTests.cs
++++ b/test/Renci.SshNet.IntegrationTests/KeyExchangeAlgorithmTests.cs
+@@ -22,6 +22,21 @@ public void TearDown()
+             _remoteSshdConfig?.Reset();
+         }
+ 
++        [TestMethod]
++        public void MLKem768X25519Sha256()
++        {
++            _remoteSshdConfig.ClearKeyExchangeAlgorithms()
++                             .AddKeyExchangeAlgorithm(KeyExchangeAlgorithm.MLKem768X25519Sha256)
++                             .Update()
++                             .Restart();
++
++            using (var client = new SshClient(_connectionInfoFactory.Create()))
++            {
++                client.Connect();
++                client.Disconnect();
++            }
++        }
++
+         [TestMethod]
+         public void SNtruP761X25519Sha512()
+         {
+diff --git a/test/Renci.SshNet.TestTools.OpenSSH/KeyExchangeAlgorithm.cs b/test/Renci.SshNet.TestTools.OpenSSH/KeyExchangeAlgorithm.cs
+index 6d882ec1..3d8f9ea7 100644
+--- a/test/Renci.SshNet.TestTools.OpenSSH/KeyExchangeAlgorithm.cs
++++ b/test/Renci.SshNet.TestTools.OpenSSH/KeyExchangeAlgorithm.cs
+@@ -16,6 +16,7 @@ public sealed class KeyExchangeAlgorithm
+         public static readonly KeyExchangeAlgorithm Curve25519Sha256Libssh = new KeyExchangeAlgorithm("curve25519-sha256@libssh.org");
+         public static readonly KeyExchangeAlgorithm SNtruP761X25519Sha512 = new KeyExchangeAlgorithm("sntrup761x25519-sha512");
+         public static readonly KeyExchangeAlgorithm SNtruP761X25519Sha512OpenSsh = new KeyExchangeAlgorithm("sntrup761x25519-sha512@openssh.com");
++        public static readonly KeyExchangeAlgorithm MLKem768X25519Sha256 = new KeyExchangeAlgorithm("mlkem768x25519-sha256");
+ 
+         public KeyExchangeAlgorithm(string name)
+         {

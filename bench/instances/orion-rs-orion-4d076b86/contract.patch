@@ -1,0 +1,75 @@
+diff --git a/tests/mlkem_contract.rs b/tests/mlkem_contract.rs
+new file mode 100644
+index 0000000..97d3f19
+--- /dev/null
++++ b/tests/mlkem_contract.rs
+@@ -0,0 +1,69 @@
++mod mlkem_contract {
++    use orion::hazardous::kem::{mlkem512, mlkem768, mlkem1024};
++
++    #[test]
++    fn mlkem512() {
++        assert_eq!(mlkem512::MlKem512::EK_SIZE, 800);
++        assert_eq!(mlkem512::MlKem512::DK_SIZE, 1632);
++        assert_eq!(mlkem512::MlKem512::CIPHERTEXT_SIZE, 768);
++
++        let seed = mlkem512::Seed::from_slice(&[0u8; 64]).unwrap();
++        let keys = mlkem512::KeyPair::try_from(&seed).unwrap();
++        assert_eq!(keys.public().as_ref().len(), 800);
++        let public = mlkem512::EncapsulationKey::from_slice(keys.public().as_ref()).unwrap();
++        let private: &mlkem512::DecapsulationKey = keys.private();
++        assert_ne!(private, &[0u8; 1632].as_ref());
++        assert!(mlkem512::DecapsulationKey::unchecked_from_slice(&[]).is_err());
++
++        let (shared, ciphertext) = public.encap_deterministic(&[0u8; 32]).unwrap();
++        assert_eq!(shared.unprotected_as_bytes().len(), 32);
++        assert_eq!(ciphertext.as_ref().len(), 768);
++        let ciphertext = mlkem512::Ciphertext::from_slice(ciphertext.as_ref()).unwrap();
++        let recovered = private.decap(&ciphertext).unwrap();
++        assert_eq!(shared.unprotected_as_bytes(), recovered.unprotected_as_bytes());
++    }
++
++    #[test]
++    fn mlkem768() {
++        assert_eq!(mlkem768::MlKem768::EK_SIZE, 1184);
++        assert_eq!(mlkem768::MlKem768::DK_SIZE, 2400);
++        assert_eq!(mlkem768::MlKem768::CIPHERTEXT_SIZE, 1088);
++
++        let seed = mlkem768::Seed::from_slice(&[0u8; 64]).unwrap();
++        let keys = mlkem768::KeyPair::try_from(&seed).unwrap();
++        assert_eq!(keys.public().as_ref().len(), 1184);
++        let public = mlkem768::EncapsulationKey::from_slice(keys.public().as_ref()).unwrap();
++        let private: &mlkem768::DecapsulationKey = keys.private();
++        assert_ne!(private, &[0u8; 2400].as_ref());
++        assert!(mlkem768::DecapsulationKey::unchecked_from_slice(&[]).is_err());
++
++        let (shared, ciphertext) = public.encap_deterministic(&[0u8; 32]).unwrap();
++        assert_eq!(shared.unprotected_as_bytes().len(), 32);
++        assert_eq!(ciphertext.as_ref().len(), 1088);
++        let ciphertext = mlkem768::Ciphertext::from_slice(ciphertext.as_ref()).unwrap();
++        let recovered = private.decap(&ciphertext).unwrap();
++        assert_eq!(shared.unprotected_as_bytes(), recovered.unprotected_as_bytes());
++    }
++
++    #[test]
++    fn mlkem1024() {
++        assert_eq!(mlkem1024::MlKem1024::EK_SIZE, 1568);
++        assert_eq!(mlkem1024::MlKem1024::DK_SIZE, 3168);
++        assert_eq!(mlkem1024::MlKem1024::CIPHERTEXT_SIZE, 1568);
++
++        let seed = mlkem1024::Seed::from_slice(&[0u8; 64]).unwrap();
++        let keys = mlkem1024::KeyPair::try_from(&seed).unwrap();
++        assert_eq!(keys.public().as_ref().len(), 1568);
++        let public = mlkem1024::EncapsulationKey::from_slice(keys.public().as_ref()).unwrap();
++        let private: &mlkem1024::DecapsulationKey = keys.private();
++        assert_ne!(private, &[0u8; 3168].as_ref());
++        assert!(mlkem1024::DecapsulationKey::unchecked_from_slice(&[]).is_err());
++
++        let (shared, ciphertext) = public.encap_deterministic(&[0u8; 32]).unwrap();
++        assert_eq!(shared.unprotected_as_bytes().len(), 32);
++        assert_eq!(ciphertext.as_ref().len(), 1568);
++        let ciphertext = mlkem1024::Ciphertext::from_slice(ciphertext.as_ref()).unwrap();
++        let recovered = private.decap(&ciphertext).unwrap();
++        assert_eq!(shared.unprotected_as_bytes(), recovered.unprotected_as_bytes());
++    }
++}

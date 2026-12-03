@@ -1,0 +1,17 @@
+diff --git a/asyncssh/crypto/pq.py b/asyncssh/crypto/pq.py
+index f3b27b2..4537319 100644
+--- a/asyncssh/crypto/pq.py
++++ b/asyncssh/crypto/pq.py
+@@ -93,4 +93,11 @@ class PQDH:
+     def decaps(self, ciphertext: bytes, privkey: bytes) -> bytes:
+         """Decrypt an encrypted secret using a private key"""
+ 
++        if len(ciphertext) != self.ciphertext_bytes:
++            raise ValueError('Invalid ciphertext')
++
++        secret = ctypes.create_string_buffer(self.secret_bytes)
++
++        self._decaps(secret, ciphertext, privkey)
++
++        return secret.raw
+-        raise NotImplementedError

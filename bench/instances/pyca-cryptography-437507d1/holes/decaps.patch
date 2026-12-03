@@ -1,0 +1,30 @@
+diff --git a/src/rust/cryptography-openssl/src/mlkem.rs b/src/rust/cryptography-openssl/src/mlkem.rs
+index 377e1c7..703f251 100644
+--- a/src/rust/cryptography-openssl/src/mlkem.rs
++++ b/src/rust/cryptography-openssl/src/mlkem.rs
+@@ -131,23 +131,6 @@ pub fn decapsulate(
+     pkey: &openssl::pkey::PKeyRef<openssl::pkey::Private>,
+     ciphertext: &[u8],
+ ) -> OpenSSLResult<Vec<u8>> {
+-    let ctx = openssl::pkey_ctx::PkeyCtx::new(pkey)?;
+-
+-    let ss_bytes: usize = match MlKemVariant::from_pkey(pkey) {
+-        MlKemVariant::MlKem768 => 32,
+-    };
+-    let mut shared_secret = vec![0u8; ss_bytes];
+-    let mut ss_len = ss_bytes;
+-    // SAFETY: ctx is a valid EVP_PKEY_CTX, buffers are correctly sized.
+-    unsafe {
+-        cvt(ffi::EVP_PKEY_decapsulate(
+-            ctx.as_ptr(),
+-            shared_secret.as_mut_ptr(),
+-            &mut ss_len,
+-            ciphertext.as_ptr(),
+-            ciphertext.len(),
+-        ))?;
+-    }
+-    assert_eq!(ss_len, ss_bytes);
+-    Ok(shared_secret)
++    let _ = (pkey, ciphertext);
++    Err(openssl::error::ErrorStack::get())
+ }

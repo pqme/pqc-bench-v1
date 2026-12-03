@@ -1,0 +1,41 @@
+diff --git a/lib/hpke/src/mlkem.cpp b/lib/hpke/src/mlkem.cpp
+index 4ebe889..f26fc0b 100644
+--- a/lib/hpke/src/mlkem.cpp
++++ b/lib/hpke/src/mlkem.cpp
+@@ -159,28 +159,29 @@ MLKEM::derive_key_pair(const bytes& ikm) const
+ bytes
+ MLKEM::serialize(const KEM::PublicKey& pk) const
+ {
+-  const auto& rpk = dynamic_cast<const PublicKey&>(pk);
+-  return rpk.pk;
++  (void)pk;
++  throw std::runtime_error("not implemented");
+ }
+ 
+ std::unique_ptr<KEM::PublicKey>
+ MLKEM::deserialize(const bytes& enc) const
+ {
+-  return std::make_unique<MLKEM::PublicKey>(enc);
++  (void)enc;
++  throw std::runtime_error("not implemented");
+ }
+ 
+ bytes
+ MLKEM::serialize_private(const KEM::PrivateKey& sk) const
+ {
+-  const auto& rsk = dynamic_cast<const PrivateKey&>(sk);
+-  return rsk.sk;
++  (void)sk;
++  throw std::runtime_error("not implemented");
+ }
+ 
+ std::unique_ptr<KEM::PrivateKey>
+ MLKEM::deserialize_private(const bytes& skm) const
+ {
+-  auto [expanded_sk, pk] = expand_secret_key(kem.get(), skm);
+-  return std::make_unique<MLKEM::PrivateKey>(skm, expanded_sk, pk);
++  (void)skm;
++  throw std::runtime_error("not implemented");
+ }
+ 
+ std::pair<bytes, bytes>

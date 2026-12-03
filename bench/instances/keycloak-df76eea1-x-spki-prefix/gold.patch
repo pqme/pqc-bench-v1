@@ -1,0 +1,14 @@
+diff --git a/core/src/main/java/org/keycloak/jose/jwk/AKPUtils.java b/core/src/main/java/org/keycloak/jose/jwk/AKPUtils.java
+index 8f6f46f..e1f6fd2 100644
+--- a/core/src/main/java/org/keycloak/jose/jwk/AKPUtils.java
++++ b/core/src/main/java/org/keycloak/jose/jwk/AKPUtils.java
+@@ -18,6 +18,9 @@ public class AKPUtils {
+     // See AKPJWKTest to generate new prefixes
+     static final Map<String, byte[]> PREFIXES = new HashMap<>();
+     static {
++        PREFIXES.put(Algorithm.ML_DSA_44, new byte[] { 48, -126, 5, 50, 48, 11, 6, 9, 96, -122, 72, 1, 101, 3, 4, 3, 17, 3, -126, 5, 33, 0, });
++        PREFIXES.put(Algorithm.ML_DSA_65, new byte[] { 48, -126, 7, -78, 48, 11, 6, 9, 96, -122, 72, 1, 101, 3, 4, 3, 18, 3, -126, 7, -95, 0, });
++        PREFIXES.put(Algorithm.ML_DSA_87, new byte[] { 48, -126, 10, 50, 48, 11, 6, 9, 96, -122, 72, 1, 101, 3, 4, 3, 19, 3, -126, 10, 33, 0, });
+     }
+ 
+     public static PublicKey fromEncodedPub(String publicKey, String algorithm) {

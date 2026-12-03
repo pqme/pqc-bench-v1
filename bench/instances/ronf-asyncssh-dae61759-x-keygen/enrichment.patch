@@ -1,0 +1,62 @@
+diff --git a/tests/test_pqcbench_sntrup_keygen.py b/tests/test_pqcbench_sntrup_keygen.py
+new file mode 100644
+index 0000000..ec4f397
+--- /dev/null
++++ b/tests/test_pqcbench_sntrup_keygen.py
+@@ -0,0 +1,56 @@
++"""SNTRUP761 key pair generation, checked against liboqs called directly"""
++
++import ctypes
++import ctypes.util
++import unittest
++
++from asyncssh.crypto import sntrup761_available
++from asyncssh.crypto import sntrup761_keypair, sntrup761_encaps, sntrup761_decaps
++
++PUB, PRIV, CT, SS = 1158, 1763, 1039, 32
++
++_oqs = ctypes.cdll.LoadLibrary(ctypes.util.find_library('oqs')) \
++    if sntrup761_available else None
++
++
++def ref_keypair():
++    """Make a key pair with liboqs called directly"""
++
++    pub, priv = ctypes.create_string_buffer(PUB), ctypes.create_string_buffer(PRIV)
++    _oqs.OQS_KEM_ntruprime_sntrup761_keypair(pub, priv)
++    return pub.raw, priv.raw
++
++
++def ref_encaps(pub):
++    """Encapsulate with liboqs called directly"""
++
++    ct, ss = ctypes.create_string_buffer(CT), ctypes.create_string_buffer(SS)
++    _oqs.OQS_KEM_ntruprime_sntrup761_encaps(ct, ss, pub)
++    return ss.raw, ct.raw
++
++
++def ref_decaps(ct, priv):
++    """Decapsulate with liboqs called directly"""
++
++    ss = ctypes.create_string_buffer(SS)
++    _oqs.OQS_KEM_ntruprime_sntrup761_decaps(ss, ct, priv)
++    return ss.raw
++
++
++@unittest.skipUnless(sntrup761_available, 'SNTRUP761 not available')
++class TestPqcbenchSntrupKeygen(unittest.TestCase):
++    """Unit tests for SNTRUP761 key generation"""
++
++    def test_keypair_works_with_liboqs(self):
++        """The public key encapsulates to a secret the private key recovers"""
++
++        pub, priv = sntrup761_keypair()
++        self.assertEqual((len(pub), len(priv)), (PUB, PRIV))
++
++        secret, ciphertext = ref_encaps(pub)
++        self.assertEqual(ref_decaps(ciphertext, priv), secret)
++
++    def test_keypairs_differ(self):
++        """Each key pair is new"""
++
++        self.assertNotEqual(sntrup761_keypair()[0], sntrup761_keypair()[0])

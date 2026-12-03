@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../schemas/campaign.schema.json
+description: 'First real run: pyca/cryptography ML-DSA whole migration with its four component variants,
+  same 2.0 USD budget per instance.'
+instances:
+- pyca-cryptography-f630c29e
+- pyca-cryptography-f630c29e-x-keygen
+- pyca-cryptography-f630c29e-x-sign
+- pyca-cryptography-f630c29e-x-verify
+- pyca-cryptography-f630c29e-x-key-encoding
+agents:
+- react
+models:
+- z-ai/glm-5.3-flash
+trials: 1
+settings:
+  temperature: 0.0
+  max_output_tokens_per_turn: 16384
+  max_tool_output_bytes: 4096
+  bash_timeout_seconds: 300
+  enable_compaction: false
+  max_agent_messages: null
+  max_per_instance_tokens: null
+  max_agent_cost_usd: 2.0

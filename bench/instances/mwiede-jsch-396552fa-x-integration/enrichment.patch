@@ -1,0 +1,35 @@
+diff --git a/src/test/java/com/jcraft/jsch/PqcbenchMlkemKexTest.java b/src/test/java/com/jcraft/jsch/PqcbenchMlkemKexTest.java
+new file mode 100644
+index 0000000..978037b
+--- /dev/null
++++ b/src/test/java/com/jcraft/jsch/PqcbenchMlkemKexTest.java
+@@ -0,0 +1,29 @@
++package com.jcraft.jsch;
++
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import org.junit.jupiter.params.ParameterizedTest;
++import org.junit.jupiter.params.provider.ValueSource;
++
++public class PqcbenchMlkemKexTest {
++
++  @ParameterizedTest
++  @ValueSource(
++      strings = {"mlkem768x25519-sha256", "mlkem768nistp256-sha256", "mlkem1024nistp384-sha384"})
++  public void testKexIsRegistered(String name) throws Exception {
++    String className = JSch.getConfig(name);
++    assertNotNull(className, name);
++    KeyExchange kex = Class.forName(className).asSubclass(KeyExchange.class)
++        .getDeclaredConstructor().newInstance();
++    assertNotNull(kex, name);
++  }
++
++  @ParameterizedTest
++  @ValueSource(
++      strings = {"mlkem768x25519-sha256", "mlkem768nistp256-sha256", "mlkem1024nistp384-sha384"})
++  public void testKexIsAvailableForAProposal(String name) throws Exception {
++    Session session = new JSch().getSession("user", "localhost", 22);
++    assertTrue(Session.checkKex(session, JSch.getConfig(name)), name);
++  }
++}

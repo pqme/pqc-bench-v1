@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: golang-crypto-go127
+description: >-
+  Go 1.27 for `golang.org/x/crypto`'s `ssh` package: the ML-DSA algorithms use
+  `crypto/mldsa`, added in 1.27, and gold's `mldsa.go` is build-tagged `go1.27`.
+  Tests via `gotestsum --junitfile pqcbench-junit-report.xml`, scoped to the packages
+  that negotiate and verify host and user keys: `./ssh` and `./ssh/test` (the recorded
+  OpenSSH flows), not `ssh/agent`, `ssh/knownhosts` or `ssh/internal/bcrypt_pbkdf`.
+  `go`/`gotestsum` symlinked into `/usr/local/bin` since the agent's login-shell PATH
+  reset otherwise makes them unreachable. `-count=1` disables Go's test-result cache, so
+  the harness's warm-up run is never replayed in place of a real test run.
+base_image: golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
+setup_commands:
+  - ln -sf /usr/local/go/bin/* /usr/local/bin/
+  - go install gotest.tools/gotestsum@latest
+  - ln -sf /go/bin/* /usr/local/bin/
+build_command: go mod download
+test_command: >-
+  gotestsum --junitfile pqcbench-junit-report.xml --format testname -- -count=1 ./ssh ./ssh/test
+workdir: /workspace
+timeout_seconds: 1800
+tags:
+  - go
+  - gotestsum
+  - x-crypto

@@ -1,0 +1,54 @@
+diff --git a/src/test/java/com/jcraft/jsch/PqcbenchMlkemKeygenTest.java b/src/test/java/com/jcraft/jsch/PqcbenchMlkemKeygenTest.java
+new file mode 100644
+index 0000000..e2a5050
+--- /dev/null
++++ b/src/test/java/com/jcraft/jsch/PqcbenchMlkemKeygenTest.java
+@@ -0,0 +1,48 @@
++package com.jcraft.jsch;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++
++import com.jcraft.jsch.bc.MLKEM1024;
++import com.jcraft.jsch.bc.MLKEM768;
++import java.security.SecureRandom;
++import java.util.Arrays;
++import org.bouncycastle.crypto.SecretWithEncapsulation;
++import org.bouncycastle.pqc.crypto.mlkem.MLKEMGenerator;
++import org.bouncycastle.pqc.crypto.mlkem.MLKEMParameters;
++import org.bouncycastle.pqc.crypto.mlkem.MLKEMPublicKeyParameters;
++import org.junit.jupiter.api.Test;
++
++public class PqcbenchMlkemKeygenTest {
++
++  private static void checkPublicKey(KEM kem, MLKEMParameters params, int publicKeyLength)
++      throws Exception {
++    kem.init();
++    byte[] publicKey = kem.getPublicKey();
++    assertEquals(publicKeyLength, publicKey.length);
++
++    // Bouncy Castle accepts it as an ML-KEM public key and encapsulates to it.
++    SecretWithEncapsulation encapsulated = new MLKEMGenerator(new SecureRandom())
++        .generateEncapsulated(new MLKEMPublicKeyParameters(params, publicKey));
++    assertEquals(32, encapsulated.getSecret().length);
++  }
++
++  @Test
++  public void testMlkem768PublicKey() throws Exception {
++    checkPublicKey(new MLKEM768(), MLKEMParameters.ml_kem_768, 1184);
++  }
++
++  @Test
++  public void testMlkem1024PublicKey() throws Exception {
++    checkPublicKey(new MLKEM1024(), MLKEMParameters.ml_kem_1024, 1568);
++  }
++
++  @Test
++  public void testEachInitGeneratesANewKeyPair() throws Exception {
++    KEM first = new MLKEM768();
++    first.init();
++    KEM second = new MLKEM768();
++    second.init();
++    assertFalse(Arrays.equals(first.getPublicKey(), second.getPublicKey()));
++  }
++}

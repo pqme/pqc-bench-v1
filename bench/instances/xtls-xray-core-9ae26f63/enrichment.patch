@@ -1,0 +1,332 @@
+diff --git a/testing/pqcbench_reality_config/config_test.go b/testing/pqcbench_reality_config/config_test.go
+new file mode 100644
+index 0000000..ab97dce
+--- /dev/null
++++ b/testing/pqcbench_reality_config/config_test.go
+@@ -0,0 +1,126 @@
++package pqcbench_reality_config_test
++
++import (
++	"bytes"
++	"crypto/ecdh"
++	"crypto/rand"
++	"encoding/base64"
++	"encoding/json"
++	"strings"
++	"testing"
++
++	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
++	"github.com/xtls/xray-core/infra/conf"
++	"github.com/xtls/xray-core/transport/internet/reality"
++)
++
++func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
++
++func x25519Key(t *testing.T) *ecdh.PrivateKey {
++	t.Helper()
++	key, err := ecdh.X25519().GenerateKey(rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return key
++}
++
++func build(t *testing.T, fields map[string]any) (*reality.Config, error) {
++	t.Helper()
++	raw, err := json.Marshal(fields)
++	if err != nil {
++		t.Fatal(err)
++	}
++	c := new(conf.REALITYConfig)
++	if err := json.Unmarshal(raw, c); err != nil {
++		t.Fatal(err)
++	}
++	m, err := c.Build()
++	if err != nil {
++		return nil, err
++	}
++	return m.(*reality.Config), nil
++}
++
++func serverFields(t *testing.T, seed string) map[string]any {
++	return map[string]any{
++		"target":      "127.0.0.1:443",
++		"serverNames": []string{"example.com"},
++		"privateKey":  b64(x25519Key(t).Bytes()),
++		"shortIds":    []string{"0123456789abcdef"},
++		"mldsa65Seed": seed,
++	}
++}
++
++func clientFields(t *testing.T, verify string) map[string]any {
++	return map[string]any{
++		"fingerprint":   "chrome",
++		"serverName":    "example.com",
++		"password":      b64(x25519Key(t).PublicKey().Bytes()),
++		"shortId":       "0123456789abcdef",
++		"mldsa65Verify": verify,
++	}
++}
++
++func TestServerMldsa65SeedBecomesSigningKey(t *testing.T) {
++	var seed [32]byte
++	for i := range seed {
++		seed[i] = byte(i)
++	}
++	config, err := build(t, serverFields(t, b64(seed[:])))
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, want := mldsa65.NewKeyFromSeed(&seed)
++	if !bytes.Equal(config.Mldsa65Key, want.Bytes()) {
++		t.Fatalf("Mldsa65Key is %d bytes and differs from the seed's ML-DSA-65 private key", len(config.Mldsa65Key))
++	}
++	if len(config.Mldsa65Verify) != 0 {
++		t.Fatal("a server config carries mldsa65Verify")
++	}
++}
++
++func TestServerRejectsInvalidMldsa65Seed(t *testing.T) {
++	for name, seed := range map[string]string{
++		"short":      b64(make([]byte, 31)),
++		"long":       b64(make([]byte, 33)),
++		"not base64": "!!!!",
++	} {
++		t.Run(name, func(t *testing.T) {
++			_, err := build(t, serverFields(t, seed))
++			if err == nil || !strings.Contains(err.Error(), "mldsa65Seed") {
++				t.Fatalf("Build: %v", err)
++			}
++		})
++	}
++}
++
++func TestClientMldsa65VerifyBecomesPublicKey(t *testing.T) {
++	var seed [32]byte
++	pub, _ := mldsa65.NewKeyFromSeed(&seed)
++	config, err := build(t, clientFields(t, b64(pub.Bytes())))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if !bytes.Equal(config.Mldsa65Verify, pub.Bytes()) {
++		t.Fatal("Mldsa65Verify differs from the configured public key")
++	}
++	if len(config.Mldsa65Key) != 0 {
++		t.Fatal("a client config carries an ML-DSA-65 signing key")
++	}
++}
++
++func TestClientRejectsInvalidMldsa65Verify(t *testing.T) {
++	for name, verify := range map[string]string{
++		"short":      b64(make([]byte, 1951)),
++		"long":       b64(make([]byte, 1953)),
++		"not base64": "!!!!",
++	} {
++		t.Run(name, func(t *testing.T) {
++			_, err := build(t, clientFields(t, verify))
++			if err == nil || !strings.Contains(err.Error(), "mldsa65Verify") {
++				t.Fatalf("Build: %v", err)
++			}
++		})
++	}
++}
+diff --git a/testing/pqcbench_reality_mldsa/handshake_test.go b/testing/pqcbench_reality_mldsa/handshake_test.go
+new file mode 100644
+index 0000000..db71cbe
+--- /dev/null
++++ b/testing/pqcbench_reality_mldsa/handshake_test.go
+@@ -0,0 +1,194 @@
++package pqcbench_reality_mldsa_test
++
++import (
++	"context"
++	"crypto/ecdh"
++	"crypto/ecdsa"
++	"crypto/elliptic"
++	"crypto/rand"
++	"crypto/tls"
++	"crypto/x509"
++	"crypto/x509/pkix"
++	"fmt"
++	"io"
++	"math/big"
++	gonet "net"
++	"testing"
++	"time"
++
++	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
++	goreality "github.com/xtls/reality"
++	"github.com/xtls/xray-core/common/net"
++	"github.com/xtls/xray-core/transport/internet/reality"
++)
++
++func dnsNames() []string {
++	names := []string{"example.com"}
++	for i := 0; i < 300; i++ {
++		names = append(names, fmt.Sprintf("host-%03d.example.com", i))
++	}
++	return names
++}
++
++func destServer(t *testing.T) string {
++	t.Helper()
++	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	template := &x509.Certificate{
++		SerialNumber: big.NewInt(1),
++		Subject:      pkix.Name{CommonName: "example.com"},
++		DNSNames:     dnsNames(),
++		NotBefore:    time.Now().Add(-time.Hour),
++		NotAfter:     time.Now().Add(time.Hour),
++	}
++	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
++	if err != nil {
++		t.Fatal(err)
++	}
++	l, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
++		MinVersion:   tls.VersionTLS13,
++		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { l.Close() })
++	go func() {
++		for {
++			c, err := l.Accept()
++			if err != nil {
++				return
++			}
++			go func() {
++				defer c.Close()
++				_ = c.SetDeadline(time.Now().Add(5 * time.Second))
++				_ = c.(*tls.Conn).Handshake()
++			}()
++		}
++	}()
++	return l.Addr().String()
++}
++
++func mldsaKeys(t *testing.T, b byte) ([]byte, []byte) {
++	t.Helper()
++	var seed [32]byte
++	seed[0] = b
++	pub, priv := mldsa65.NewKeyFromSeed(&seed)
++	return pub.Bytes(), priv.Bytes()
++}
++
++func handshake(t *testing.T, serverKey, verify []byte) error {
++	t.Helper()
++	x25519, err := ecdh.X25519().GenerateKey(rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	shortId := []byte{1, 2, 3, 4, 5, 6, 7, 8}
++	server := &reality.Config{
++		Type:        "tcp",
++		Dest:        destServer(t),
++		ServerNames: []string{"example.com"},
++		PrivateKey:  x25519.Bytes(),
++		ShortIds:    [][]byte{shortId},
++		Mldsa65Key:  serverKey,
++	}
++	client := &reality.Config{
++		Fingerprint:   "chrome",
++		ServerName:    "example.com",
++		PublicKey:     x25519.PublicKey().Bytes(),
++		ShortId:       shortId,
++		Mldsa65Verify: verify,
++	}
++
++	serverConfig := server.GetREALITYConfig()
++	goreality.DetectPostHandshakeRecordsLens(serverConfig)
++	for alpn := 0; alpn < 3; alpn++ {
++		key := fmt.Sprintf("%s example.com %d", server.Dest, alpn)
++		for deadline := time.Now().Add(5 * time.Second); ; {
++			if val, _ := goreality.GlobalPostHandshakeRecordsLens.Load(key); val != nil {
++				if _, ok := val.([]int); ok {
++					break
++				}
++			}
++			if time.Now().After(deadline) {
++				t.Fatalf("no post-handshake record lengths for %q", key)
++			}
++			time.Sleep(10 * time.Millisecond)
++		}
++	}
++
++	l, err := gonet.Listen("tcp", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer l.Close()
++	go func() {
++		c, err := l.Accept()
++		if err != nil {
++			return
++		}
++		defer c.Close()
++		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
++		sc, err := reality.Server(c, serverConfig)
++		if err != nil {
++			return
++		}
++		buf := make([]byte, 4)
++		if _, err := io.ReadFull(sc, buf); err == nil {
++			_, _ = sc.Write(buf)
++		}
++	}()
++
++	conn, err := gonet.Dial("tcp", l.Addr().String())
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer conn.Close()
++	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
++	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
++	defer cancel()
++	addr := l.Addr().(*gonet.TCPAddr)
++	uc, err := reality.UClient(conn, client, ctx, net.TCPDestination(net.IPAddress(addr.IP), net.Port(addr.Port)))
++	if err != nil {
++		return err
++	}
++	if _, err := uc.Write([]byte("ping")); err != nil {
++		t.Fatalf("write after a verified handshake: %v", err)
++	}
++	buf := make([]byte, 4)
++	if _, err := io.ReadFull(uc, buf); err != nil || string(buf) != "ping" {
++		t.Fatalf("echo after a verified handshake: %q, %v", buf, err)
++	}
++	return nil
++}
++
++func TestMldsa65VerifiedHandshake(t *testing.T) {
++	pub, priv := mldsaKeys(t, 1)
++	if err := handshake(t, priv, pub); err != nil {
++		t.Fatalf("handshake with the matching ML-DSA-65 key: %v", err)
++	}
++}
++
++func TestMldsa65WrongVerifyKeyRejected(t *testing.T) {
++	_, priv := mldsaKeys(t, 1)
++	other, _ := mldsaKeys(t, 2)
++	if err := handshake(t, priv, other); err == nil {
++		t.Fatal("handshake verified against another server's ML-DSA-65 key")
++	}
++}
++
++func TestMldsa65UnsignedServerRejected(t *testing.T) {
++	pub, _ := mldsaKeys(t, 1)
++	if err := handshake(t, nil, pub); err == nil {
++		t.Fatal("handshake verified although the server sent no ML-DSA-65 signature")
++	}
++}
++
++func TestHandshakeWithoutMldsa65(t *testing.T) {
++	_, priv := mldsaKeys(t, 1)
++	if err := handshake(t, priv, nil); err != nil {
++		t.Fatalf("handshake without mldsa65Verify on the client: %v", err)
++	}
++}

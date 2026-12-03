@@ -1,0 +1,59 @@
+diff --git a/sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java b/sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java
+index 4ef2847f9..4b8ae28de 100644
+--- a/sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java
++++ b/sshd-core/src/main/java/org/apache/sshd/common/kex/MLKEM.java
+@@ -18,15 +18,12 @@
+  */
+ package org.apache.sshd.common.kex;
+ 
+-import java.util.Arrays;
+ import java.util.Objects;
+ 
+ import org.apache.sshd.common.OptionalFeature;
+ import org.apache.sshd.common.random.JceRandom;
+ import org.bouncycastle.crypto.AsymmetricCipherKeyPair;
+-import org.bouncycastle.crypto.SecretWithEncapsulation;
+ import org.bouncycastle.pqc.crypto.mlkem.MLKEMExtractor;
+-import org.bouncycastle.pqc.crypto.mlkem.MLKEMGenerator;
+ import org.bouncycastle.pqc.crypto.mlkem.MLKEMKeyGenerationParameters;
+ import org.bouncycastle.pqc.crypto.mlkem.MLKEMKeyPairGenerator;
+ import org.bouncycastle.pqc.crypto.mlkem.MLKEMParameters;
+@@ -144,8 +141,6 @@ final class MLKEM {
+ 
+         private final Parameters parameters;
+ 
+-        private SecretWithEncapsulation value;
+-
+         Server(Parameters parameters) {
+             this.parameters = Objects.requireNonNull(parameters, "No MLKEM.Parameters given");
+         }
+@@ -157,26 +152,17 @@ final class MLKEM {
+ 
+         @Override
+         public byte[] init(byte[] publicKey) {
+-            int pkBytes = getPublicKeyLength();
+-            if (publicKey.length < pkBytes) {
+-                throw new IllegalArgumentException("KEM public key too short: " + publicKey.length);
+-            }
+-            byte[] pk = Arrays.copyOf(publicKey, pkBytes);
+-            MLKEMGenerator kemGenerator = new MLKEMGenerator(JceRandom.getGlobalInstance());
+-            MLKEMPublicKeyParameters params = new MLKEMPublicKeyParameters((MLKEMParameters) parameters.getMLKEMParameters(),
+-                    pk);
+-            value = kemGenerator.generateEncapsulated(params);
+-            return Arrays.copyOfRange(publicKey, pkBytes, publicKey.length);
++            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+         public byte[] getSecret() {
+-            return value.getSecret();
++            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+         public byte[] getEncapsulation() {
+-            return value.getEncapsulation();
++            throw new UnsupportedOperationException();
+         }
+     }
+ }

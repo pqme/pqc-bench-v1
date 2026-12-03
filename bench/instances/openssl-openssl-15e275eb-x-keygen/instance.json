@@ -1,0 +1,66 @@
+{
+  "id": "openssl-openssl-15e275eb-x-keygen",
+  "repo_url": "https://github.com/pqme/openssl___openssl",
+  "languages": [
+    "c"
+  ],
+  "base_commit": "95a3662626602c7298170849819e02002b7add42",
+  "gold_commit": "15e275eb3081ad358af050eb8ae4b0f37ee00e40",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../openssl-openssl-15e275eb/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add ML-KEM-768.\n\nMost of this change is already in the repository. What is missing is the `keygen` part. The ML-KEM-768 key generation from a 64-byte seed (FIPS 203 Algorithms 13 and 16): `mlkem_generate_key_external_seed` in `crypto/mlkem/mlkem768.c`, which `ossl_mlkem768_generate_key` and `ossl_mlkem768_private_key_from_seed` call. From a seed it writes the encoded encapsulation key and fills the private key (secret vector, public key, hash and the rejection value) that ML-KEM defines. Its functions are in place as stubs that do nothing useful yet (typically they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "native",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "openssl#30-test_evp_extra",
+    "openssl#mlkem_internal_test",
+    "pqcbench#pqcbench_mlkem_keygen"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "openssl#02-test_internal_keymgmt",
+    "openssl#02-test_internal_provider",
+    "openssl#04-test_encoder_decoder",
+    "openssl#04-test_provfetch",
+    "openssl#04-test_provider",
+    "openssl#04-test_provider_pkey",
+    "openssl#30-test_evp",
+    "openssl#30-test_evp_byname",
+    "openssl#30-test_evp_fetch_prov",
+    "openssl#30-test_evp_libctx",
+    "openssl#30-test_evp_pkey_dhkem",
+    "openssl#30-test_evp_pkey_provided",
+    "openssl#70-test_tls13hrr",
+    "openssl#70-test_tls13kexmodes",
+    "openssl#80-test_ssl_new",
+    "openssl#90-test_sslapi"
+  ],
+  "crypto_change": {
+    "before": [
+      "DH",
+      "ECDH",
+      "X25519",
+      "X448"
+    ],
+    "after": [
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/openssl___openssl/compare/95a3662626602c7298170849819e02002b7add42...15e275eb3081ad358af050eb8ae4b0f37ee00e40",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": "openssl-openssl-15e275eb",
+  "component": "keygen",
+  "component_role": "keygen",
+  "hole_patch_path": "../openssl-openssl-15e275eb/holes/keygen.patch",
+  "discovery_fingerprint": "06c2f10effa20725c947b7d683fa2f8b1333f93bec67cea70504cc75ae9edf42",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

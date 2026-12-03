@@ -1,0 +1,172 @@
+diff --git a/src/rust/src/backend/mldsa.rs b/src/rust/src/backend/mldsa.rs
+index 8796163..00e374f 100644
+--- a/src/rust/src/backend/mldsa.rs
++++ b/src/rust/src/backend/mldsa.rs
+@@ -2,14 +2,8 @@
+ // 2.0, and the BSD License. See the LICENSE file in the root of this repository
+ // for complete details.
+ 
+-use pyo3::types::PyAnyMethods;
+-
+-use crate::backend::utils;
+ use crate::buf::CffiBuf;
+-use crate::error::{CryptographyError, CryptographyResult};
+-use crate::exceptions;
+-
+-const MAX_CONTEXT_BYTES: usize = 255;
++use crate::error::CryptographyResult;
+ 
+ #[pyo3::pyclass(frozen, module = "cryptography.hazmat.bindings._rust.openssl.mldsa")]
+ pub(crate) struct MlDsa65PrivateKey {
+@@ -39,26 +33,19 @@ pub(crate) fn public_key_from_pkey(
+ 
+ #[pyo3::pyfunction]
+ fn generate_key() -> CryptographyResult<MlDsa65PrivateKey> {
+-    let mut seed = [0u8; cryptography_openssl::mldsa::MLDSA65_SEED_BYTES];
+-    cryptography_openssl::rand::rand_bytes(&mut seed)?;
+-    let pkey = cryptography_openssl::mldsa::new_raw_private_key(&seed)?;
+-    Ok(MlDsa65PrivateKey { pkey })
++    unimplemented!()
+ }
+ 
+ #[pyo3::pyfunction]
+ fn from_seed_bytes(data: CffiBuf<'_>) -> pyo3::PyResult<MlDsa65PrivateKey> {
+-    let pkey = cryptography_openssl::mldsa::new_raw_private_key(data.as_bytes()).map_err(|_| {
+-        pyo3::exceptions::PyValueError::new_err("An ML-DSA-65 seed is 32 bytes long")
+-    })?;
+-    Ok(MlDsa65PrivateKey { pkey })
++    let _ = data;
++    unimplemented!()
+ }
+ 
+ #[pyo3::pyfunction]
+ fn from_public_bytes(data: &[u8]) -> pyo3::PyResult<MlDsa65PublicKey> {
+-    let pkey = cryptography_openssl::mldsa::new_raw_public_key(data).map_err(|_| {
+-        pyo3::exceptions::PyValueError::new_err("An ML-DSA-65 public key is 1952 bytes long")
+-    })?;
+-    Ok(MlDsa65PublicKey { pkey })
++    let _ = data;
++    unimplemented!()
+ }
+ 
+ #[pyo3::pymethods]
+@@ -70,30 +57,20 @@ impl MlDsa65PrivateKey {
+         data: CffiBuf<'_>,
+         context: Option<CffiBuf<'_>>,
+     ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
+-        let ctx_bytes = context.as_ref().map_or(&[][..], |c| c.as_bytes());
+-        if ctx_bytes.len() > MAX_CONTEXT_BYTES {
+-            return Err(CryptographyError::from(
+-                pyo3::exceptions::PyValueError::new_err("Context must be at most 255 bytes"),
+-            ));
+-        }
+-        let sig = cryptography_openssl::mldsa::sign(&self.pkey, data.as_bytes(), ctx_bytes)?;
+-        Ok(pyo3::types::PyBytes::new(py, &sig))
++        let _ = (py, data, context);
++        unimplemented!()
+     }
+ 
+     fn public_key(&self) -> CryptographyResult<MlDsa65PublicKey> {
+-        let raw_bytes = self.pkey.raw_public_key()?;
+-        Ok(MlDsa65PublicKey {
+-            pkey: cryptography_openssl::mldsa::new_raw_public_key(&raw_bytes)?,
+-        })
++        unimplemented!()
+     }
+ 
+     fn private_bytes_raw<'p>(
+         &self,
+         py: pyo3::Python<'p>,
+     ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
+-        let cryptography_key_parsing::pkcs8::MlDsaPrivateKey::Seed(seed) =
+-            cryptography_key_parsing::pkcs8::mldsa_seed_from_pkey(&self.pkey)?;
+-        Ok(pyo3::types::PyBytes::new(py, &seed))
++        let _ = py;
++        unimplemented!()
+     }
+ 
+     fn private_bytes<'p>(
+@@ -103,25 +80,8 @@ impl MlDsa65PrivateKey {
+         format: crate::serialization::PrivateFormat,
+         encryption_algorithm: &pyo3::Bound<'p, pyo3::PyAny>,
+     ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
+-        // Intercept Raw/Raw/NoEncryption so we return the seed.
+-        // The generic pkey_private_bytes raw path calls raw_private_key()
+-        // which returns the expanded key on AWS-LC, not the seed.
+-        if encoding == crate::serialization::Encoding::Raw
+-            && format == crate::serialization::PrivateFormat::Raw
+-            && encryption_algorithm.is_instance(&crate::types::NO_ENCRYPTION.get(py)?)?
+-        {
+-            return slf.borrow().private_bytes_raw(py);
+-        }
+-        utils::pkey_private_bytes(
+-            py,
+-            slf,
+-            &slf.borrow().pkey,
+-            encoding,
+-            format,
+-            encryption_algorithm,
+-            true,
+-            false,
+-        )
++        let _ = (slf, py, encoding, format, encryption_algorithm);
++        unimplemented!()
+     }
+ 
+     fn __copy__(slf: pyo3::PyRef<'_, Self>) -> pyo3::PyRef<'_, Self> {
+@@ -145,35 +105,16 @@ impl MlDsa65PublicKey {
+         data: CffiBuf<'_>,
+         context: Option<CffiBuf<'_>>,
+     ) -> CryptographyResult<()> {
+-        let ctx_bytes = context.as_ref().map_or(&[][..], |c| c.as_bytes());
+-        if ctx_bytes.len() > MAX_CONTEXT_BYTES {
+-            return Err(CryptographyError::from(
+-                pyo3::exceptions::PyValueError::new_err("Context must be at most 255 bytes"),
+-            ));
+-        }
+-        let valid = cryptography_openssl::mldsa::verify(
+-            &self.pkey,
+-            signature.as_bytes(),
+-            data.as_bytes(),
+-            ctx_bytes,
+-        )
+-        .unwrap_or(false);
+-
+-        if !valid {
+-            return Err(CryptographyError::from(
+-                exceptions::InvalidSignature::new_err(()),
+-            ));
+-        }
+-
+-        Ok(())
++        let _ = (signature, data, context);
++        unimplemented!()
+     }
+ 
+     fn public_bytes_raw<'p>(
+         &self,
+         py: pyo3::Python<'p>,
+     ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
+-        let raw_bytes = self.pkey.raw_public_key()?;
+-        Ok(pyo3::types::PyBytes::new(py, &raw_bytes))
++        let _ = py;
++        unimplemented!()
+     }
+ 
+     fn public_bytes<'p>(
+@@ -182,11 +123,13 @@ impl MlDsa65PublicKey {
+         encoding: crate::serialization::Encoding,
+         format: crate::serialization::PublicFormat,
+     ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
+-        utils::pkey_public_bytes(py, slf, &slf.borrow().pkey, encoding, format, true, true)
++        let _ = (slf, py, encoding, format);
++        unimplemented!()
+     }
+ 
+     fn __eq__(&self, other: pyo3::PyRef<'_, Self>) -> bool {
+-        self.pkey.public_eq(&other.pkey)
++        let _ = other;
++        unimplemented!()
+     }
+ 
+     fn __copy__(slf: pyo3::PyRef<'_, Self>) -> pyo3::PyRef<'_, Self> {

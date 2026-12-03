@@ -1,0 +1,106 @@
+{
+  "additionalProperties": false,
+  "description": "An isolated build/test recipe for one instance's `environment.yaml`.",
+  "properties": {
+    "base_image": {
+      "description": "Docker image reference, e.g. 'eclipse-temurin:17-jdk'.",
+      "title": "Base Image",
+      "type": "string"
+    },
+    "build_command": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Build Command"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "docker_in_docker": {
+      "default": false,
+      "description": "Run build_command/test_command with a nested Docker daemon available (privileged container + a cached volume for its /var/lib/docker), for test suites that themselves spin up containers (e.g. Testcontainers). The nested daemon shares no network with the outside world beyond what the outer container already has, so run_tests' network isolation is unaffected; the volume just persists whatever images get pulled during the network-enabled prepare_instance warm-up so run_tests never needs to pull anything itself.",
+      "title": "Docker In Docker",
+      "type": "boolean"
+    },
+    "id": {
+      "description": "Stable kebab-case id, e.g. 'java17-maven'.",
+      "title": "Id",
+      "type": "string"
+    },
+    "rebuild_command": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Grading only: the build run with the network off after the submission and held-out tests are applied, on top of the starting tree build_command already built. Default: build_command. Set it when build_command fetches (a `git clone`, `pip install`, `npm ci`) and so can't run offline: it should only rebuild what the submission changed. It also runs once on the starting tree with the network on, so whatever it needs (build tools, caches) is in place offline. Not used by discovery, so not part of the discovery fingerprint or the image tag.",
+      "title": "Rebuild Command"
+    },
+    "setup_commands": {
+      "description": "Run once after checkout, before build (e.g. dependency prefetch).",
+      "items": {
+        "type": "string"
+      },
+      "title": "Setup Commands",
+      "type": "array"
+    },
+    "tags": {
+      "description": "e.g. ['java', 'maven'].",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "test_command": {
+      "description": "Shell command template to run the test suite. May reference '{test_ids}' to scope a run to specific FAIL_TO_PASS/PASS_TO_PASS test IDs; runs the full suite when the template has no such placeholder.",
+      "title": "Test Command",
+      "type": "string"
+    },
+    "timeout_seconds": {
+      "default": 1800,
+      "description": "Time limit for each build, warm-up and test-run command in the scoring and discovery containers (coreutils `timeout`, see `docker.runner._timed_command`). A scored test run that reaches it is rejected as 'tests_timed_out'.",
+      "exclusiveMinimum": 0,
+      "maximum": 10800,
+      "title": "Timeout Seconds",
+      "type": "integer"
+    },
+    "warmup_command": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Run instead of test_command for the warm-up while preparing a scoring or discover-tests image (network still enabled), to cache test-tooling dependencies the build doesn't fetch. Default: test_command itself, which runs the whole suite a second time. A cheaper command must fetch everything the real, network-disabled test run needs, e.g. Maven's `test` goal with a -Dtest filter that matches nothing (compiles tests and resolves Surefire's provider, runs none). The agent's sandbox still warms up with test_command.",
+      "title": "Warmup Command"
+    },
+    "workdir": {
+      "default": "/workspace",
+      "title": "Workdir",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "description",
+    "base_image",
+    "test_command"
+  ],
+  "title": "Environment",
+  "type": "object"
+}

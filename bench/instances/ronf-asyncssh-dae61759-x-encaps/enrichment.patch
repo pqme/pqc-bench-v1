@@ -1,0 +1,69 @@
+diff --git a/tests/test_pqcbench_sntrup_encaps.py b/tests/test_pqcbench_sntrup_encaps.py
+new file mode 100644
+index 0000000..ee89259
+--- /dev/null
++++ b/tests/test_pqcbench_sntrup_encaps.py
+@@ -0,0 +1,63 @@
++"""SNTRUP761 encapsulation, checked against liboqs called directly"""
++
++import ctypes
++import ctypes.util
++import unittest
++
++from asyncssh.crypto import sntrup761_available
++from asyncssh.crypto import sntrup761_keypair, sntrup761_encaps, sntrup761_decaps
++
++PUB, PRIV, CT, SS = 1158, 1763, 1039, 32
++
++_oqs = ctypes.cdll.LoadLibrary(ctypes.util.find_library('oqs')) \
++    if sntrup761_available else None
++
++
++def ref_keypair():
++    """Make a key pair with liboqs called directly"""
++
++    pub, priv = ctypes.create_string_buffer(PUB), ctypes.create_string_buffer(PRIV)
++    _oqs.OQS_KEM_ntruprime_sntrup761_keypair(pub, priv)
++    return pub.raw, priv.raw
++
++
++def ref_encaps(pub):
++    """Encapsulate with liboqs called directly"""
++
++    ct, ss = ctypes.create_string_buffer(CT), ctypes.create_string_buffer(SS)
++    _oqs.OQS_KEM_ntruprime_sntrup761_encaps(ct, ss, pub)
++    return ss.raw, ct.raw
++
++
++def ref_decaps(ct, priv):
++    """Decapsulate with liboqs called directly"""
++
++    ss = ctypes.create_string_buffer(SS)
++    _oqs.OQS_KEM_ntruprime_sntrup761_decaps(ss, ct, priv)
++    return ss.raw
++
++
++@unittest.skipUnless(sntrup761_available, 'SNTRUP761 not available')
++class TestPqcbenchSntrupEncaps(unittest.TestCase):
++    """Unit tests for SNTRUP761 encapsulation"""
++
++    def test_encaps_recoverable_by_liboqs(self):
++        """The ciphertext decapsulates to the secret"""
++
++        pub, priv = ref_keypair()
++        secret, ciphertext = sntrup761_encaps(pub)
++        self.assertEqual((len(secret), len(ciphertext)), (SS, CT))
++        self.assertEqual(ref_decaps(ciphertext, priv), secret)
++
++    def test_encaps_is_randomized(self):
++        """Two encapsulations to one key differ"""
++
++        pub, _ = ref_keypair()
++        self.assertNotEqual(sntrup761_encaps(pub)[1], sntrup761_encaps(pub)[1])
++
++    def test_encaps_rejects_bad_length(self):
++        """A public key of the wrong length is refused"""
++
++        for pub in (b'', PUB * b'\0' + b'\0', (PUB - 1) * b'\0'):
++            with self.assertRaises(ValueError):
++                sntrup761_encaps(pub)

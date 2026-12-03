@@ -1,0 +1,564 @@
+{
+  "metadata": {
+    "started_at": "2026-09-24T23:40:46.337698+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "deepseek/deepseek-v4.1-flash"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/deepseek/deepseek-v4.1-flash",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.03881776000000001,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "skycoin-skywire-ca6940e6": {
+                  "id": "skycoin-skywire-ca6940e6",
+                  "repo_url": "https://github.com/pqme/skycoin___skywire",
+                  "languages": [
+                    "go"
+                  ],
+                  "base_commit": "a0a54e8d8c1cc26134e64abc7e524a140af375ec",
+                  "gold_commit": "ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": null,
+                  "dependency_paths": [],
+                  "problem_statement": "feat(noise): post-quantum hybrid key-agreement layer (ML-KEM-768) \u2014 phase 1 (#3121)\nfeat(noise): wire post-quantum hybrid (ML-KEM-768) into the handshake \u2014 phase 2 (#3125)",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+                  ],
+                  "none_to_pass": [
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestCombineMixesBothInputs",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWrite",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteConcurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/ReadWriteIrregular",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestConn/TestLargeDataIO",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheConsistency",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheEviction",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDHCacheStats",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_OutOfOrder",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestDecryptWithNonceMap_ReplayPrevention",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_LargePayload",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestEncryptDecrypt_Roundtrip",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestKKAndSecp256k1",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestListener/Accept",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestNewReadWriter/concurrent",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHandshakeFallbackToClassical",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridAgreement",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQHybridHandshake",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQRejectsBadSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQTamperedCiphertextDiverges",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestPQWireSizes",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestRPCClientDialer/RunRetry",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterKKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestReadWriterXKPattern",
+                    "github.com/skycoin/skywire/pkg/dmsg/noise#TestXKAndSecp256k1"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "DH",
+                      "X25519"
+                    ],
+                    "after": [
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/skycoin___skywire/compare/a0a54e8d8c1cc26134e64abc7e524a140af375ec...ca6940e6c6d6cba1425915e1c1d0030ce489b92c",
+                  "discovery_fingerprint": "c6efab8da1eb2235d921ccc4dffc7c99742d0da9049a57cefc9c2ec4419346f5",
+                  "last_pushed_discovery_fingerprint": "f931f93b8a6991f71bb2ca44a7bcfe5de9c7925b0351018b0484aa039dfa69c1"
+                }
+              },
+              "environments_by_instance_id": {
+                "skycoin-skywire-ca6940e6": {
+                  "id": "skycoin-skywire-go",
+                  "description": "Go 1.26 for `skywire`'s `pkg/dmsg/noise` package \u2014 needs `crypto/mlkem`/`crypto/hkdf` (stdlib, go1.24+). Repo vendors its deps; built/tested with `-mod=vendor`, matching upstream CI (`.github/workflows/test.yml`'s darwin job). Tests via `gotestsum --junitfile`, scoped to `./pkg/dmsg/noise/...`. `go`/`gotestsum` symlinked into `/usr/local/bin` since the agent's login-shell PATH reset otherwise makes them unreachable. `-count=1` disables Go's test-result cache, so the harness's warm-up run isn't replayed: `TestConn/TestLargeDataIO` names subtests by a clock-seeded random size.",
+                  "base_image": "golang:1.26-bookworm",
+                  "setup_commands": [
+                    "ln -sf /usr/local/go/bin/* /usr/local/bin/",
+                    "go install gotest.tools/gotestsum@latest",
+                    "ln -sf /go/bin/* /usr/local/bin/"
+                  ],
+                  "build_command": "go build -mod=vendor ./pkg/dmsg/noise/...",
+                  "test_command": "gotestsum --junitfile pqcbench-junit-report.xml --format testname -- -count=1 -mod=vendor -tags 'no_ci' ./pkg/dmsg/noise/...",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "go",
+                    "gotestsum",
+                    "dmsg",
+                    "noise"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260924T234046Z-faeee8",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 0.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "skycoin-skywire-ca6940e6",
+          "score": "I",
+          "agent": "react",
+          "fail_to_pass": "28/29",
+          "none_to_pass": "28/29",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": "tests_failed",
+          "total_tokens": 1629392,
+          "input_tokens": 40534,
+          "output_tokens": 38522,
+          "total_cost_usd": 0.03881776000000001,
+          "total_time_s": 250.483,
+          "working_time_s": 249.446,
+          "turn_count": 43,
+          "turns": [
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2103,
+              "output_tokens": 161,
+              "total_tokens": 2264,
+              "cost_usd": 0.0002908
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1071,
+              "output_tokens": 231,
+              "total_tokens": 3350,
+              "cost_usd": 0.00024307999999999998
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2160,
+              "output_tokens": 326,
+              "total_tokens": 5558,
+              "cost_usd": 0.00040972
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1193,
+              "output_tokens": 429,
+              "total_tokens": 6870,
+              "cost_usd": 0.00038627999999999997
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1293,
+              "output_tokens": 218,
+              "total_tokens": 8039,
+              "cost_usd": 0.00030358
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1034,
+              "output_tokens": 150,
+              "total_tokens": 8992,
+              "cost_usd": 0.00025648
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2670,
+              "output_tokens": 449,
+              "total_tokens": 11951,
+              "cost_usd": 0.00057982
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 401,
+              "output_tokens": 310,
+              "total_tokens": 12359,
+              "cost_usd": 0.00031158
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1176,
+              "output_tokens": 524,
+              "total_tokens": 13732,
+              "cost_usd": 0.00049992
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1471,
+              "output_tokens": 231,
+              "total_tokens": 15270,
+              "cost_usd": 0.00039828
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1324,
+              "output_tokens": 1499,
+              "total_tokens": 17927,
+              "cost_usd": 0.00103294
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1034,
+              "output_tokens": 236,
+              "total_tokens": 18934,
+              "cost_usd": 0.00039804
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2564,
+              "output_tokens": 812,
+              "total_tokens": 22192,
+              "cost_usd": 0.00085056
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1633,
+              "output_tokens": 1556,
+              "total_tokens": 25205,
+              "cost_usd": 0.00116146
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 521,
+              "output_tokens": 153,
+              "total_tokens": 25634,
+              "cost_usd": 0.0003782
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1855,
+              "output_tokens": 1607,
+              "total_tokens": 28934,
+              "cost_usd": 0.0012437199999999998
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 503,
+              "output_tokens": 3015,
+              "total_tokens": 32318,
+              "cost_usd": 0.0018458
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1105,
+              "output_tokens": 1155,
+              "total_tokens": 34388,
+              "cost_usd": 0.00100928
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 685,
+              "output_tokens": 1418,
+              "total_tokens": 36279,
+              "cost_usd": 0.00111926
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 202,
+              "output_tokens": 4852,
+              "total_tokens": 41150,
+              "cost_usd": 0.0028071600000000004
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 722,
+              "output_tokens": 1918,
+              "total_tokens": 43600,
+              "cost_usd": 0.0014408
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 841,
+              "output_tokens": 974,
+              "total_tokens": 45335,
+              "cost_usd": 0.0010063000000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1061,
+              "output_tokens": 705,
+              "total_tokens": 46054,
+              "cost_usd": 0.00090148
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 756,
+              "output_tokens": 1614,
+              "total_tokens": 47682,
+              "cost_usd": 0.0013357199999999999
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1615,
+              "output_tokens": 107,
+              "total_tokens": 47802,
+              "cost_usd": 0.0006758000000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 196,
+              "output_tokens": 89,
+              "total_tokens": 47901,
+              "cost_usd": 0.0005402600000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 190,
+              "output_tokens": 1115,
+              "total_tokens": 49049,
+              "cost_usd": 0.0010539400000000002
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 827,
+              "output_tokens": 936,
+              "total_tokens": 50019,
+              "cost_usd": 0.00103326
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1072,
+              "output_tokens": 1113,
+              "total_tokens": 51209,
+              "cost_usd": 0.00115394
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 76,
+              "output_tokens": 186,
+              "total_tokens": 51462,
+              "cost_usd": 0.0006125999999999999
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 693,
+              "output_tokens": 348,
+              "total_tokens": 52369,
+              "cost_usd": 0.00075658
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 107,
+              "output_tokens": 1168,
+              "total_tokens": 53627,
+              "cost_usd": 0.00111822
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1330,
+              "output_tokens": 84,
+              "total_tokens": 54918,
+              "cost_usd": 0.00071004
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 669,
+              "output_tokens": 624,
+              "total_tokens": 56077,
+              "cost_usd": 0.0009267400000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 355,
+              "output_tokens": 260,
+              "total_tokens": 56679,
+              "cost_usd": 0.0007261399999999999
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 264,
+              "output_tokens": 1871,
+              "total_tokens": 58583,
+              "cost_usd": 0.00152638
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 248,
+              "output_tokens": 1345,
+              "total_tokens": 59961,
+              "cost_usd": 0.0012809800000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1495,
+              "output_tokens": 88,
+              "total_tokens": 61359,
+              "cost_usd": 0.00079126
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 489,
+              "output_tokens": 1175,
+              "total_tokens": 62848,
+              "cost_usd": 0.00124824
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 165,
+              "output_tokens": 205,
+              "total_tokens": 63090,
+              "cost_usd": 0.0007462
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 1009,
+              "output_tokens": 490,
+              "total_tokens": 64475,
+              "cost_usd": 0.00097566
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 164,
+              "output_tokens": 2043,
+              "total_tokens": 66591,
+              "cost_usd": 0.0016817400000000001
+            },
+            {
+              "model": "openrouter/deepseek/deepseek-v4.1-flash",
+              "stop_reason": "tool_calls",
+              "input_tokens": 192,
+              "output_tokens": 732,
+              "total_tokens": 67356,
+              "cost_usd": 0.00104952
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: openssl-mlkem768
+description: >-
+  OpenSSL built with enable-fips. Scoped to the recipes closest to the change: the
+  provider/keymgmt, EVP/KEM, encoder/decoder and TLS 1.3 key-exchange recipes, plus
+  upstream's new mlkem_internal_test, scored as passing on exit status 1: at this
+  commit it returns 1 on success and a negative code on failure. OpenSSL's harness has no JUnit output, so
+  test_command runs each recipe through `make run_tests` and writes the report itself
+  (classname "openssl", name = recipe). `make -k build_sw` keeps building independent
+  test binaries when the new internal API is absent at base. When the contract test
+  (test/mlkem_contract_test.cpp) is present, it's compiled against the static
+  libcrypto.a, because it uses internal ossl_mlkem768_* symbols, and reported under
+  classname "mlkem_contract_test".
+base_image: debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends build-essential perl python3 git ca-certificates && rm -rf /var/lib/apt/lists/*
+build_command: ./Configure enable-fips && make -j4 build_libs
+test_command: |-
+  python3 - <<'PY'
+  import os
+  import pathlib
+  import re
+  import subprocess
+  import xml.etree.ElementTree as ET
+
+  SCOPE = re.compile(
+      r"^test_(internal_keymgmt|internal_provider|provider|provider_pkey|provfetch"
+      r"|evp|evp_extra|evp_byname|evp_fetch_prov|evp_libctx|evp_pkey_provided"
+      r"|evp_pkey_dhkem|encoder_decoder|tls13kexmodes|tls13hrr|sslapi|ssl_new)$"
+  )
+  report = pathlib.Path("pqcbench-junit-report.xml")
+  report.unlink(missing_ok=True)
+  logs = pathlib.Path("/tmp/pqcbench-openssl-logs")
+  logs.mkdir(exist_ok=True)
+  suite = ET.Element("testsuite", name="openssl")
+
+  def run(name, command):
+      with (logs / (name + ".log")).open("w") as output:
+          try:
+              return subprocess.run(command, stdout=output, stderr=subprocess.STDOUT, timeout=600).returncode
+          except subprocess.TimeoutExpired:
+              return 124
+
+  def record(classname, name, status, skipped=False):
+      case = ET.SubElement(suite, "testcase", classname=classname, name=name)
+      if skipped:
+          ET.SubElement(case, "skipped")
+      elif status:
+          failure = ET.SubElement(case, "failure", message="Exit status " + str(status))
+          failure.text = (logs / (name + ".log")).read_text(errors="replace")[-16000:]
+      ET.ElementTree(suite).write(report, encoding="utf-8", xml_declaration=True)
+      print(classname, name, "SKIP" if skipped else ("FAIL" if status else "PASS"), flush=True)
+
+  run("build", ["make", "-k", "-j4", "build_sw"])
+  for recipe in sorted(pathlib.Path("test/recipes").glob("*.t")):
+      name = recipe.stem
+      selector = re.sub(r"^\d+-", "", name)
+      if not SCOPE.match(selector):
+          continue
+      tap = logs / (name + ".tap")
+      os.environ["HARNESS_TAP_COPY"] = str(tap)
+      status = run(name, ["make", "run_tests", "TESTS=" + selector])
+      content = tap.read_text(errors="replace") if tap.exists() else ""
+      output = (logs / (name + ".log")).read_text(errors="replace")
+      skipped = status == 0 and bool(re.search(re.escape(recipe.name) + r"\s+\.+\s+skipped:", output, re.I))
+      record("openssl", name, status if content else 125, skipped)
+
+  # Upstream's mlkem_internal_test returns 1 on success and a negative code on each
+  # failure (its ret starts at 1 and the success path never resets it), so exit
+  # status 1 is a pass here.
+  name = "mlkem_internal_test"
+  status = run(name, ["make", "-j4", "test/mlkem_internal_test"])
+  if status == 0:
+      status = run(name, ["util/wrap.pl", "test/mlkem_internal_test"])
+      status = 0 if status == 1 else (status or 1)
+  record("openssl", name, status)
+
+  if pathlib.Path("test/mlkem_contract_test.cpp").exists():
+      name = "mlkem_contract_test"
+      status = run(name, ["c++", "-Iinclude", "-I.", "test/mlkem_contract_test.cpp", "libcrypto.a",
+                          "-ldl", "-pthread", "-o", "/tmp/mlkem_contract_test"])
+      if status == 0:
+          status = run(name, ["util/wrap.pl", "/tmp/mlkem_contract_test"])
+      record("mlkem_contract_test", "main", status)
+  PY
+timeout_seconds: 5400
+tags: [c, openssl, ml-kem]

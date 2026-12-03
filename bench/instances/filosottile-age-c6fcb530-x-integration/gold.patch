@@ -1,0 +1,111 @@
+diff --git a/cmd/age-keygen/keygen.go b/cmd/age-keygen/keygen.go
+index 56cbc0f..269b560 100644
+--- a/cmd/age-keygen/keygen.go
++++ b/cmd/age-keygen/keygen.go
+@@ -125,7 +125,12 @@ func generate(out *os.File, pq bool) {
+ 	var i age.Identity
+ 	var r age.Recipient
+ 	if pq {
++		k, err := age.GenerateHybridIdentity()
++		if err != nil {
++			errorf("internal error: %v", err)
++		}
++		i = k
++		r = k.Recipient()
+-		errorf("not implemented")
+ 	} else {
+ 		k, err := age.GenerateX25519Identity()
+ 		if err != nil {
+@@ -157,7 +162,7 @@ func convert(in io.Reader, out io.Writer) {
+ 		case *age.X25519Identity:
+ 			fmt.Fprintf(out, "%s\n", id.Recipient())
+ 		case *age.HybridIdentity:
++			fmt.Fprintf(out, "%s\n", id.Recipient())
+-			errorf("not implemented")
+ 		default:
+ 			errorf("internal error: unexpected identity type: %T", id)
+ 		}
+diff --git a/cmd/age/parse.go b/cmd/age/parse.go
+index 905b21f..9d1a5ff 100644
+--- a/cmd/age/parse.go
++++ b/cmd/age/parse.go
+@@ -7,7 +7,6 @@ package main
+ import (
+ 	"bufio"
+ 	"encoding/base64"
+-	"errors"
+ 	"fmt"
+ 	"io"
+ 	"os"
+@@ -35,7 +34,7 @@ func parseRecipient(arg string) (age.Recipient, error) {
+ 	case strings.HasPrefix(arg, "age1tag1") || strings.HasPrefix(arg, "age1tagpq1"):
+ 		return tag.ParseRecipient(arg)
+ 	case strings.HasPrefix(arg, "age1pq1"):
++		return age.ParseHybridRecipient(arg)
+-		return nil, errors.New("not implemented")
+ 	case strings.HasPrefix(arg, "age1") && strings.Count(arg, "1") > 1:
+ 		return plugin.NewRecipient(arg, pluginTerminalUI)
+ 	case strings.HasPrefix(arg, "age1"):
+@@ -209,7 +208,7 @@ func parseIdentity(s string) (age.Identity, error) {
+ 	case strings.HasPrefix(s, "AGE-SECRET-KEY-1"):
+ 		return age.ParseX25519Identity(s)
+ 	case strings.HasPrefix(s, "AGE-SECRET-KEY-PQ-1"):
++		return age.ParseHybridIdentity(s)
+-		return nil, errors.New("not implemented")
+ 	default:
+ 		return nil, fmt.Errorf("unknown identity type")
+ 	}
+diff --git a/parse.go b/parse.go
+index 18b8451..7361565 100644
+--- a/parse.go
++++ b/parse.go
+@@ -6,7 +6,6 @@ package age
+ 
+ import (
+ 	"bufio"
+-	"errors"
+ 	"fmt"
+ 	"io"
+ 	"strings"
+@@ -52,7 +51,7 @@ func parseIdentity(arg string) (Identity, error) {
+ 	case strings.HasPrefix(arg, "AGE-SECRET-KEY-1"):
+ 		return ParseX25519Identity(arg)
+ 	case strings.HasPrefix(arg, "AGE-SECRET-KEY-PQ-1"):
++		return ParseHybridIdentity(arg)
+-		return nil, errors.New("not implemented")
+ 	default:
+ 		return nil, fmt.Errorf("unknown identity type: %q", arg)
+ 	}
+@@ -99,7 +98,7 @@ func ParseRecipients(f io.Reader) ([]Recipient, error) {
+ func parseRecipient(arg string) (Recipient, error) {
+ 	switch {
+ 	case strings.HasPrefix(arg, "age1pq1"):
++		return ParseHybridRecipient(arg)
+-		return nil, errors.New("not implemented")
+ 	case strings.HasPrefix(arg, "age1"):
+ 		return ParseX25519Recipient(arg)
+ 	default:
+diff --git a/plugin/encode.go b/plugin/encode.go
+index 6072f7d..628d6f2 100644
+--- a/plugin/encode.go
++++ b/plugin/encode.go
+@@ -11,6 +11,7 @@ import (
+ 	"strings"
+ 
+ 	"filippo.io/age/internal/bech32"
++	"filippo.io/hpke"
+ )
+ 
+ // EncodeIdentity encodes a plugin identity string for a plugin with the given
+@@ -99,6 +100,9 @@ func EncodeHybridRecipient(pq *mlkem.EncapsulationKey768, t *ecdh.PublicKey) (st
+ 	if t.Curve() != ecdh.X25519() {
+ 		return "", fmt.Errorf("wrong ecdh Curve")
+ 	}
++	pk, err := hpke.NewHybridPublicKey(pq, t)
++	if err != nil {
++		return "", fmt.Errorf("failed to create hybrid public key: %v", err)
++	}
++	return bech32.Encode("age1pq", pk.Bytes())
+-	_ = pq
+-	return "", fmt.Errorf("not implemented")
+ }

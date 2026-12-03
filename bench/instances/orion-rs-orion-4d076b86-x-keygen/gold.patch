@@ -1,0 +1,112 @@
+diff --git a/src/hazardous/kem/ml_kem/internal/mod.rs b/src/hazardous/kem/ml_kem/internal/mod.rs
+index cfb70d9..01baebd 100644
+--- a/src/hazardous/kem/ml_kem/internal/mod.rs
++++ b/src/hazardous/kem/ml_kem/internal/mod.rs
+@@ -737,8 +737,66 @@ impl<Pke: PkeParameters> KeyPairInternal<Pke> {
+         ek: &mut EncapKey<K, ENCODED_SIZE_EK, Pke>,
+         dk: &mut DecapKey<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke>,
+     ) -> Result<(), UnknownCryptoError> {
++        let (rho, sigma) = g(&[d, &[Pke::K as u8]]);
++        let mut n = 0;
++
++        // Steps 3..7
++        for i in 0..Pke::K {
++            for j in 0..Pke::K {
++                ek.mat_a[i][j] = sample_ntt(&rho, &[j as u8, i as u8])?;
++            }
++        }
++
++        // Steps 8..11
++        let mut s = [RingElement::zero(); K];
++        for se in s.iter_mut() {
++            *se = Pke::sample_poly_cbd_eta1(sigma.as_ref(), n)?;
++            n += 1;
++        }
++
++        // Steps 12..15
++        let mut e = [RingElement::zero(); K];
++        for ee in e.iter_mut() {
++            *ee = Pke::sample_poly_cbd_eta1(sigma.as_ref(), n)?;
++            n += 1;
++        }
++
++        for i in 0..Pke::K {
++            dk.s_hat[i] = to_ntt(&s[i]);
++            ek.t_hat[i] = to_ntt(&e[i]);
++        }
++
++        s.zeroize();
++
++        // t ← A ∘ ŝ + ê
++        for i in 0..Pke::K {
++            for j in 0..Pke::K {
++                ek.t_hat[i] += ek.mat_a[i][j] * dk.s_hat[j];
++            }
++        }
++
++        // Step 19
++        for (re, ek_part) in ek
++            .t_hat
++            .iter()
++            .zip(ek.bytes.chunks_exact_mut(ENCODE_SIZE_POLY))
++        {
++            ByteSerialization::encode_12(&re.coefficients, ek_part);
++        }
++
++        let idx = ENCODED_SIZE_EK - rho.len();
++        ek.bytes[idx..].copy_from_slice(&rho);
++
++        // Step 20
++        for (re, dk_part) in dk
++            .s_hat
++            .iter()
++            .zip(dk.bytes.chunks_exact_mut(ENCODE_SIZE_POLY))
++        {
++            ByteSerialization::encode_12(&re.coefficients, dk_part);
++        }
++
++        Ok(())
+-        let _ = (d, ek, dk);
+-        Err(UnknownCryptoError)
+     }
+ 
+     pub(crate) fn from_seed<
+@@ -754,8 +812,36 @@ impl<Pke: PkeParameters> KeyPairInternal<Pke> {
+         ),
+         UnknownCryptoError,
+     > {
++        let mut encap_key = EncapKey::<K, ENCODED_SIZE_EK, Pke> {
++            bytes: [0u8; ENCODED_SIZE_EK],
++            t_hat: [RingElementNTT::zero(); K],
++            mat_a: [[RingElementNTT::zero(); K]; K],
++            _phantom: PhantomData,
++        };
++        let mut decap_key = DecapKey::<K, ENCODED_SIZE_EK, ENCODED_SIZE_DK, Pke> {
++            bytes: [0u8; ENCODED_SIZE_DK],
++            s_hat: [RingElementNTT::zero(); K],
++            _phantom: PhantomData,
++        };
++
++        // Step 1 + 2. (ekPKE, dkPKE) ← K-PKE.KeyGen(d)
++        Self::keygen(
++            &seed.unprotected_as_bytes()[..32],
++            &mut encap_key,
++            &mut decap_key,
++        )?;
++
++        // Step 3. dk ← (dkPKE‖ek‖H(ek)‖z)
++        decap_key.bytes[(ENCODE_SIZE_POLY * K)..(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE]
++            .copy_from_slice(&encap_key.bytes);
++        decap_key.bytes
++            [(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE..(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE + 32]
++            .copy_from_slice(Sha3_256::digest(&encap_key.bytes).unwrap().as_ref());
++        decap_key.bytes[(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE + 32
++            ..(ENCODE_SIZE_POLY * K) + Pke::EK_SIZE + 32 + 32]
++            .copy_from_slice(&seed.unprotected_as_bytes()[32..64]);
++
++        Ok((encap_key, decap_key))
+-        let _ = seed;
+-        Err(UnknownCryptoError)
+     }
+ 
+     #[cfg(feature = "safe_api")]

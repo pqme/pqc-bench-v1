@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The sntrup761 key pair generation of the Bouncy Castle KEM wrapper: `init` and `getPublicKey`
+      of `bc/SNTRUP761.java`. `init` generates a new key pair, and `getPublicKey` returns its
+      1158-byte sntrup761 public key.
+    hole_patch_path: holes/keygen.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The sntrup761 decapsulation of the Bouncy Castle KEM wrapper: `decapsulate` of
+      `bc/SNTRUP761.java`. It recovers the 32-byte shared secret from a 1039-byte encapsulation made
+      to the public key that `getPublicKey` returned.
+    hole_patch_path: holes/decaps.patch
+  - id: integration
+    role: integration
+    description: >-
+      The hybrid sntrup761/X25519 key exchange of the client: the `DHXECKEM` key exchange in
+      `src/main/java/com/jcraft/jsch/DHXECKEM.java` (it builds on the `KEM` interface and the
+      `XDH` implementation, sends the concatenated public keys, decapsulates, derives the shared
+      secret and hashes it), `DH25519SNTRUP761` configuring it for `sntrup761x25519-sha512@openssh.com`
+      with SHA-512, and the registration of that algorithm and of the `sntrup761` KEM in `JSch.java`,
+      preferred ahead of `curve25519-sha256`. A session that proposes it completes the exchange with
+      a server that supports it.
+    hole_patch_path: holes/integration.patch

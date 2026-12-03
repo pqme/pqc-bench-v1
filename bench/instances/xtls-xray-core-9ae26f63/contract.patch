@@ -1,0 +1,66 @@
+diff --git a/testing/pqcbench_reality_contract/contract_test.go b/testing/pqcbench_reality_contract/contract_test.go
+new file mode 100644
+index 0000000..c1cdc36
+--- /dev/null
++++ b/testing/pqcbench_reality_contract/contract_test.go
+@@ -0,0 +1,60 @@
++package pqcbench_reality_contract_test
++
++import (
++	"bytes"
++	"crypto/ecdh"
++	"crypto/rand"
++	"encoding/base64"
++	"encoding/json"
++	"testing"
++
++	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
++	"github.com/xtls/xray-core/infra/conf"
++	"github.com/xtls/xray-core/transport/internet/reality"
++)
++
++func TestRealityMldsa65Contract(t *testing.T) {
++	var seed [32]byte
++	pub, priv := mldsa65.NewKeyFromSeed(&seed)
++	x25519, err := ecdh.X25519().GenerateKey(rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	server := new(conf.REALITYConfig)
++	if err := json.Unmarshal([]byte(`{
++		"target": "127.0.0.1:443",
++		"serverNames": ["example.com"],
++		"privateKey": "`+base64.RawURLEncoding.EncodeToString(x25519.Bytes())+`",
++		"shortIds": ["0123456789abcdef"],
++		"mldsa65Seed": "`+base64.RawURLEncoding.EncodeToString(seed[:])+`"
++	}`), server); err != nil {
++		t.Fatal(err)
++	}
++	m, err := server.Build()
++	if err != nil {
++		t.Fatal(err)
++	}
++	var key []byte = m.(*reality.Config).Mldsa65Key
++	if !bytes.Equal(key, priv.Bytes()) {
++		t.Fatal("Mldsa65Key")
++	}
++
++	client := new(conf.REALITYConfig)
++	if err := json.Unmarshal([]byte(`{
++		"fingerprint": "chrome",
++		"serverName": "example.com",
++		"password": "`+base64.RawURLEncoding.EncodeToString(x25519.PublicKey().Bytes())+`",
++		"shortId": "0123456789abcdef",
++		"mldsa65Verify": "`+base64.RawURLEncoding.EncodeToString(pub.Bytes())+`"
++	}`), client); err != nil {
++		t.Fatal(err)
++	}
++	if m, err = client.Build(); err != nil {
++		t.Fatal(err)
++	}
++	var verify []byte = m.(*reality.Config).Mldsa65Verify
++	if !bytes.Equal(verify, pub.Bytes()) {
++		t.Fatal("Mldsa65Verify")
++	}
++}

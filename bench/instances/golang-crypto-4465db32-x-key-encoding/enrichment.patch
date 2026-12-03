@@ -1,0 +1,67 @@
+diff --git a/ssh/mldsa_own_key_encoding_test.go b/ssh/mldsa_own_key_encoding_test.go
+new file mode 100644
+index 0000000..c6276fa
+--- /dev/null
++++ b/ssh/mldsa_own_key_encoding_test.go
+@@ -0,0 +1,61 @@
++// Copyright 2026 The Go Authors. All rights reserved.
++// Use of this source code is governed by a BSD-style
++// license that can be found in the LICENSE file.
++
++//go:build go1.27 && !fips140v1.0
++
++package ssh
++
++import (
++	"bytes"
++	"crypto/mldsa"
++	"testing"
++)
++
++// The wire format is checked against hand-built blobs and a key from crypto/mldsa, so these
++// tests do not depend on signing, verification or registration. Marshal names the key with
++// its algorithm, which comes from mldsaKeyAlgo.
++func TestOwnKeyEncodingParsesTheKeyBytes(t *testing.T) {
++	priv, err := mldsa.GenerateKey(mldsa.MLDSA65())
++	if err != nil {
++		t.Fatal(err)
++	}
++	pub := priv.PublicKey()
++	blob := Marshal(struct{ KeyBytes []byte }{pub.Bytes()})
++
++	got, rest, err := parseMLDSA(blob, KeyAlgoMLDSA65)
++	if err != nil {
++		t.Fatalf("parseMLDSA: %v", err)
++	}
++	if len(rest) != 0 {
++		t.Errorf("%d bytes left over", len(rest))
++	}
++	if !bytes.Equal(got.(*mldsaPublicKey).key.Bytes(), pub.Bytes()) {
++		t.Error("the parsed key differs from the encoded one")
++	}
++}
++
++func TestOwnKeyEncodingMarshalsNameThenKeyBytes(t *testing.T) {
++	priv, err := mldsa.GenerateKey(mldsa.MLDSA44())
++	if err != nil {
++		t.Fatal(err)
++	}
++	pub := priv.PublicKey()
++	want := Marshal(struct {
++		Name     string
++		KeyBytes []byte
++	}{KeyAlgoMLDSA44, pub.Bytes()})
++
++	if got := (&mldsaPublicKey{key: pub}).Marshal(); !bytes.Equal(got, want) {
++		t.Errorf("Marshal() = %x, want %x", got, want)
++	}
++}
++
++func TestOwnKeyEncodingRefusesBytesOfTheWrongLength(t *testing.T) {
++	for _, n := range []int{0, 1, 1311, 1313} {
++		blob := Marshal(struct{ KeyBytes []byte }{make([]byte, n)})
++		if _, _, err := parseMLDSA(blob, KeyAlgoMLDSA44); err == nil {
++			t.Errorf("a %d byte key was accepted", n)
++		}
++	}
++}

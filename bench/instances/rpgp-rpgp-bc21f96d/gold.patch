@@ -1,0 +1,2212 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index e230eae..9823b2a 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -573,9 +573,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "cx448"
+-version = "0.1.0"
++version = "0.1.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ab88916976789e4e5c2187fecf5ecf0b4fb3495e0010dbd0bfed261063a71c65"
++checksum = "b4c0cf476284b03eb6c10e78787b21c7abb7d7d43cb2f02532ba6b831ed892fa"
+ dependencies = [
+  "crypto-bigint",
+  "elliptic-curve",
+@@ -783,6 +783,7 @@ checksum = "4a3daa8e81a3963a60642bcc1f90a670680bd4a77535faa384e9d1c79d620871"
+ dependencies = [
+  "curve25519-dalek",
+  "ed25519",
++ "rand_core",
+  "serde",
+  "sha2",
+  "subtle",
+@@ -1028,6 +1029,25 @@ version = "2.2.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "9b112acc8b3adf4b107a8ec20977da0273a8c386765a3ec0229bd500a1443f9f"
+ 
++[[package]]
++name = "hybrid-array"
++version = "0.2.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "f2d35805454dc9f8662a98d6d61886ffe26bd465f5960e0e55345c70d5c0d2a9"
++dependencies = [
++ "typenum",
++]
++
++[[package]]
++name = "hybrid-array"
++version = "0.3.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4dab50e193aebe510fe0e40230145820e02f48dae0cf339ea4204e6e708ff7bd"
++dependencies = [
++ "typenum",
++ "zeroize",
++]
++
+ [[package]]
+ name = "iana-time-zone"
+ version = "0.1.63"
+@@ -1145,6 +1165,16 @@ dependencies = [
+  "cpufeatures",
+ ]
+ 
++[[package]]
++name = "kem"
++version = "0.3.0-pre.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2b8645470337db67b01a7f966decf7d0bafedbae74147d33e641c67a91df239f"
++dependencies = [
++ "rand_core",
++ "zeroize",
++]
++
+ [[package]]
+ name = "lazy_static"
+ version = "1.5.0"
+@@ -1234,6 +1264,35 @@ dependencies = [
+  "adler2",
+ ]
+ 
++[[package]]
++name = "ml-dsa"
++version = "0.0.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "ac4a46643af2001eafebcc37031fc459eb72d45057aac5d7a15b00046a2ad6db"
++dependencies = [
++ "const-oid",
++ "hybrid-array 0.3.0",
++ "num-traits",
++ "pkcs8",
++ "rand_core",
++ "sha3",
++ "signature",
++ "zeroize",
++]
++
++[[package]]
++name = "ml-kem"
++version = "0.2.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "97befee0c869cb56f3118f49d0f9bb68c9e3f380dec23c1100aedc4ec3ba239a"
++dependencies = [
++ "hybrid-array 0.2.3",
++ "kem",
++ "rand_core",
++ "sha3",
++ "zeroize",
++]
++
+ [[package]]
+ name = "nom"
+ version = "7.1.3"
+@@ -1449,6 +1508,8 @@ dependencies = [
+  "k256",
+  "log",
+  "md-5",
++ "ml-dsa",
++ "ml-kem",
+  "nom",
+  "num-bigint-dig",
+  "num-traits",
+@@ -1475,6 +1536,7 @@ dependencies = [
+  "sha2",
+  "sha3",
+  "signature",
++ "slh-dsa",
+  "smallvec",
+  "snafu",
+  "tempfile",
+@@ -1557,7 +1619,7 @@ version = "0.2.21"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9"
+ dependencies = [
+- "zerocopy",
++ "zerocopy 0.8.24",
+ ]
+ 
+ [[package]]
+@@ -2012,6 +2074,25 @@ dependencies = [
+  "rand_core",
+ ]
+ 
++[[package]]
++name = "slh-dsa"
++version = "0.0.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bd2f20f4049197e03db1104a6452f4d9e96665d79f880198dce4a7026ba5f267"
++dependencies = [
++ "const-oid",
++ "digest",
++ "hmac",
++ "hybrid-array 0.3.0",
++ "pkcs8",
++ "rand_core",
++ "sha2",
++ "sha3",
++ "signature",
++ "typenum",
++ "zerocopy 0.7.35",
++]
++
+ [[package]]
+ name = "smallvec"
+ version = "1.15.0"
+@@ -2502,13 +2583,34 @@ version = "1.0.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "cfe53a6657fd280eaa890a3bc59152892ffa3e30101319d168b781ed6529b049"
+ 
++[[package]]
++name = "zerocopy"
++version = "0.7.35"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1b9b4fd18abc82b8136838da5d50bae7bdea537c574d8dc1a34ed098d6c166f0"
++dependencies = [
++ "byteorder",
++ "zerocopy-derive 0.7.35",
++]
++
+ [[package]]
+ name = "zerocopy"
+ version = "0.8.24"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "2586fea28e186957ef732a5f8b3be2da217d65c5969d4b1e17f973ebbe876879"
+ dependencies = [
+- "zerocopy-derive",
++ "zerocopy-derive 0.8.24",
++]
++
++[[package]]
++name = "zerocopy-derive"
++version = "0.7.35"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "fa4f8080344d4671fb4e831a13ad1e68092748387dfc4f55e356242fae12ce3e"
++dependencies = [
++ "proc-macro2",
++ "quote",
++ "syn",
+ ]
+ 
+ [[package]]
+diff --git a/Cargo.toml b/Cargo.toml
+index db243d4..21329e9 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -15,7 +15,7 @@ categories = ["cryptography", "email"]
+ exclude = ["tests/tests/*"]
+ 
+ edition = "2021"
+-rust-version = "1.83"
++rust-version = "1.85"
+ 
+ [lib]
+ crate-type = ["cdylib", "rlib"]
+@@ -23,7 +23,7 @@ bench = false
+ 
+ [dependencies]
+ 
+-# general
++# General
+ base64 = ">=0.21.7, < 0.23"
+ buffer-redux = { version = "1.0.0", default-features = false }
+ bitfields = "0.12.3"
+@@ -67,11 +67,7 @@ des = "0.8"
+ digest = "0.10.7"
+ dsa = "0.6.3"
+ ecdsa = "0.16.9"
+-ed25519-dalek = { version = "2.1.1", default-features = false, features = [
+-    "std",
+-    "zeroize",
+-    "fast",
+-] }
++ed25519-dalek = { version = "2.1.1", default-features = false, features = ["std", "zeroize", "fast", "rand_core"] }
+ elliptic-curve = "0.13"
+ generic-array = "0.14.6"
+ idea = "0.5"
+@@ -89,7 +85,7 @@ sha1 = { version = "0.10.6", features = ["oid"] }
+ sha1-asm = { version = "0.5.3", optional = true }
+ sha1-checked = { version = "0.10", features = ["zeroize"] }
+ sha2 = { version = "0.10.6", features = ["oid"] }
+-sha3 = { version = "0.10.5", features = ["oid"] }
++sha3 = { version = "0.10.8", features = ["oid"] }
+ signature = "2.2"
+ twofish = "0.7"
+ zeroize = { version = "1.8", features = ["zeroize_derive"] }
+@@ -99,7 +95,7 @@ aes-gcm = "0.10.3"
+ eax = "0.5.0"
+ ocb3 = "0.1"
+ aes-kw = { version = "0.2.1", features = ["std"] }
+-cx448 = { version = "0.1", features = ["zeroize"] }
++cx448 = { version = "0.1.1", features = ["zeroize"] }
+ num-bigint = { version = "0.8.4", features = [
+     "rand",
+     "i128",
+@@ -114,6 +110,11 @@ x25519-dalek = { version = "2.0.1", default-features = false, features = [
+     "static_secrets",
+ ] }
+ 
++# PQC
++ml-kem = { version = "0.2.1", features = ["zeroize", "deterministic"], optional = true }
++ml-dsa = { version = "0.0.4", features = ["zeroize"], optional = true }
++slh-dsa = { version = "0.0.3", optional = true }
++
+ 
+ [dev-dependencies]
+ glob = "0.3"
+@@ -133,10 +134,20 @@ testresult = "0.4.1"
+ 
+ [features]
+ default = ["bzip2"]
++
++# Enables bzip2 support
+ bzip2 = ["dep:bzip2"]
++# Enables assembly based optimizations
+ asm = ["dep:sha1-asm", "sha1/asm", "sha2/asm", "md-5/asm"]
++# Allows building for wasm
+ wasm = ["chrono/wasmbind", "getrandom", "getrandom/js"]
+ 
++# Enables implementation of draft-ietf-openpgp-pqc-08
++# This is unstable and can have breaking changes in patch releases.
++# DO NOT USE IN PRODUCTION!
++draft-pqc = ["dep:ml-kem", "dep:ml-dsa", "dep:slh-dsa"]
++
++
+ [profile.bench]
+ debug = 2
+ 
+diff --git a/proptest-regressions/types/params/plain_secret.txt b/proptest-regressions/types/params/plain_secret.txt
+index 2989233..d987d08 100644
+--- a/proptest-regressions/types/params/plain_secret.txt
++++ b/proptest-regressions/types/params/plain_secret.txt
+@@ -7,3 +7,6 @@
+ cc 24cf14928a4cdd53165d4c870b9363d6136266b11b9854dea6725e724ecc1827 # shrinks to params = PlainSecretParams(RSA(PrivateKey(..)))
+ cc 221cfdfe4ab013d1ee406928c25d4a337b45f8132623a57721efb4f561fe92cd # shrinks to (alg, secret_params) = (ECDSA, PlainSecretParams(ECDSA(Unsupported { x: .., curve: Secp256k1 })))
+ cc faa4f27d8ec79e260484b57b925d68c318e824aa35c9bcf20366eb20df075efa # shrinks to (alg, secret_params) = (Ed25519, PlainSecretParams(EdDSA(SecretKey { secret: .. })))
++cc 494ba78a55722ced525da0b3f23e4114321138209d30271ccde81065dd16dc21 # shrinks to (alg, secret_params) = (EdDSALegacy, Ed25519Legacy(SecretKey { secret: .., mode: Ed25519 }))
++cc 047bd0a9ee243a64d46a0f7360f4581e87c30953f51f73460dd4b52a4d545ef3 # shrinks to (alg, secret_params) = (EdDSALegacy, Ed25519Legacy(SecretKey { secret: .., mode: Ed25519 }))
++cc b2741c48475f0a1f06e1d9e44d35722a23ad63ee2dc634330e90aadebdb02dd3 # shrinks to (alg, secret_params) = (EdDSALegacy, Ed25519Legacy(SecretKey { secret: .., mode: Ed25519 }))
+diff --git a/proptest-regressions/types/params/public/ml_kem768_x25519.txt b/proptest-regressions/types/params/public/ml_kem768_x25519.txt
+new file mode 100644
+index 0000000..e67e881
+--- /dev/null
++++ b/proptest-regressions/types/params/public/ml_kem768_x25519.txt
+@@ -0,0 +1,8 @@
++# Seeds for failure cases proptest has generated in the past. It is
++# automatically read and these particular cases re-run before any
++# novel cases are generated.
++#
++# It is recommended to check this file in to source control so that
++# everyone who runs the test benefits from these saved cases.
++cc dec0ae8035a6d489adbba7ad68f9cd05c84981a0a6a0656957fbbf2c08001b16 # shrinks to params = MlKem768X25519PublicParams { x25519_key: a3ebaf6ca3b20c6d886862ac44bb0ddae05a73a5aa8574d6dfe04f23ed69a314, ml_kem_key: e5cb1bd543229f485820d21935701ab5178afe6110df09768e48c5b5423f14271360b10a1b9721df0869802cb050e5b471430c07b2bdb66b134900215efac393238edbc5152d7619a1d119f90b1a903312fba672bee21573106791630a10b047dd376409314cb3f00b3221b6b21790e9692015c97c4a6622dd332e41e6451c222b90c00f91912b57e63970348c16f57ae1ba8b29a9b5b76556c4e61ea0a181034a5412cb1b00860cce139f4101a663224ed0d412f3c08886e24a42d16354a4442fa445387676a2160f800b1f5664b719e07220067e46a32da982a7364536eba1143d52416cf9b51b9b038a06066265946221a916814612ab2c39b98639fa63b4e401c03a4b1c32392d724d6a43c300f45bc4e22c36ab0320709cb6262401e0a185412b8db8a8cac006af1311970103930026e3f01faf3c1626323593bc481a610b6c43aa6500127a148fb7c4ba93041cdba81d1056c9aa562d4ec1ba7ba435a0a06dd61a1c591248ba392b3b6277113a59f549a65c986592815b8d8a030eaa1fcc325ab7c9324c5896fd7798fc4046e847368ae211c0f62e78691fe9fba7aee36885f42c3de87fbbfa1ccb40c9f5e583db6c0bb3a28561a65cf772574c819091f19056d422f7449d9db236fd714fd67898ec8a09b1db2ba4e26b2bb541d1489b2d7402cd116cad100bb69378e380953d5a1e60bc96a6a66bab4a39d59c56a9501ef9ccb4eff2085c312b7d40c1db2841ee61178f90bde8969ea2b10f6f3a794540819f041827c113f0080231f4c773a738fde4079f866937b4a3c26192f1e59e3172bfae817fe55cce89681f5df20d40a12a0512806db62b82706fa8a28afc891d3a01154671c1f0b312cc1c6bad4141ffb5cdec27c1cd34102197b445323e236a911ce59266ac65d2b7b179306b5ce1c9f91a5a13c141e17765b6b9c1bf2a1105700553d84efbdc0ae4bb3211304ff51519161b11d7581d6452ada8409a19208ead946d6a90ca09a5c981d113ef2607c62cc736f00690957d66f16b3e0c04b8481ddaa4cfceecc7f63615ff637789f68e8e0b2f38a300bf78019f5c10fee619cddb2b7ce5a6dba99f4be208a3bb206d62a35411ae74616f5f54bdae261279a60d751504677119cdb20c084c2d33210974e52ea1800914c2c2a02990c6484382ba1db39368ad990532e4178b81b08650caa2c639a6da46c6120405686d9ae72bf8d3023f332a5dc918c978152102b09d5695f3f9850df488400cced7666e5a8120cb48a940db166600ab7ef2ca3e220ccac772c985262ad10629f95e1e2c226e783f0762a096330e82111800139c8180b6f3851891b1ac5fc22ccf209df5452d0c048423d297c5508753eb2ad8529422d424fdf1b973e1094ab135ed673290526688d87deab52944022016f2455bd24b5f8c35c1f0c538d72d4ae11403715dc20061e8715feb823b6200b3261b3687c82a8f62146eb652dc4ca233a0a6b5157e77cc2a7c1a223eeb08110a13937a73c3bb3a27d3604e109ea568a230196dc8e50f02896f792236c84c98bb7c8c1b952f195a1a595005798605ee3b544e9a119eb0257fd2bf176212112024cc95433589097d41cbb287069cb50f4eb816505c09c9414093c7fb279542a0d9b24aed9546ec86377fa099779088df1343f4d150c5 }
++cc 78d95c13954e2f557def441a7c8c481ad0eb12a7a8a2da69981c218594aef3d5 # shrinks to params = MlKem768X25519PublicParams { x25519_key: a3ebaf6ca3b20c6d886862ac44bb0ddae05a73a5aa8574d6dfe04f23ed69a314, ml_kem_key: e5cb1bd543229f485820d21935701ab5178afe6110df09768e48c5b5423f14271360b10a1b9721df0869802cb050e5b471430c07b2bdb66b134900215efac393238edbc5152d7619a1d119f90b1a903312fba672bee21573106791630a10b047dd376409314cb3f00b3221b6b21790e9692015c97c4a6622dd332e41e6451c222b90c00f91912b57e63970348c16f57ae1ba8b29a9b5b76556c4e61ea0a181034a5412cb1b00860cce139f4101a663224ed0d412f3c08886e24a42d16354a4442fa445387676a2160f800b1f5664b719e07220067e46a32da982a7364536eba1143d52416cf9b51b9b038a06066265946221a916814612ab2c39b98639fa63b4e401c03a4b1c32392d724d6a43c300f45bc4e22c36ab0320709cb6262401e0a185412b8db8a8cac006af1311970103930026e3f01faf3c1626323593bc481a610b6c43aa6500127a148fb7c4ba93041cdba81d1056c9aa562d4ec1ba7ba435a0a06dd61a1c591248ba392b3b6277113a59f549a65c986592815b8d8a030eaa1fcc325ab7c9324c5896fd7798fc4046e847368ae211c0f62e78691fe9fba7aee36885f42c3de87fbbfa1ccb40c9f5e583db6c0bb3a28561a65cf772574c819091f19056d422f7449d9db236fd714fd67898ec8a09b1db2ba4e26b2bb541d1489b2d7402cd116cad100bb69378e380953d5a1e60bc96a6a66bab4a39d59c56a9501ef9ccb4eff2085c312b7d40c1db2841ee61178f90bde8969ea2b10f6f3a794540819f041827c113f0080231f4c773a738fde4079f866937b4a3c26192f1e59e3172bfae817fe55cce89681f5df20d40a12a0512806db62b82706fa8a28afc891d3a01154671c1f0b312cc1c6bad4141ffb5cdec27c1cd34102197b445323e236a911ce59266ac65d2b7b179306b5ce1c9f91a5a13c141e17765b6b9c1bf2a1105700553d84efbdc0ae4bb3211304ff51519161b11d7581d6452ada8409a19208ead946d6a90ca09a5c981d113ef2607c62cc736f00690957d66f16b3e0c04b8481ddaa4cfceecc7f63615ff637789f68e8e0b2f38a300bf78019f5c10fee619cddb2b7ce5a6dba99f4be208a3bb206d62a35411ae74616f5f54bdae261279a60d751504677119cdb20c084c2d33210974e52ea1800914c2c2a02990c6484382ba1db39368ad990532e4178b81b08650caa2c639a6da46c6120405686d9ae72bf8d3023f332a5dc918c978152102b09d5695f3f9850df488400cced7666e5a8120cb48a940db166600ab7ef2ca3e220ccac772c985262ad10629f95e1e2c226e783f0762a096330e82111800139c8180b6f3851891b1ac5fc22ccf209df5452d0c048423d297c5508753eb2ad8529422d424fdf1b973e1094ab135ed673290526688d87deab52944022016f2455bd24b5f8c35c1f0c538d72d4ae11403715dc20061e8715feb823b6200b3261b3687c82a8f62146eb652dc4ca233a0a6b5157e77cc2a7c1a223eeb08110a13937a73c3bb3a27d3604e109ea568a230196dc8e50f02896f792236c84c98bb7c8c1b952f195a1a595005798605ee3b544e9a119eb0257fd2bf176212112024cc95433589097d41cbb287069cb50f4eb816505c09c9414093c7fb279542a0d9b24aed9546ec86377fa099779088df1343f4d150c5 }
+diff --git a/src/composed/key/builder.rs b/src/composed/key/builder.rs
+index 763ac78..21e866b 100644
+--- a/src/composed/key/builder.rs
++++ b/src/composed/key/builder.rs
+@@ -5,6 +5,8 @@ use derive_builder::Builder;
+ use rand::{CryptoRng, Rng};
+ use smallvec::SmallVec;
+ 
++#[cfg(feature = "draft-pqc")]
++use crate::crypto::{ml_kem1024_x448, ml_kem768_x25519};
+ use crate::{
+     composed::{KeyDetails, SecretKey, SecretSubkey},
+     crypto::{
+@@ -266,6 +268,12 @@ pub enum KeyType {
+     X25519,
+     /// Encrypting with X448
+     X448,
++    /// Encrypting using MlKem768-X25519
++    #[cfg(feature = "draft-pqc")]
++    MlKem768X25519,
++    /// Encrypting using MlKem1024-X25519
++    #[cfg(feature = "draft-pqc")]
++    MlKem1024X448,
+ }
+ 
+ #[derive(Clone, Debug, Copy, PartialEq, Eq)]
+@@ -302,6 +310,10 @@ impl KeyType {
+             KeyType::Ed448 => PublicKeyAlgorithm::Ed448,
+             KeyType::X25519 => PublicKeyAlgorithm::X25519,
+             KeyType::X448 => PublicKeyAlgorithm::X448,
++            #[cfg(feature = "draft-pqc")]
++            KeyType::MlKem768X25519 => PublicKeyAlgorithm::MlKem768X25519,
++            #[cfg(feature = "draft-pqc")]
++            KeyType::MlKem1024X448 => PublicKeyAlgorithm::MlKem1024X448,
+         }
+     }
+ 
+@@ -366,6 +378,20 @@ impl KeyType {
+                 let secret_params = PlainSecretParams::X448(secret);
+                 (public_params, secret_params)
+             }
++            #[cfg(feature = "draft-pqc")]
++            KeyType::MlKem768X25519 => {
++                let secret = ml_kem768_x25519::SecretKey::generate(rng);
++                let public_params = PublicParams::MlKem768X25519((&secret).into());
++                let secret_params = PlainSecretParams::MlKem768X25519(secret);
++                (public_params, secret_params)
++            }
++            #[cfg(feature = "draft-pqc")]
++            KeyType::MlKem1024X448 => {
++                let secret = ml_kem1024_x448::SecretKey::generate(rng);
++                let public_params = PublicParams::MlKem1024X448((&secret).into());
++                let secret_params = PlainSecretParams::MlKem1024X448(secret);
++                (public_params, secret_params)
++            }
+         };
+ 
+         Ok((pub_params, types::SecretParams::Plain(plain)))
+@@ -1105,4 +1131,180 @@ mod tests {
+             SignedPublicKey::from_string(&armor).expect("failed to parse public key");
+         signed_key2.verify().expect("invalid public key");
+     }
++
++    #[test]
++    #[cfg(feature = "draft-pqc")]
++    fn key_gen_ed25519_ml_kem_x25519() {
++        let mut rng = ChaCha8Rng::seed_from_u64(0);
++
++        for key_version in [KeyVersion::V4, KeyVersion::V6] {
++            println!("key version {:?}", key_version);
++
++            for _ in 0..10 {
++                gen_ed25519_ml_kem_x25519(&mut rng, key_version);
++            }
++        }
++    }
++    #[cfg(feature = "draft-pqc")]
++    fn gen_ed25519_ml_kem_x25519<R: Rng + CryptoRng>(mut rng: R, version: KeyVersion) {
++        let _ = pretty_env_logger::try_init();
++
++        let key_params = SecretKeyParamsBuilder::default()
++            .version(version)
++            .key_type(KeyType::Ed25519)
++            .can_certify(true)
++            .can_sign(true)
++            .primary_user_id("Me-X <me-ml-kem-x25519-rfc9580@mail.com>".into())
++            .passphrase(None)
++            .preferred_symmetric_algorithms(smallvec![SymmetricKeyAlgorithm::AES256,])
++            .preferred_hash_algorithms(smallvec![
++                HashAlgorithm::Sha256,
++                HashAlgorithm::Sha3_512,
++                HashAlgorithm::Sha512,
++            ])
++            .preferred_compression_algorithms(smallvec![
++                CompressionAlgorithm::ZLIB,
++                CompressionAlgorithm::ZIP,
++            ])
++            .subkey(
++                SubkeyParamsBuilder::default()
++                    .version(version)
++                    .key_type(KeyType::MlKem768X25519)
++                    .can_encrypt(true)
++                    .passphrase(None)
++                    .build()
++                    .unwrap(),
++            )
++            .build()
++            .unwrap();
++
++        let key = key_params
++            .generate(&mut rng)
++            .expect("failed to generate secret key");
++
++        let signed_key = key.sign(&mut rng, &"".into()).expect("failed to sign key");
++
++        let armor = signed_key
++            .to_armored_string(None.into())
++            .expect("failed to serialize key");
++
++        // std::fs::write("sample-448-rfc9580.sec.asc", &armor).unwrap();
++
++        let (signed_key2, _headers) =
++            SignedSecretKey::from_string(&armor).expect("failed to parse key");
++        signed_key2.verify().expect("invalid key");
++
++        assert_eq!(signed_key, signed_key2);
++
++        let public_key = signed_key.public_key();
++
++        let public_signed_key = public_key
++            .sign(
++                &mut rng,
++                &*signed_key,
++                &*signed_key.public_key(),
++                &"".into(),
++            )
++            .expect("failed to sign public key");
++
++        public_signed_key.verify().expect("invalid public key");
++
++        let armor = public_signed_key
++            .to_armored_string(None.into())
++            .expect("failed to serialize public key");
++
++        // std::fs::write("sample-448-rfc9580.pub.asc", &armor).unwrap();
++
++        let (signed_key2, _headers) =
++            SignedPublicKey::from_string(&armor).expect("failed to parse public key");
++        signed_key2.verify().expect("invalid public key");
++    }
++
++    #[test]
++    #[cfg(feature = "draft-pqc")]
++    fn key_gen_ed448_ml_kem_x448() {
++        let mut rng = ChaCha8Rng::seed_from_u64(0);
++
++        for key_version in [KeyVersion::V6] {
++            println!("key version {:?}", key_version);
++
++            for _ in 0..10 {
++                gen_ed448_ml_kem_x448(&mut rng, key_version);
++            }
++        }
++    }
++    #[cfg(feature = "draft-pqc")]
++    fn gen_ed448_ml_kem_x448<R: Rng + CryptoRng>(mut rng: R, version: KeyVersion) {
++        let _ = pretty_env_logger::try_init();
++
++        let key_params = SecretKeyParamsBuilder::default()
++            .version(version)
++            .key_type(KeyType::Ed448)
++            .can_certify(true)
++            .can_sign(true)
++            .primary_user_id("Me-X <me-ml-kem-x448-rfc9580@mail.com>".into())
++            .passphrase(None)
++            .preferred_symmetric_algorithms(smallvec![SymmetricKeyAlgorithm::AES256,])
++            .preferred_hash_algorithms(smallvec![
++                HashAlgorithm::Sha256,
++                HashAlgorithm::Sha3_512,
++                HashAlgorithm::Sha512,
++            ])
++            .preferred_compression_algorithms(smallvec![
++                CompressionAlgorithm::ZLIB,
++                CompressionAlgorithm::ZIP,
++            ])
++            .subkey(
++                SubkeyParamsBuilder::default()
++                    .version(version)
++                    .key_type(KeyType::MlKem1024X448)
++                    .can_encrypt(true)
++                    .passphrase(None)
++                    .build()
++                    .unwrap(),
++            )
++            .build()
++            .unwrap();
++
++        let key = key_params
++            .generate(&mut rng)
++            .expect("failed to generate secret key");
++
++        let signed_key = key.sign(&mut rng, &"".into()).expect("failed to sign key");
++
++        let armor = signed_key
++            .to_armored_string(None.into())
++            .expect("failed to serialize key");
++
++        // std::fs::write("sample-448-rfc9580.sec.asc", &armor).unwrap();
++
++        let (signed_key2, _headers) =
++            SignedSecretKey::from_string(&armor).expect("failed to parse key");
++        signed_key2.verify().expect("invalid key");
++
++        assert_eq!(signed_key, signed_key2);
++
++        let public_key = signed_key.public_key();
++
++        let public_signed_key = public_key
++            .sign(
++                &mut rng,
++                &*signed_key,
++                &*signed_key.public_key(),
++                &"".into(),
++            )
++            .expect("failed to sign public key");
++
++        public_signed_key.verify().expect("invalid public key");
++
++        let armor = public_signed_key
++            .to_armored_string(None.into())
++            .expect("failed to serialize public key");
++
++        // std::fs::write("sample-448-rfc9580.pub.asc", &armor).unwrap();
++
++        let (signed_key2, _headers) =
++            SignedPublicKey::from_string(&armor).expect("failed to parse public key");
++        signed_key2.verify().expect("invalid public key");
++    }
+ }
+diff --git a/src/crypto.rs b/src/crypto.rs
+index 5164984..3780b00 100644
+--- a/src/crypto.rs
++++ b/src/crypto.rs
+@@ -19,6 +19,11 @@ pub mod sym;
+ pub mod x25519;
+ pub mod x448;
+ 
++#[cfg(feature = "draft-pqc")]
++pub mod ml_kem1024_x448;
++#[cfg(feature = "draft-pqc")]
++pub mod ml_kem768_x25519;
++
+ pub trait Decryptor {
+     type EncryptionFields<'a>;
+ 
+diff --git a/src/crypto/ml_kem1024_x448.rs b/src/crypto/ml_kem1024_x448.rs
+new file mode 100644
+index 0000000..6c7b261
+--- /dev/null
++++ b/src/crypto/ml_kem1024_x448.rs
+@@ -0,0 +1,258 @@
++use std::cmp::PartialEq;
++
++use cx448::x448::{PublicKey, Secret};
++use log::debug;
++use ml_kem::{
++    kem::{Decapsulate, DecapsulationKey, Encapsulate, EncapsulationKey},
++    KemCore, MlKem1024, MlKem1024Params,
++};
++use rand::{CryptoRng, Rng};
++use sha3::{Digest, Sha3_256};
++use zeroize::{ZeroizeOnDrop, Zeroizing};
++
++use crate::{
++    crypto::{aes_kw, public_key::PublicKeyAlgorithm, Decryptor},
++    errors::{ensure, Result},
++    ser::Serialize,
++    types::MlKem1024X448PublicParams,
++};
++
++/// Secret key for ML KEM 1024 X448
++#[derive(Clone, derive_more::Debug)]
++pub struct SecretKey {
++    #[debug("..")]
++    pub(crate) x448: Secret,
++    #[debug("..")]
++    pub(crate) ml_kem: Box<DecapsulationKey<MlKem1024Params>>,
++    /// Seed `d` and `z`
++    #[debug("..")]
++    pub(crate) ml_kem_seed: (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>),
++}
++
++impl ZeroizeOnDrop for SecretKey {}
++
++impl From<&SecretKey> for MlKem1024X448PublicParams {
++    fn from(value: &SecretKey) -> Self {
++        Self {
++            x448_key: PublicKey::from(&value.x448),
++            ml_kem_key: Box::new(value.ml_kem.encapsulation_key().clone()),
++        }
++    }
++}
++
++impl PartialEq for SecretKey {
++    fn eq(&self, other: &Self) -> bool {
++        self.x448.as_bytes().eq(other.x448.as_bytes()) && self.ml_kem_seed.eq(&other.ml_kem_seed)
++    }
++}
++
++impl Eq for SecretKey {}
++
++impl Serialize for SecretKey {
++    fn to_writer<W: std::io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(self.x448.as_bytes())?;
++        writer.write_all(&self.ml_kem_seed.0[..])?;
++        writer.write_all(&self.ml_kem_seed.1[..])?;
++        Ok(())
++    }
++
++    fn write_len(&self) -> usize {
++        56 + 64
++    }
++}
++
++impl SecretKey {
++    /// Generate a `SecretKey`.
++    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
++        let x448 = Secret::new(&mut rng);
++
++        let mut d = Zeroizing::new([0u8; 32]);
++        let mut z = Zeroizing::new([0u8; 32]);
++
++        rng.fill_bytes(&mut *d);
++        rng.fill_bytes(&mut *z);
++
++        let (de, _) = MlKem1024::generate_deterministic(&((*d).into()), &((*z).into()));
++
++        Self {
++            x448,
++            ml_kem: Box::new(de),
++            ml_kem_seed: (d, z),
++        }
++    }
++
++    pub(crate) fn try_from_parts(x: Secret, ml_kem: [u8; 64]) -> Result<Self> {
++        let d: Zeroizing<[u8; 32]> = Zeroizing::new(ml_kem[..32].try_into().expect("fixed size"));
++        let z: Zeroizing<[u8; 32]> = Zeroizing::new(ml_kem[32..].try_into().expect("fixed size"));
++
++        let (ml_kem, _) = MlKem1024::generate_deterministic(&((*d).into()), &((*z).into()));
++
++        Ok(Self {
++            x448: x,
++            ml_kem: Box::new(ml_kem),
++            ml_kem_seed: (d, z),
++        })
++    }
++}
++
++pub struct EncryptionFields<'a> {
++    /// Ephemeral X448 public key
++    pub ecdh_ciphertext: &'a PublicKey,
++
++    pub ml_kem_ciphertext: &'a [u8; 1568],
++
++    /// Recipient public key
++    pub ecdh_pub_key: &'a PublicKey,
++    pub ml_kem_pub_key: &'a EncapsulationKey<MlKem1024Params>,
++
++    /// Encrypted and wrapped session key
++    pub encrypted_session_key: &'a [u8],
++}
++
++impl Decryptor for SecretKey {
++    type EncryptionFields<'a> = EncryptionFields<'a>;
++
++    fn decrypt(&self, data: Self::EncryptionFields<'_>) -> Result<Vec<u8>> {
++        debug!("ML KEM 1024 X448 decrypt");
++
++        // Compute (ecdhKeyShare) := ECDH-KEM.Decaps(ecdhCipherText, ecdhSecretKey, ecdhPublicKey)
++        let ecdh_key_share = x448_kem_decaps(data.ecdh_ciphertext, &self.x448, data.ecdh_pub_key);
++
++        // Compute (mlkemKeyShare) := ML-KEM.Decaps(mlkemCipherText, mlkemSecretKey)
++        let ml_kem_key_share = ml_kem_1024_decaps(data.ml_kem_ciphertext, &self.ml_kem);
++        // Compute KEK := multiKeyCombine(
++        //                  mlkemKeyShare, mlkemCipherText, mlkemPublicKey, ecdhKeyShare,
++        //                  ecdhCipherText, ecdhPublicKey, algId
++        //                )
++        let kek = multi_key_combine(
++            &ml_kem_key_share,
++            &ecdh_key_share,
++            data.ecdh_ciphertext,
++            data.ecdh_pub_key,
++            PublicKeyAlgorithm::MlKem1024X448,
++        );
++        // Compute sessionKey := AESKeyUnwrap(KEK, C) with AES-256 as per [RFC3394], aborting if the 64 bit integrity check fails
++        // Output sessionKey
++        let decrypted_key = aes_kw::unwrap(&kek, data.encrypted_session_key)?;
++        ensure!(!decrypted_key.is_empty(), "empty key is not valid");
++
++        Ok(decrypted_key)
++    }
++}
++
++/// <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-x448-kem>
++fn x448_kem_decaps(
++    their_public: &PublicKey,
++    ecdh_secret_key: &Secret,
++    _ecdh_public_key: &PublicKey,
++) -> [u8; 56] {
++    // derive shared secret
++    let shared_secret = ecdh_secret_key
++        .as_diffie_hellman(their_public)
++        .expect("point checked before");
++
++    *shared_secret.as_bytes()
++}
++
++fn ml_kem_1024_decaps(
++    ml_kem_ciphertext: &[u8; 1568],
++    ml_kem_secret_key: &DecapsulationKey<MlKem1024Params>,
++) -> [u8; 32] {
++    let shared = ml_kem_secret_key
++        .decapsulate(ml_kem_ciphertext.into())
++        .expect("infallible");
++    shared.into()
++}
++
++const DOM_SEP: &[u8] = b"OpenPGPCompositeKDFv1";
++
++/// <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-key-combiner>
++fn multi_key_combine(
++    ml_kem_key_share: &[u8; 32],
++    ecdh_key_share: &[u8; 56],
++    ecdh_cipher_text: &PublicKey,
++    ecdh_public_key: &PublicKey,
++    alg: PublicKeyAlgorithm,
++) -> [u8; 32] {
++    let mut hasher = Sha3_256::new();
++
++    // SHA3-256(
++    //           mlkemKeyShare || ecdhKeyShare ||
++    //           ecdhCipherText || ecdhPublicKey ||
++    //           algId || domSep || len(domSep)
++    hasher.update(ml_kem_key_share);
++    hasher.update(ecdh_key_share);
++    hasher.update(ecdh_cipher_text.as_bytes());
++    hasher.update(ecdh_public_key.as_bytes());
++    hasher.update(&[u8::from(alg)][..]);
++    hasher.update(DOM_SEP);
++    hasher.update([u8::try_from(DOM_SEP.len()).expect("fixed size")]);
++
++    hasher.finalize().into()
++}
++
++/// ML KEM 1024 - X448 Encryption
++///
++/// <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-encryption-procedure>
++///
++/// Returns
++/// - ecdh_ciphertext
++/// - ml_kem_ciphertext
++/// - encrypted data
++pub fn encrypt<R: CryptoRng + Rng>(
++    mut rng: R,
++    ecdh_public_key: &PublicKey,
++    ml_kem_public_key: &EncapsulationKey<MlKem1024Params>,
++    plain: &[u8],
++) -> Result<(PublicKey, Box<[u8; 1568]>, Vec<u8>)> {
++    // Maximum length for `plain` - FIXME: what should the maximum be, here?
++    const MAX_SIZE: usize = 255;
++    ensure!(
++        plain.len() <= MAX_SIZE,
++        "unable to encrypt larger than {} bytes",
++        MAX_SIZE
++    );
++
++    // Compute (ecdhCipherText, ecdhKeyShare) := ECDH-KEM.Encaps(ecdhPublicKey)
++    let (ecdh_ciphertext, ecdh_key_share) = x448_kem_encaps(&mut rng, ecdh_public_key);
++    // Compute (mlkemCipherText, mlkemKeyShare) := ML-KEM.Encaps(mlkemPublicKey)
++    let (ml_kem_ciphertext, ml_kem_key_share) = ml_kem_encaps(&mut rng, ml_kem_public_key);
++    // Compute KEK := multiKeyCombine(mlkemKeyShare, mlkemCipherText, mlkemPublicKey, ecdhKeyShare,
++    //                        ecdhCipherText, ecdhPublicKey, algId, 256)
++
++    let kek = multi_key_combine(
++        &ml_kem_key_share,
++        &ecdh_key_share,
++        &ecdh_ciphertext,
++        ecdh_public_key,
++        PublicKeyAlgorithm::MlKem1024X448,
++    );
++
++    // Compute C := AESKeyWrap(KEK, sessionKey) with AES-256 as per [RFC3394] that includes a 64 bit integrity check
++    let c = aes_kw::wrap(&kek, plain)?;
++
++    Ok((ecdh_ciphertext, ml_kem_ciphertext, c))
++}
++
++/// <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-x448-kem>
++fn x448_kem_encaps<R: CryptoRng + Rng>(
++    mut rng: R,
++    public_key: &PublicKey,
++) -> (PublicKey, [u8; 56]) {
++    // Generate an ephemeral key pair {v, V} via V = X448(v,U(P)) where v is a randomly generated octet string with a length of 56 octets
++    let our_secret = Secret::new(&mut rng);
++
++    // Compute the shared coordinate X = X448(v, R) where R is the recipient's public key ecdhPublicKey
++    let shared_secret = our_secret.as_diffie_hellman(public_key).expect("checked");
++
++    let ephemeral_public = PublicKey::from(&our_secret);
++    (ephemeral_public, *shared_secret.as_bytes())
++}
++
++fn ml_kem_encaps<R: CryptoRng + Rng>(
++    mut rng: R,
++    public_key: &EncapsulationKey<MlKem1024Params>,
++) -> (Box<[u8; 1568]>, [u8; 32]) {
++    let (ciphertext, share) = public_key.encapsulate(&mut rng).expect("infallible");
++    (Box::new(ciphertext.into()), share.into())
++}
+diff --git a/src/crypto/ml_kem768_x25519.rs b/src/crypto/ml_kem768_x25519.rs
+new file mode 100644
+index 0000000..0a8ab71
+--- /dev/null
++++ b/src/crypto/ml_kem768_x25519.rs
+@@ -0,0 +1,263 @@
++use std::cmp::PartialEq;
++
++use log::debug;
++use ml_kem::{
++    kem::{Decapsulate, DecapsulationKey, Encapsulate, EncapsulationKey},
++    KemCore, MlKem768, MlKem768Params,
++};
++use rand::{CryptoRng, Rng};
++use sha3::{Digest, Sha3_256};
++use x25519_dalek::{PublicKey, StaticSecret};
++use zeroize::{ZeroizeOnDrop, Zeroizing};
++
++use crate::{
++    crypto::{aes_kw, public_key::PublicKeyAlgorithm, Decryptor},
++    errors::{ensure, Result},
++    ser::Serialize,
++    types::MlKem768X25519PublicParams,
++};
++
++/// Secret key for ML KEM 768 X25519
++#[derive(Clone, derive_more::Debug)]
++pub struct SecretKey {
++    #[debug("..")]
++    pub(crate) x25519: StaticSecret,
++    #[debug("..")]
++    pub(crate) ml_kem: Box<DecapsulationKey<MlKem768Params>>,
++    /// Seed `d` and `z`
++    #[debug("..")]
++    pub(crate) ml_kem_seed: (Zeroizing<[u8; 32]>, Zeroizing<[u8; 32]>),
++}
++impl ZeroizeOnDrop for SecretKey {}
++
++impl From<&SecretKey> for MlKem768X25519PublicParams {
++    fn from(value: &SecretKey) -> Self {
++        Self {
++            x25519_key: PublicKey::from(&value.x25519),
++            ml_kem_key: Box::new(value.ml_kem.encapsulation_key().clone()),
++        }
++    }
++}
++
++impl PartialEq for SecretKey {
++    fn eq(&self, other: &Self) -> bool {
++        self.x25519.as_bytes().eq(other.x25519.as_bytes())
++            && self.ml_kem_seed.eq(&other.ml_kem_seed)
++    }
++}
++
++impl Eq for SecretKey {}
++
++impl Serialize for SecretKey {
++    fn to_writer<W: std::io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(&self.x25519.to_bytes())?;
++        writer.write_all(&self.ml_kem_seed.0[..])?;
++        writer.write_all(&self.ml_kem_seed.1[..])?;
++        Ok(())
++    }
++
++    fn write_len(&self) -> usize {
++        32 + 64
++    }
++}
++
++impl SecretKey {
++    /// Generate a `SecretKey`.
++    pub fn generate<R: Rng + CryptoRng>(mut rng: R) -> Self {
++        let mut secret_key_bytes = Zeroizing::new([0u8; 32]);
++        rng.fill_bytes(&mut *secret_key_bytes);
++        let x25519 = StaticSecret::from(*secret_key_bytes);
++
++        let mut d = Zeroizing::new([0u8; 32]);
++        let mut z = Zeroizing::new([0u8; 32]);
++
++        rng.fill_bytes(&mut *d);
++        rng.fill_bytes(&mut *z);
++
++        let (de, _) = MlKem768::generate_deterministic(&((*d).into()), &((*z).into()));
++        Self {
++            x25519,
++            ml_kem: Box::new(de),
++            ml_kem_seed: (d, z),
++        }
++    }
++
++    pub(crate) fn try_from_parts(x: StaticSecret, ml_kem: [u8; 64]) -> Result<Self> {
++        let d: Zeroizing<[u8; 32]> = Zeroizing::new(ml_kem[..32].try_into().expect("fixed size"));
++        let z: Zeroizing<[u8; 32]> = Zeroizing::new(ml_kem[32..].try_into().expect("fixed size"));
++
++        let (ml_kem, _) = MlKem768::generate_deterministic(&((*d).into()), &((*z).into()));
++
++        Ok(Self {
++            x25519: x,
++            ml_kem: Box::new(ml_kem),
++            ml_kem_seed: (d, z),
++        })
++    }
++}
++
++pub struct EncryptionFields<'a> {
++    /// Ephemeral X25519 public key (32 bytes)
++    pub ecdh_ciphertext: [u8; 32],
++
++    pub ml_kem_ciphertext: &'a [u8; 1088],
++
++    /// Recipient public key (32 bytes)
++    pub ecdh_pub_key: &'a x25519_dalek::PublicKey,
++    pub ml_kem_pub_key: &'a EncapsulationKey<MlKem768Params>,
++
++    /// Encrypted and wrapped session key
++    pub encrypted_session_key: &'a [u8],
++}
++
++impl Decryptor for SecretKey {
++    type EncryptionFields<'a> = EncryptionFields<'a>;
++
++    fn decrypt(&self, data: Self::EncryptionFields<'_>) -> Result<Vec<u8>> {
++        debug!("ML KEM 768 X25519 decrypt");
++
++        // Compute (ecdhKeyShare) := ECDH-KEM.Decaps(ecdhCipherText, ecdhSecretKey, ecdhPublicKey)
++        let ecdh_key_share =
++            x25519_kem_decaps(&data.ecdh_ciphertext, &self.x25519, data.ecdh_pub_key);
++
++        // Compute (mlkemKeyShare) := ML-KEM.Decaps(mlkemCipherText, mlkemSecretKey)
++        let ml_kem_key_share = ml_kem_768_decaps(data.ml_kem_ciphertext, &self.ml_kem);
++        // Compute KEK := multiKeyCombine(
++        //                  mlkemKeyShare, mlkemCipherText, mlkemPublicKey, ecdhKeyShare,
++        //                  ecdhCipherText, ecdhPublicKey, algId
++        //                )
++        let kek = multi_key_combine(
++            &ml_kem_key_share,
++            &ecdh_key_share,
++            &data.ecdh_ciphertext,
++            data.ecdh_pub_key,
++            PublicKeyAlgorithm::MlKem768X25519,
++        );
++        // Compute sessionKey := AESKeyUnwrap(KEK, C) with AES-256 as per [RFC3394], aborting if the 64 bit integrity check fails
++        // Output sessionKey
++        let decrypted_key = aes_kw::unwrap(&kek, data.encrypted_session_key)?;
++        ensure!(!decrypted_key.is_empty(), "empty key is not valid");
++
++        Ok(decrypted_key)
++    }
++}
++
++/// <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-x25519-kem>
++fn x25519_kem_decaps(
++    ecdh_ciphertext: &[u8; 32],
++    ecdh_secret_key: &x25519_dalek::StaticSecret,
++    _ecdh_public_key: &x25519_dalek::PublicKey,
++) -> [u8; 32] {
++    // create montgomery point
++    let their_public = x25519_dalek::PublicKey::from(*ecdh_ciphertext);
++
++    // derive shared secret
++    let shared_secret = ecdh_secret_key.diffie_hellman(&their_public);
++
++    shared_secret.to_bytes()
++}
++
++fn ml_kem_768_decaps(
++    ml_kem_ciphertext: &[u8; 1088],
++    ml_kem_secret_key: &DecapsulationKey<MlKem768Params>,
++) -> [u8; 32] {
++    let shared = ml_kem_secret_key
++        .decapsulate(ml_kem_ciphertext.into())
++        .expect("infallible");
++    shared.into()
++}
++
++const DOM_SEP: &[u8] = b"OpenPGPCompositeKDFv1";
++
++/// <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-key-combiner>
++fn multi_key_combine(
++    ml_kem_key_share: &[u8; 32],
++    ecdh_key_share: &[u8; 32],
++    ecdh_cipher_text: &[u8; 32],
++    ecdh_public_key: &x25519_dalek::PublicKey,
++    alg: PublicKeyAlgorithm,
++) -> [u8; 32] {
++    let mut hasher = Sha3_256::new();
++
++    // SHA3-256(
++    //           mlkemKeyShare || ecdhKeyShare ||
++    //           ecdhCipherText || ecdhPublicKey ||
++    //           algId || domSep || len(domSep)
++    hasher.update(ml_kem_key_share);
++    hasher.update(ecdh_key_share);
++    hasher.update(ecdh_cipher_text);
++    hasher.update(ecdh_public_key);
++    hasher.update(&[u8::from(alg)][..]);
++    hasher.update(DOM_SEP);
++    hasher.update([u8::try_from(DOM_SEP.len()).expect("fixed size")]);
++
++    hasher.finalize().into()
++}
++
++/// ML KEM 768 - X25519 Encryption
++///
++/// <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-encryption-procedure>
++///
++/// Returns
++/// - ecdh_ciphertext
++/// - ml_kem_ciphertext
++/// - encrypted data
++pub fn encrypt<R: CryptoRng + Rng>(
++    mut rng: R,
++    ecdh_public_key: &x25519_dalek::PublicKey,
++    ml_kem_public_key: &EncapsulationKey<MlKem768Params>,
++    plain: &[u8],
++) -> Result<([u8; 32], Box<[u8; 1088]>, Vec<u8>)> {
++    // Maximum length for `plain` - FIXME: what should the maximum be, here?
++    const MAX_SIZE: usize = 255;
++    ensure!(
++        plain.len() <= MAX_SIZE,
++        "unable to encrypt larger than {} bytes",
++        MAX_SIZE
++    );
++
++    // Compute (ecdhCipherText, ecdhKeyShare) := ECDH-KEM.Encaps(ecdhPublicKey)
++    let (ecdh_ciphertext, ecdh_key_share) = x25519_kem_encaps(&mut rng, ecdh_public_key);
++    // Compute (mlkemCipherText, mlkemKeyShare) := ML-KEM.Encaps(mlkemPublicKey)
++    let (ml_kem_ciphertext, ml_kem_key_share) = ml_kem_encaps(&mut rng, ml_kem_public_key);
++    // Compute KEK := multiKeyCombine(mlkemKeyShare, mlkemCipherText, mlkemPublicKey, ecdhKeyShare,
++    //                        ecdhCipherText, ecdhPublicKey, algId, 256)
++
++    let kek = multi_key_combine(
++        &ml_kem_key_share,
++        &ecdh_key_share,
++        &ecdh_ciphertext,
++        ecdh_public_key,
++        PublicKeyAlgorithm::MlKem768X25519,
++    );
++
++    // Compute C := AESKeyWrap(KEK, sessionKey) with AES-256 as per [RFC3394] that includes a 64 bit integrity check
++    let c = aes_kw::wrap(&kek, plain)?;
++
++    Ok((ecdh_ciphertext, ml_kem_ciphertext, c))
++}
++
++/// <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-x25519-kem>
++fn x25519_kem_encaps<R: CryptoRng + Rng>(
++    mut rng: R,
++    public_key: &x25519_dalek::PublicKey,
++) -> ([u8; 32], [u8; 32]) {
++    // Generate an ephemeral key pair {v, V} via V = X25519(v,U(P)) where v is a randomly generated octet string with a length of 32 octets
++    let mut ephemeral_secret_key_bytes = Zeroizing::new([0u8; 32]);
++    rng.fill_bytes(&mut *ephemeral_secret_key_bytes);
++    let our_secret = StaticSecret::from(*ephemeral_secret_key_bytes);
++
++    // Compute the shared coordinate X = X25519(v, R) where R is the recipient's public key ecdhPublicKey
++    let shared_secret = our_secret.diffie_hellman(public_key);
++
++    let ephemeral_public = x25519_dalek::PublicKey::from(&our_secret);
++    (ephemeral_public.to_bytes(), shared_secret.to_bytes())
++}
++
++fn ml_kem_encaps<R: CryptoRng + Rng>(
++    mut rng: R,
++    public_key: &EncapsulationKey<MlKem768Params>,
++) -> (Box<[u8; 1088]>, [u8; 32]) {
++    let (ciphertext, share) = public_key.encapsulate(&mut rng).expect("infallible");
++    (Box::new(ciphertext.into()), share.into())
++}
+diff --git a/src/crypto/public_key.rs b/src/crypto/public_key.rs
+index 284efd8..b969254 100644
+--- a/src/crypto/public_key.rs
++++ b/src/crypto/public_key.rs
+@@ -31,13 +31,19 @@ pub enum PublicKeyAlgorithm {
+     /// X25519 [RFC 9580]
+     X25519 = 25,
+     /// X448 [RFC 9580]
+-    #[cfg_attr(test, proptest(skip))]
+     X448 = 26,
+     /// Ed25519 [RFC 9580]
+     Ed25519 = 27,
+     /// Ed448 [RFC 9580]
+     Ed448 = 28,
+ 
++    /// ML-KEM-768+X25519
++    #[cfg(feature = "draft-pqc")]
++    MlKem768X25519 = 35,
++    /// ML-KEM-1024+X448
++    #[cfg(feature = "draft-pqc")]
++    MlKem1024X448 = 36,
++
+     /// Private experimental range (from OpenPGP)
+     #[cfg_attr(test, proptest(skip))]
+     Private100 = 100,
+diff --git a/src/crypto/x25519.rs b/src/crypto/x25519.rs
+index 4ce487f..f24d511 100644
+--- a/src/crypto/x25519.rs
++++ b/src/crypto/x25519.rs
+@@ -46,10 +46,7 @@ impl SecretKey {
+         SecretKey { secret }
+     }
+ 
+-    pub(crate) fn try_from_array(
+-        _pub_params: &X25519PublicParams,
+-        secret: [u8; 32],
+-    ) -> Result<Self> {
++    pub(crate) fn try_from_array(secret: [u8; 32]) -> Result<Self> {
+         let secret = x25519_dalek::StaticSecret::from(secret);
+         Ok(Self { secret })
+     }
+@@ -188,10 +185,6 @@ pub fn encrypt<R: CryptoRng + Rng>(
+ 
+ #[cfg(test)]
+ mod tests {
+-    #![allow(clippy::unwrap_used)]
+-
+-    use std::ops::Deref;
+-
+     use proptest::prelude::*;
+     use rand::{RngCore, SeedableRng};
+     use rand_chacha::ChaChaRng;
+@@ -265,9 +258,6 @@ mod tests {
+ 
+         for text_size in (8..=248).step_by(8) {
+             for _i in 0..10 {
+-                let mut fingerprint = vec![0u8; 20];
+-                rng.fill_bytes(&mut fingerprint);
+-
+                 let mut plain = vec![0u8; text_size];
+                 rng.fill_bytes(&mut plain);
+ 
+@@ -276,7 +266,7 @@ mod tests {
+                 let data = EncryptionFields {
+                     ephemeral_public_point: ephemeral,
+                     recipient_public: pub_params.key.to_bytes(),
+-                    encrypted_session_key: enc_sk.deref(),
++                    encrypted_session_key: &enc_sk,
+                 };
+ 
+                 let decrypted = skey.decrypt(data).unwrap();
+diff --git a/src/crypto/x448.rs b/src/crypto/x448.rs
+index 7fb34d2..698547d 100644
+--- a/src/crypto/x448.rs
++++ b/src/crypto/x448.rs
+@@ -22,7 +22,7 @@ pub struct SecretKey {
+ impl From<&SecretKey> for X448PublicParams {
+     fn from(value: &SecretKey) -> Self {
+         let secret = x448::Secret::from(value.secret); // does clamping
+-        let public = *x448::PublicKey::from(&secret).as_bytes();
++        let public = x448::PublicKey::from(&secret);
+         X448PublicParams { key: public }
+     }
+ }
+@@ -49,7 +49,7 @@ pub struct EncryptionFields<'a> {
+     pub ephemeral_public_point: [u8; 56],
+ 
+     /// Recipient public key (56 bytes)
+-    pub recipient_public: [u8; 56],
++    pub recipient_public: &'a x448::PublicKey,
+ 
+     /// Encrypted and wrapped session key
+     pub encrypted_session_key: &'a [u8],
+@@ -82,7 +82,7 @@ impl Decryptor for SecretKey {
+         // obtain the session key from the shared secret
+         derive_session_key(
+             data.ephemeral_public_point,
+-            data.recipient_public,
++            data.recipient_public.as_bytes(),
+             shared_secret,
+             data.encrypted_session_key,
+         )
+@@ -95,11 +95,11 @@ impl Decryptor for SecretKey {
+ /// <https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-fields-for-x>
+ pub fn derive_session_key(
+     ephemeral: [u8; 56],
+-    recipient_public: [u8; 56],
++    recipient_public: &[u8; 56],
+     shared_secret: [u8; 56],
+     encrypted_session_key: &[u8],
+ ) -> Result<Vec<u8>> {
+-    let okm = hkdf(&ephemeral, &recipient_public, &shared_secret)?;
++    let okm = hkdf(&ephemeral, recipient_public, &shared_secret)?;
+ 
+     let decrypted_key = aes_kw::unwrap(&okm, encrypted_session_key)?;
+     ensure!(!decrypted_key.is_empty(), "empty key is not valid");
+@@ -157,16 +157,14 @@ pub fn encrypt<R: CryptoRng + Rng>(
+ 
+     let (ephemeral_public, shared_secret) = {
+         // create montgomery point
+-        let Some(their_public) = x448::PublicKey::from_bytes(&recipient_public.key) else {
+-            bail!("x448: invalid public key");
+-        };
++        let their_public = &recipient_public.key;
+ 
+         let mut ephemeral_secret_key_bytes = Zeroizing::new([0u8; 56]);
+         rng.fill_bytes(&mut *ephemeral_secret_key_bytes);
+         let our_secret = x448::Secret::from(*ephemeral_secret_key_bytes);
+ 
+         // derive shared secret (None for low order points)
+-        let Some(shared_secret) = our_secret.as_diffie_hellman(&their_public) else {
++        let Some(shared_secret) = our_secret.as_diffie_hellman(their_public) else {
+             bail!("x448 Secret::as_diffie_hellman returned None");
+         };
+ 
+@@ -179,7 +177,7 @@ pub fn encrypt<R: CryptoRng + Rng>(
+     // hkdf key derivation
+     let okm = hkdf(
+         ephemeral_public.as_bytes(),
+-        &recipient_public.key,
++        recipient_public.key.as_bytes(),
+         shared_secret.as_bytes(),
+     )?;
+ 
+@@ -219,7 +217,7 @@ mod tests {
+ 
+                 let data = EncryptionFields {
+                     ephemeral_public_point: ephemeral,
+-                    recipient_public: pub_params.key,
++                    recipient_public: &pub_params.key,
+                     encrypted_session_key: enc_sk.deref(),
+                 };
+ 
+diff --git a/src/packet/key/public.rs b/src/packet/key/public.rs
+index e51ef65..73882e1 100644
+--- a/src/packet/key/public.rs
++++ b/src/packet/key/public.rs
+@@ -247,6 +247,19 @@ impl PubKeyInner {
+             }
+         }
+ 
++        // Algorithms from draft-ietf-openpgp-pqc are only legal in v6 keys.
++        // Only "ML-KEM-768 + X25519" is also allowed in v4 keys, starting in draft version -08.
++        #[cfg(feature = "draft-pqc")]
++        if version != KeyVersion::V4
++            && version != KeyVersion::V6
++            && matches!(public_params, PublicParams::MlKem768X25519(_))
++        {
++            bail!(
++                "ML-KEM-768+X25519 is illegal for key version {}",
++                u8::from(version)
++            );
++        }
++
+         Ok(Self {
+             version,
+             algorithm,
+@@ -414,6 +427,64 @@ pub(crate) fn encrypt<R: rand::CryptoRng + rand::Rng, K: PublicKeyTrait>(
+         }
+         PublicParams::Elgamal { .. } => unimplemented_err!("encryption with Elgamal"),
+         PublicParams::DSA { .. } => bail!("DSA is only used for signing"),
++        #[cfg(feature = "draft-pqc")]
++        PublicParams::MlKem768X25519(ref params) => {
++            let (sym_alg, plain) = match typ {
++                EskType::V6 => (None, plain),
++                EskType::V3_4 => {
++                    ensure!(!plain.is_empty(), "plain may not be empty");
++
++                    (
++                        Some(plain[0].into()), // byte 0 is the symmetric algorithm
++                        &plain[1..],           // strip symmetric algorithm
++                    )
++                }
++            };
++
++            let (ecdh_ciphertext, ml_kem_ciphertext, session_key) =
++                crypto::ml_kem768_x25519::encrypt(
++                    &mut rng,
++                    &params.x25519_key,
++                    &params.ml_kem_key,
++                    plain,
++                )?;
++
++            Ok(PkeskBytes::MlKem768X25519 {
++                ecdh_ciphertext,
++                ml_kem_ciphertext,
++                session_key: session_key.into(),
++                sym_alg,
++            })
++        }
++        #[cfg(feature = "draft-pqc")]
++        PublicParams::MlKem1024X448(ref params) => {
++            let (sym_alg, plain) = match typ {
++                EskType::V6 => (None, plain),
++                EskType::V3_4 => {
++                    ensure!(!plain.is_empty(), "plain may not be empty");
++
++                    (
++                        Some(plain[0].into()), // byte 0 is the symmetric algorithm
++                        &plain[1..],           // strip symmetric algorithm
++                    )
++                }
++            };
++
++            let (ecdh_ciphertext, ml_kem_ciphertext, session_key) =
++                crypto::ml_kem1024_x448::encrypt(
++                    &mut rng,
++                    &params.x448_key,
++                    &params.ml_kem_key,
++                    plain,
++                )?;
++
++            Ok(PkeskBytes::MlKem1024X448 {
++                ecdh_ciphertext,
++                ml_kem_ciphertext,
++                session_key: session_key.into(),
++                sym_alg,
++            })
++        }
+         PublicParams::Unknown { .. } => bail!("Unknown algorithm"),
+     }
+ }
+@@ -657,6 +728,14 @@ impl PublicKeyTrait for PubKeyInner {
+ 
+                 crypto::ecdsa::verify(params, hash, hashed, sig)
+             }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlKem768X25519(_) => {
++                bail!("ML KEM 768 X25519 can not be used for verify operations");
++            }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlKem1024X448(_) => {
++                bail!("ML KEM 1024 X448 can not be used for verify operations");
++            }
+             PublicParams::ECDH(
+                 ref params @ EcdhPublicParams::Curve25519 { .. }
+                 | ref params @ EcdhPublicParams::P256 { .. }
+diff --git a/src/packet/key/secret.rs b/src/packet/key/secret.rs
+index f4c0587..6236be3 100644
+--- a/src/packet/key/secret.rs
++++ b/src/packet/key/secret.rs
+@@ -487,6 +487,14 @@ fn create_signature(
+         PlainSecretParams::X25519(_) => {
+             bail!("X25519 can not be used for signing operations")
+         }
++        #[cfg(feature = "draft-pqc")]
++        PlainSecretParams::MlKem768X25519 { .. } => {
++            bail!("ML KEM 768 X25519 can not be used for signing operations")
++        }
++        #[cfg(feature = "draft-pqc")]
++        PlainSecretParams::MlKem1024X448 { .. } => {
++            bail!("ML KEM 1024 X448 can not be used for signing operations")
++        }
+         PlainSecretParams::X448(_) => {
+             bail!("X448 can not be used for signing operations")
+         }
+diff --git a/src/packet/public_key_encrypted_session_key.rs b/src/packet/public_key_encrypted_session_key.rs
+index 7e69abf..35befec 100644
+--- a/src/packet/public_key_encrypted_session_key.rs
++++ b/src/packet/public_key_encrypted_session_key.rs
+@@ -146,10 +146,11 @@ impl PublicKeyEncryptedSessionKey {
+         // Add the raw session key data
+         data.extend_from_slice(sk);
+ 
+-        // Appended a checksum of the session key (except for X25519 and X448)
++        // If needed, appended a checksum of the session key
+         match pp {
+-            PublicParams::X25519 { .. } => {}
+-            PublicParams::X448 { .. } => {}
++            PublicParams::X25519(_) | PublicParams::X448(_) => {}
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlKem768X25519(_) | PublicParams::MlKem1024X448(_) => {}
+             _ => data.extend_from_slice(&checksum::calculate_simple(sk).to_be_bytes()),
+         }
+ 
+diff --git a/src/packet/signature/de.rs b/src/packet/signature/de.rs
+index 5951f6e..54f4c92 100644
+--- a/src/packet/signature/de.rs
++++ b/src/packet/signature/de.rs
+@@ -349,6 +349,10 @@ fn actual_signature<B: BufRead>(typ: &PublicKeyAlgorithm, mut i: B) -> Result<Si
+         PublicKeyAlgorithm::ElgamalEncrypt => {
+             bail!("invalid signature algorithm, encryption only elgamal");
+         }
++        #[cfg(feature = "draft-pqc")]
++        &PublicKeyAlgorithm::MlKem768X25519 | &PublicKeyAlgorithm::MlKem1024X448 => {
++            bail!("invalid signature algorithm, ML KEM is encryption only");
++        }
+         _ => {
+             // don't assume format, could be non-MPI
+             let rest = i.rest()?.freeze();
+diff --git a/src/types/params/plain_secret.rs b/src/types/params/plain_secret.rs
+index f58349a..c67ae03 100644
+--- a/src/types/params/plain_secret.rs
++++ b/src/types/params/plain_secret.rs
+@@ -12,6 +12,8 @@ use num_bigint::ModInverse;
+ use sha2::Sha256;
+ use zeroize::{ZeroizeOnDrop, Zeroizing};
+ 
++#[cfg(feature = "draft-pqc")]
++use crate::crypto::{ml_kem1024_x448, ml_kem768_x25519};
+ use crate::{
+     composed::PlainSessionKey,
+     crypto::{
+@@ -27,7 +29,6 @@ use crate::{
+ };
+ 
+ #[derive(Clone, PartialEq, Eq, derive_more::Debug, ZeroizeOnDrop)]
+-#[allow(clippy::large_enum_variant)] // FIXME
+ pub enum PlainSecretParams {
+     RSA(rsa::SecretKey),
+     DSA(dsa::SecretKey),
+@@ -36,6 +37,10 @@ pub enum PlainSecretParams {
+     Ed25519(ed25519::SecretKey),
+     Ed25519Legacy(ed25519::SecretKey),
+     X25519(x25519::SecretKey),
++    #[cfg(feature = "draft-pqc")]
++    MlKem768X25519(ml_kem768_x25519::SecretKey),
++    #[cfg(feature = "draft-pqc")]
++    MlKem1024X448(ml_kem1024_x448::SecretKey),
+     Elgamal(elgamal::SecretKey),
+     X448(x448::SecretKey),
+     Ed448(ed448::SecretKey),
+@@ -142,9 +147,9 @@ impl PlainSecretParams {
+                 let key = crate::crypto::ed448::SecretKey::try_from_bytes(secret)?;
+                 Self::Ed448(key)
+             }
+-            (PublicKeyAlgorithm::X25519, PublicParams::X25519(pub_params)) => {
++            (PublicKeyAlgorithm::X25519, PublicParams::X25519(_)) => {
+                 let secret = i.read_array::<32>()?;
+-                let key = crate::crypto::x25519::SecretKey::try_from_array(pub_params, secret)?;
++                let key = crate::crypto::x25519::SecretKey::try_from_array(secret)?;
+                 Self::X25519(key)
+             }
+             (PublicKeyAlgorithm::X448, PublicParams::X448 { .. }) => {
+@@ -152,6 +157,28 @@ impl PlainSecretParams {
+                 let key = crate::crypto::x448::SecretKey::try_from_bytes(s)?;
+                 Self::X448(key)
+             }
++            #[cfg(feature = "draft-pqc")]
++            (PublicKeyAlgorithm::MlKem768X25519, PublicParams::MlKem768X25519(_)) => {
++                // X25519
++                let x = i.read_array::<32>()?;
++                let x = x25519_dalek::StaticSecret::from(x);
++
++                // ML KEM
++                let ml_kem = i.read_array::<64>()?;
++                let key = crate::crypto::ml_kem768_x25519::SecretKey::try_from_parts(x, ml_kem)?;
++                Self::MlKem768X25519(key)
++            }
++            #[cfg(feature = "draft-pqc")]
++            (PublicKeyAlgorithm::MlKem1024X448, PublicParams::MlKem1024X448(_)) => {
++                // X448
++                let x = i.read_array::<56>()?;
++                let x = cx448::x448::Secret::from(x);
++
++                // ML KEM
++                let ml_kem = i.read_array::<64>()?;
++                let key = crate::crypto::ml_kem1024_x448::SecretKey::try_from_parts(x, ml_kem)?;
++                Self::MlKem1024X448(key)
++            }
+             (
+                 alg,
+                 PublicParams::Unknown {
+@@ -165,6 +192,7 @@ impl PlainSecretParams {
+                     pub_params: pub_params.clone(),
+                 }
+             }
++
+             (_, _) => {
+                 bail!("invalid combination {:?} - {:?}", alg, public_params);
+             }
+@@ -390,7 +418,76 @@ impl PlainSecretParams {
+                     _ => bail!("unexpected: sym_alg {:?} for {:?}", sym_alg, typ),
+                 };
+             }
++            #[cfg(feature = "draft-pqc")]
++            (
++                PlainSecretParams::MlKem768X25519(ref priv_key),
++                PkeskBytes::MlKem768X25519 {
++                    ecdh_ciphertext: ephemeral,
++                    ml_kem_ciphertext,
++                    session_key,
++                    sym_alg,
++                },
++            ) => {
++                // Recipient public key (32 bytes)
++                let PublicParams::MlKem768X25519(params) = recipient.public_params() else {
++                    bail!(
++                        "Unexpected recipient public_params {:?} for ML KEM 768 X25519",
++                        recipient.public_params()
++                    );
++                };
+ 
++                let data = ml_kem768_x25519::EncryptionFields {
++                    ecdh_ciphertext: ephemeral.to_owned(),
++                    ml_kem_ciphertext,
++                    ecdh_pub_key: &params.x25519_key,
++                    ml_kem_pub_key: &params.ml_kem_key,
++                    encrypted_session_key: session_key,
++                };
++
++                let key = priv_key.decrypt(data)?;
++
++                return match (&typ, *sym_alg) {
++                    // We expect `sym_alg` to be set for v3 PKESK, and unset for v6 PKESK
++                    (EskType::V3_4, Some(sym_alg)) => Ok(PlainSessionKey::V3_4 { key, sym_alg }),
++                    (EskType::V6, None) => Ok(PlainSessionKey::V6 { key }),
++                    _ => bail!("unexpected: sym_alg {:?} for {:?}", sym_alg, typ),
++                };
++            }
++            #[cfg(feature = "draft-pqc")]
++            (
++                PlainSecretParams::MlKem1024X448(ref priv_key),
++                PkeskBytes::MlKem1024X448 {
++                    ecdh_ciphertext: ephemeral,
++                    ml_kem_ciphertext,
++                    session_key,
++                    sym_alg,
++                },
++            ) => {
++                // Recipient public key
++                let PublicParams::MlKem1024X448(params) = recipient.public_params() else {
++                    bail!(
++                        "Unexpected recipient public_params {:?} for ML KEM 1024 X448",
++                        recipient.public_params()
++                    );
++                };
++
++                let data = ml_kem1024_x448::EncryptionFields {
++                    ecdh_ciphertext: ephemeral,
++                    ml_kem_ciphertext,
++                    ecdh_pub_key: &params.x448_key,
++                    ml_kem_pub_key: &params.ml_kem_key,
++                    encrypted_session_key: session_key,
++                };
++
++                let key = priv_key.decrypt(data)?;
++
++                return match (&typ, *sym_alg) {
++                    // We expect `sym_alg` to be set for v3 PKESK, and unset for v6 PKESK
++                    (EskType::V3_4, Some(sym_alg)) => Ok(PlainSessionKey::V3_4 { key, sym_alg }),
++                    (EskType::V6, None) => Ok(PlainSessionKey::V6 { key }),
++                    _ => bail!("unexpected: sym_alg {:?} for {:?}", sym_alg, typ),
++                };
++            }
+             (
+                 PlainSecretParams::X448(ref priv_key),
+                 PkeskBytes::X448 {
+@@ -409,7 +506,7 @@ impl PlainSecretParams {
+ 
+                 let data = crate::crypto::x448::EncryptionFields {
+                     ephemeral_public_point: ephemeral.to_owned(),
+-                    recipient_public: params.key,
++                    recipient_public: &params.key,
+                     encrypted_session_key: session_key,
+                 };
+ 
+@@ -422,8 +519,7 @@ impl PlainSecretParams {
+                     Ok(PlainSessionKey::V6 { key })
+                 };
+             }
+-
+-            (PlainSecretParams::Ed25519(_), _) => bail!("EdDSA is only used for signing"),
++            (PlainSecretParams::Ed25519(_), _) => bail!("Ed25519 is only used for signing"),
+             _ => unimplemented_err!(
+                 "Unsupported: PlainSecretParams {:?}, PkeskBytes {:?}",
+                 self,
+@@ -557,7 +653,16 @@ impl PlainSecretParams {
+                 writer.write_all(&q)?;
+             }
+             PlainSecretParams::Ed25519(key) => {
+-                writer.write_all(key.secret.as_bytes().as_ref())?;
++                let q = key.secret.to_bytes();
++                writer.write_all(&q)?;
++            }
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlKem768X25519(key) => {
++                key.to_writer(writer)?;
++            }
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlKem1024X448(key) => {
++                key.to_writer(writer)?;
+             }
+             PlainSecretParams::Ed448(key) => {
+                 writer.write_all(key.secret.as_bytes().as_ref())?;
+@@ -620,6 +725,10 @@ impl PlainSecretParams {
+             }
+             PlainSecretParams::X25519(_key) => 32,
+             PlainSecretParams::Ed448(_key) => 57,
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlKem768X25519(key) => key.write_len(),
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlKem1024X448(key) => key.write_len(),
+             PlainSecretParams::X448(_key) => 56,
+             PlainSecretParams::Unknown { data, .. } => data.len(),
+         }
+@@ -710,6 +819,18 @@ mod tests {
+                 PublicKeyAlgorithm::Ed448 => any::<crate::crypto::ed448::SecretKey>()
+                     .prop_map(PlainSecretParams::Ed448)
+                     .boxed(),
++                #[cfg(feature = "draft-pqc")]
++                PublicKeyAlgorithm::MlKem768X25519 => {
++                    any::<crate::crypto::ml_kem768_x25519::SecretKey>()
++                        .prop_map(PlainSecretParams::MlKem768X25519)
++                        .boxed()
++                }
++                #[cfg(feature = "draft-pqc")]
++                PublicKeyAlgorithm::MlKem1024X448 => {
++                    any::<crate::crypto::ml_kem1024_x448::SecretKey>()
++                        .prop_map(PlainSecretParams::MlKem1024X448)
++                        .boxed()
++                }
+                 _ => {
+                     unimplemented!("{:?}", alg)
+                 }
+diff --git a/src/types/params/public.rs b/src/types/params/public.rs
+index 4d91a18..14d6822 100644
+--- a/src/types/params/public.rs
++++ b/src/types/params/public.rs
+@@ -20,12 +20,21 @@ mod rsa;
+ mod x25519;
+ mod x448;
+ 
++#[cfg(feature = "draft-pqc")]
++mod ml_kem1024_x448;
++#[cfg(feature = "draft-pqc")]
++mod ml_kem768_x25519;
++
+ pub use self::{
+     dsa::DsaPublicParams, ecdh::EcdhPublicParams, ecdsa::EcdsaPublicParams,
+     ed25519::Ed25519PublicParams, ed448::Ed448PublicParams, eddsa_legacy::EddsaLegacyPublicParams,
+     elgamal::ElgamalPublicParams, rsa::RsaPublicParams, x25519::X25519PublicParams,
+     x448::X448PublicParams,
+ };
++#[cfg(feature = "draft-pqc")]
++pub use self::{
++    ml_kem1024_x448::MlKem1024X448PublicParams, ml_kem768_x25519::MlKem768X25519PublicParams,
++};
+ use super::PlainSecretParams;
+ 
+ /// Represent the public parameters for the different algorithms.
+@@ -41,6 +50,10 @@ pub enum PublicParams {
+     X25519(X25519PublicParams),
+     X448(X448PublicParams),
+     Ed448(Ed448PublicParams),
++    #[cfg(feature = "draft-pqc")]
++    MlKem768X25519(MlKem768X25519PublicParams),
++    #[cfg(feature = "draft-pqc")]
++    MlKem1024X448(MlKem1024X448PublicParams),
+     Unknown {
+         #[debug("{}", hex::encode(data))]
+         data: Bytes,
+@@ -60,6 +73,10 @@ impl TryFrom<&PlainSecretParams> for PublicParams {
+             PlainSecretParams::Ed25519(ref p) => Ok(Self::Ed25519(p.into())),
+             PlainSecretParams::Ed25519Legacy(ref p) => Ok(Self::EdDSALegacy(p.into())),
+             PlainSecretParams::X25519(ref p) => Ok(Self::X25519(p.into())),
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlKem768X25519(ref p) => Ok(Self::MlKem768X25519(p.into())),
++            #[cfg(feature = "draft-pqc")]
++            PlainSecretParams::MlKem1024X448(ref p) => Ok(Self::MlKem1024X448(p.into())),
+             PlainSecretParams::X448(ref p) => Ok(Self::X448(p.into())),
+             PlainSecretParams::Ed448(ref p) => Ok(Self::Ed448(p.into())),
+             PlainSecretParams::Unknown { pub_params, .. } => Ok(Self::Unknown {
+@@ -123,6 +140,16 @@ impl PublicParams {
+                 let params = X448PublicParams::try_from_reader(i)?;
+                 Ok(PublicParams::X448(params))
+             }
++            #[cfg(feature = "draft-pqc")]
++            PublicKeyAlgorithm::MlKem768X25519 => {
++                let params = MlKem768X25519PublicParams::try_from_reader(i)?;
++                Ok(PublicParams::MlKem768X25519(params))
++            }
++            #[cfg(feature = "draft-pqc")]
++            PublicKeyAlgorithm::MlKem1024X448 => {
++                let params = MlKem1024X448PublicParams::try_from_reader(i)?;
++                Ok(PublicParams::MlKem1024X448(params))
++            }
+             PublicKeyAlgorithm::DiffieHellman
+             | PublicKeyAlgorithm::Private100
+             | PublicKeyAlgorithm::Private101
+@@ -143,10 +170,32 @@ impl PublicParams {
+     /// key as a signer
+     pub fn hash_alg(&self) -> HashAlgorithm {
+         match self {
++            PublicParams::RSA(_)
++            | PublicParams::DSA(_)
++            | PublicParams::EdDSALegacy(_)
++            | PublicParams::Ed25519(_) => HashAlgorithm::Sha256,
++
++            PublicParams::ECDSA(
++                EcdsaPublicParams::P256 { .. }
++                | EcdsaPublicParams::Secp256k1 { .. }
++                | EcdsaPublicParams::Unsupported { .. },
++            ) => HashAlgorithm::Sha256,
+             PublicParams::ECDSA(EcdsaPublicParams::P384 { .. }) => HashAlgorithm::Sha384,
+             PublicParams::ECDSA(EcdsaPublicParams::P521 { .. }) => HashAlgorithm::Sha512,
++
+             PublicParams::Ed448(_) => HashAlgorithm::Sha3_512,
+-            _ => HashAlgorithm::default(),
++
++            // Not actually signing capable
++            PublicParams::Elgamal(_)
++            | PublicParams::ECDH(_)
++            | PublicParams::X25519(_)
++            | PublicParams::X448(_)
++            | PublicParams::Unknown { .. } => HashAlgorithm::Sha256,
++
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlKem768X25519(_) | PublicParams::MlKem1024X448(_) => {
++                HashAlgorithm::Sha256
++            }
+         }
+     }
+ }
+@@ -192,6 +241,14 @@ impl Serialize for PublicParams {
+             PublicParams::X25519(params) => {
+                 params.to_writer(writer)?;
+             }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlKem768X25519(params) => {
++                params.to_writer(writer)?;
++            }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlKem1024X448(params) => {
++                params.to_writer(writer)?;
++            }
+             PublicParams::X448(params) => {
+                 params.to_writer(writer)?;
+             }
+@@ -233,6 +290,14 @@ impl Serialize for PublicParams {
+             PublicParams::X25519(params) => {
+                 sum += params.write_len();
+             }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlKem768X25519(params) => {
++                sum += params.write_len();
++            }
++            #[cfg(feature = "draft-pqc")]
++            PublicParams::MlKem1024X448(params) => {
++                sum += params.write_len();
++            }
+             PublicParams::X448(params) => {
+                 sum += params.write_len();
+             }
+@@ -325,6 +390,14 @@ mod tests {
+                 PublicKeyAlgorithm::Ed448 => any::<Ed448PublicParams>()
+                     .prop_map(PublicParams::Ed448)
+                     .boxed(),
++                #[cfg(feature = "draft-pqc")]
++                PublicKeyAlgorithm::MlKem768X25519 => any::<MlKem768X25519PublicParams>()
++                    .prop_map(PublicParams::MlKem768X25519)
++                    .boxed(),
++                #[cfg(feature = "draft-pqc")]
++                PublicKeyAlgorithm::MlKem1024X448 => any::<MlKem1024X448PublicParams>()
++                    .prop_map(PublicParams::MlKem1024X448)
++                    .boxed(),
+                 _ => {
+                     unimplemented!("{:?}", args)
+                 }
+diff --git a/src/types/params/public/ml_kem1024_x448.rs b/src/types/params/public/ml_kem1024_x448.rs
+new file mode 100644
+index 0000000..d6bf44d
+--- /dev/null
++++ b/src/types/params/public/ml_kem1024_x448.rs
+@@ -0,0 +1,50 @@
++use std::io::{self, BufRead};
++
++use cx448::x448;
++use ml_kem::{kem::EncapsulationKey, EncodedSizeUser, MlKem1024Params};
++
++use crate::{
++    errors::{format_err, Result},
++    parsing_reader::BufReadParsing,
++    ser::Serialize,
++};
++
++const ML_KEM_PUB_KEY_LENGTH: usize = 1568;
++const X448_PUB_KEY_LENGTH: usize = 56;
++
++#[derive(derive_more::Debug, PartialEq, Clone)]
++pub struct MlKem1024X448PublicParams {
++    #[debug("{}", hex::encode(x448_key.as_bytes()))]
++    pub x448_key: x448::PublicKey,
++    #[debug("{}", hex::encode(ml_kem_key.as_bytes()))]
++    pub ml_kem_key: Box<EncapsulationKey<MlKem1024Params>>,
++}
++
++impl Eq for MlKem1024X448PublicParams {}
++
++impl MlKem1024X448PublicParams {
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        let x448_public_raw = i.read_array::<{ X448_PUB_KEY_LENGTH }>()?;
++
++        let ml_kem_raw = i.read_array::<ML_KEM_PUB_KEY_LENGTH>()?;
++        let ml_kem_key = EncapsulationKey::from_bytes(&ml_kem_raw.into());
++
++        Ok(Self {
++            x448_key: x448::PublicKey::from_bytes(&x448_public_raw)
++                .ok_or_else(|| format_err!("invalid x448 public key"))?,
++            ml_kem_key: Box::new(ml_kem_key),
++        })
++    }
++}
++
++impl Serialize for MlKem1024X448PublicParams {
++    fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(self.x448_key.as_bytes())?;
++        writer.write_all(&self.ml_kem_key.as_bytes())?;
++        Ok(())
++    }
++
++    fn write_len(&self) -> usize {
++        X448_PUB_KEY_LENGTH + ML_KEM_PUB_KEY_LENGTH
++    }
++}
+diff --git a/src/types/params/public/ml_kem768_x25519.rs b/src/types/params/public/ml_kem768_x25519.rs
+new file mode 100644
+index 0000000..d5014b5
+--- /dev/null
++++ b/src/types/params/public/ml_kem768_x25519.rs
+@@ -0,0 +1,44 @@
++use std::io::{self, BufRead};
++
++use ml_kem::{kem::EncapsulationKey, EncodedSizeUser, MlKem768Params};
++
++use crate::{errors::Result, parsing_reader::BufReadParsing, ser::Serialize};
++
++const ML_KEM_PUB_KEY_LENGTH: usize = 1184;
++
++#[derive(derive_more::Debug, PartialEq, Clone)]
++pub struct MlKem768X25519PublicParams {
++    #[debug("{}", hex::encode(x25519_key.as_bytes()))]
++    pub x25519_key: x25519_dalek::PublicKey,
++    #[debug("{}", hex::encode(ml_kem_key.as_bytes()))]
++    pub ml_kem_key: Box<EncapsulationKey<MlKem768Params>>,
++}
++
++impl Eq for MlKem768X25519PublicParams {}
++
++impl MlKem768X25519PublicParams {
++    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
++        // 32 bytes of x25519 public key
++        let x25519_public_raw = i.read_array::<32>()?;
++
++        let ml_kem_raw = i.read_array::<ML_KEM_PUB_KEY_LENGTH>()?;
++        let ml_kem_key = EncapsulationKey::from_bytes(&ml_kem_raw.into());
++
++        Ok(Self {
++            x25519_key: x25519_dalek::PublicKey::from(x25519_public_raw),
++            ml_kem_key: Box::new(ml_kem_key),
++        })
++    }
++}
++
++impl Serialize for MlKem768X25519PublicParams {
++    fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
++        writer.write_all(self.x25519_key.as_bytes())?;
++        writer.write_all(&self.ml_kem_key.as_bytes())?;
++        Ok(())
++    }
++
++    fn write_len(&self) -> usize {
++        32 + ML_KEM_PUB_KEY_LENGTH
++    }
++}
+diff --git a/src/types/params/public/x448.rs b/src/types/params/public/x448.rs
+index 69fb857..1a5dba0 100644
+--- a/src/types/params/public/x448.rs
++++ b/src/types/params/public/x448.rs
+@@ -1,19 +1,27 @@
+ use std::io::{self, BufRead};
+ 
+-use crate::{errors::Result, parsing_reader::BufReadParsing, ser::Serialize};
++use cx448::x448;
++
++use crate::{
++    errors::{format_err, Result},
++    parsing_reader::BufReadParsing,
++    ser::Serialize,
++};
+ 
+ #[derive(Debug, PartialEq, Eq, Clone)]
+-#[cfg_attr(test, derive(proptest_derive::Arbitrary))]
+ pub struct X448PublicParams {
+-    pub key: [u8; 56],
++    pub key: x448::PublicKey,
+ }
+ 
+ impl X448PublicParams {
+     /// <https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-part-for-x4>
+     pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
+-        // 56 bytes of public key
+         let key = i.read_array::<56>()?;
+-        let params = X448PublicParams { key };
++
++        let params = X448PublicParams {
++            key: x448::PublicKey::from_bytes(&key)
++                .ok_or_else(|| format_err!("invalid x448 public key"))?,
++        };
+ 
+         Ok(params)
+     }
+@@ -21,21 +29,40 @@ impl X448PublicParams {
+ 
+ impl Serialize for X448PublicParams {
+     fn to_writer<W: io::Write>(&self, writer: &mut W) -> Result<()> {
+-        writer.write_all(self.key.as_ref())?;
++        writer.write_all(self.key.as_bytes())?;
+         Ok(())
+     }
+ 
+     fn write_len(&self) -> usize {
+-        self.key.len()
++        56
+     }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use proptest::prelude::*;
++    use rand::SeedableRng;
+ 
+     use super::*;
+ 
++    impl Arbitrary for X448PublicParams {
++        type Parameters = ();
++        type Strategy = BoxedStrategy<Self>;
++
++        fn arbitrary_with(_args: Self::Parameters) -> Self::Strategy {
++            fn from_seed(seed: u64) -> X448PublicParams {
++                let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(seed);
++
++                let secret = x448::Secret::new(&mut rng);
++                X448PublicParams {
++                    key: (&secret).into(),
++                }
++            }
++
++            (1..=u64::MAX).prop_map(from_seed).boxed()
++        }
++    }
++
+     proptest! {
+         #[test]
+         #[ignore]
+diff --git a/src/types/pkesk.rs b/src/types/pkesk.rs
+index 1edbe85..6862b28 100644
+--- a/src/types/pkesk.rs
++++ b/src/types/pkesk.rs
+@@ -14,7 +14,7 @@ use crate::{
+ };
+ 
+ /// Values comprising a Public Key Encrypted Session Key
+-#[derive(Clone, Debug, Eq, PartialEq)]
++#[derive(Clone, derive_more::Debug, Eq, PartialEq)]
+ pub enum PkeskBytes {
+     Rsa {
+         mpi: Mpi,
+@@ -29,16 +29,44 @@ pub enum PkeskBytes {
+     },
+     X25519 {
+         /// Ephemeral X25519 public key (32 bytes).
++        #[debug("{}", hex::encode(ephemeral))]
+         ephemeral: [u8; 32],
+         /// Encrypted and wrapped session key.
++        #[debug("{}", hex::encode(session_key))]
+         session_key: Bytes,
+         /// Set for v3 PKESK only (the sym_alg is not encrypted with the session key for X25519)
+         sym_alg: Option<SymmetricKeyAlgorithm>,
+     },
+     X448 {
+         /// Ephemeral X448 public key (56 bytes).
++        #[debug("{}", hex::encode(ephemeral))]
+         ephemeral: [u8; 56],
+         /// Encrypted and wrapped session key.
++        #[debug("{}", hex::encode(session_key))]
++        session_key: Bytes,
++        /// Set for v3 PKESK only (the sym_alg is not encrypted with the session key for X448)
++        sym_alg: Option<SymmetricKeyAlgorithm>,
++    },
++    MlKem768X25519 {
++        /// Ephemeral X25519 public key (32 bytes).
++        #[debug("{}", hex::encode(ecdh_ciphertext))]
++        ecdh_ciphertext: [u8; 32],
++        #[debug("{}", hex::encode(&ml_kem_ciphertext[..]))]
++        ml_kem_ciphertext: Box<[u8; 1088]>,
++        /// Encrypted and wrapped session key.
++        #[debug("{}", hex::encode(session_key))]
++        session_key: Bytes,
++        /// Set for v3 PKESK only (the sym_alg is not encrypted with the session key for X25519)
++        sym_alg: Option<SymmetricKeyAlgorithm>,
++    },
++    MlKem1024X448 {
++        /// Ephemeral X448public key (32 bytes).
++        #[debug("{}", hex::encode(ecdh_ciphertext.as_bytes()))]
++        ecdh_ciphertext: cx448::x448::PublicKey,
++        #[debug("{}", hex::encode(&ml_kem_ciphertext[..]))]
++        ml_kem_ciphertext: Box<[u8; 1568]>,
++        /// Encrypted and wrapped session key.
++        #[debug("{}", hex::encode(session_key))]
+         session_key: Bytes,
+         /// Set for v3 PKESK only (the sym_alg is not encrypted with the session key for X448)
+         sym_alg: Option<SymmetricKeyAlgorithm>,
+@@ -136,7 +164,83 @@ impl PkeskBytes {
+                 })
+             }
+             PublicKeyAlgorithm::Unknown(_) => Ok(PkeskBytes::Other), // we don't know the format of this data
+-            _ => unsupported_err!("unsupported algorithm for ESK"),
++            #[cfg(feature = "draft-pqc")]
++            PublicKeyAlgorithm::MlKem768X25519 => {
++                // <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-public-key-encrypted-sessio>
++
++                // A fixed-length octet string representing an ECDH ephemeral public key in the format associated with
++                // the curve as specified in Section 4.1.1.
++                let ephemeral_public = i.read_array::<32>()?;
++
++                // A fixed-length octet string of the ML-KEM ciphertext, whose length depends on the algorithm ID as specified in Table 4.
++                let ml_kem_ciphertext = Box::new(i.read_array::<1088>()?);
++
++                // A one-octet size of the following fields.
++                let len = i.read_u8()?;
++                if len == 0 {
++                    return Err(InvalidInputSnafu.build());
++                }
++
++                // Only in the case of a v3 PKESK packet: a one-octet symmetric algorithm identifier.
++                let sym_alg = if version == 3 {
++                    let alg = i.read_u8().map(SymmetricKeyAlgorithm::from)?;
++                    Some(alg)
++                } else {
++                    None
++                };
++
++                let skey_len = if version == 3 { len - 1 } else { len };
++
++                // The encrypted session key.
++                let esk = i.take_bytes(skey_len.into())?.freeze();
++
++                Ok(PkeskBytes::MlKem768X25519 {
++                    ecdh_ciphertext: ephemeral_public,
++                    sym_alg,
++                    session_key: esk,
++                    ml_kem_ciphertext,
++                })
++            }
++            #[cfg(feature = "draft-pqc")]
++            PublicKeyAlgorithm::MlKem1024X448 => {
++                // <https://www.ietf.org/archive/id/draft-ietf-openpgp-pqc-08.html#name-public-key-encrypted-sessio>
++
++                // A fixed-length octet string representing an ECDH ephemeral public key in the format associated with
++                // the curve as specified in Section 4.1.1.
++                let ephemeral_public = i.read_array::<56>()?;
++                let ephemeral_public = cx448::x448::PublicKey::from_bytes(&ephemeral_public)
++                    .ok_or_else(|| crate::errors::format_err!("invalid x448 public key"))?;
++
++                // A fixed-length octet string of the ML-KEM ciphertext, whose length depends on the algorithm ID as specified in Table 4.
++                let ml_kem_ciphertext = Box::new(i.read_array::<1568>()?);
++
++                // A one-octet size of the following fields.
++                let len = i.read_u8()?;
++                if len == 0 {
++                    return Err(InvalidInputSnafu.build());
++                }
++
++                // Only in the case of a v3 PKESK packet: a one-octet symmetric algorithm identifier.
++                let sym_alg = if version == 3 {
++                    let alg = i.read_u8().map(SymmetricKeyAlgorithm::from)?;
++                    Some(alg)
++                } else {
++                    None
++                };
++
++                let skey_len = if version == 3 { len - 1 } else { len };
++
++                // The encrypted session key.
++                let esk = i.take_bytes(skey_len.into())?.freeze();
++
++                Ok(PkeskBytes::MlKem1024X448 {
++                    ecdh_ciphertext: ephemeral_public,
++                    sym_alg,
++                    session_key: esk,
++                    ml_kem_ciphertext,
++                })
++            }
++            _ => unsupported_err!("unsupported algorithm for ESK: {:?}", alg),
+         }
+     }
+ }
+@@ -187,6 +291,60 @@ impl Serialize for PkeskBytes {
+ 
+                 writer.write_all(session_key)?; // encrypted session key
+             }
++            PkeskBytes::MlKem768X25519 {
++                ecdh_ciphertext: ephemeral,
++                sym_alg,
++                session_key,
++                ml_kem_ciphertext,
++            } => {
++                writer.write_all(ephemeral)?;
++                writer.write_all(&ml_kem_ciphertext[..])?;
++
++                // Unlike the other public-key algorithms, in the case of a v3 PKESK packet,
++                // the symmetric algorithm ID is not encrypted [for X25519].
++                //
++                // https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-fields-for-
++                if let Some(sym_alg) = sym_alg {
++                    // len: algo octet + session_key len
++                    writer.write_u8((session_key.len() + 1).try_into()?)?;
++
++                    writer.write_u8((*sym_alg).into())?;
++                } else {
++                    // len: esk len
++                    writer.write_u8(session_key.len().try_into()?)?;
++
++                    // For v6 PKESK, sym_alg is None, and the algorithm is not written here
++                }
++
++                writer.write_all(session_key)?; // encrypted session key
++            }
++            PkeskBytes::MlKem1024X448 {
++                ecdh_ciphertext: ephemeral,
++                sym_alg,
++                session_key,
++                ml_kem_ciphertext,
++            } => {
++                writer.write_all(ephemeral.as_bytes())?;
++                writer.write_all(&ml_kem_ciphertext[..])?;
++
++                // Unlike the other public-key algorithms, in the case of a v3 PKESK packet,
++                // the symmetric algorithm ID is not encrypted [for X448].
++                //
++                // https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-fields-for-
++                if let Some(sym_alg) = sym_alg {
++                    // len: algo octet + session_key len
++                    writer.write_u8((session_key.len() + 1).try_into()?)?;
++
++                    writer.write_u8((*sym_alg).into())?;
++                } else {
++                    // len: esk len
++                    writer.write_u8(session_key.len().try_into()?)?;
++
++                    // For v6 PKESK, sym_alg is None, and the algorithm is not written here
++                }
++
++                writer.write_all(session_key)?; // encrypted session key
++            }
+             PkeskBytes::X448 {
+                 ephemeral,
+                 sym_alg,
+@@ -259,6 +417,52 @@ impl Serialize for PkeskBytes {
+                 }
+                 sum += session_key.len(); // encrypted session key
+             }
++            PkeskBytes::MlKem768X25519 {
++                ecdh_ciphertext: ephemeral,
++                sym_alg,
++                session_key,
++                ml_kem_ciphertext,
++            } => {
++                sum += ephemeral.len();
++                sum += ml_kem_ciphertext.len();
++
++                // Unlike the other public-key algorithms, in the case of a v3 PKESK packet,
++                // the symmetric algorithm ID is not encrypted [for X25519].
++                //
++                // https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-fields-for-
++                if sym_alg.is_some() {
++                    // len: algo octet + session_key len
++                    sum += 1 + 1;
++                } else {
++                    // len: esk len
++                    sum += 1;
++                    // For v6 PKESK, sym_alg is None, and the algorithm is not written here
++                }
++                sum += session_key.len(); // encrypted session key
++            }
++            PkeskBytes::MlKem1024X448 {
++                ecdh_ciphertext: ephemeral,
++                sym_alg,
++                session_key,
++                ml_kem_ciphertext,
++            } => {
++                sum += ephemeral.as_bytes().len();
++                sum += ml_kem_ciphertext.len();
++
++                // Unlike the other public-key algorithms, in the case of a v3 PKESK packet,
++                // the symmetric algorithm ID is not encrypted [for X448].
++                //
++                // https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-fields-for-
++                if sym_alg.is_some() {
++                    // len: algo octet + session_key len
++                    sum += 1 + 1;
++                } else {
++                    // len: esk len
++                    sum += 1;
++                    // For v6 PKESK, sym_alg is None, and the algorithm is not written here
++                }
++                sum += session_key.len(); // encrypted session key
++            }
+             PkeskBytes::X448 {
+                 ephemeral,
+                 sym_alg,

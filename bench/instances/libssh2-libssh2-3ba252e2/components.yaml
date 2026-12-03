@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../../schemas/components.schema.json
+components:
+  - id: keygen
+    role: keygen
+    description: >-
+      The client's ML-KEM key generation with the OpenSSL backend: `_libssh2_mlkem_new` in
+      `src/openssl.c`, which the hybrid key exchange calls to make the client's key pair for
+      ML-KEM-512, -768 and -1024. The public key it returns is sent to the server, and the private
+      key must decapsulate what the server encapsulates to it; an unsupported parameter set is
+      refused.
+    hole_patch_path: holes/keygen.patch
+  - id: decaps
+    role: decaps
+    description: >-
+      The client's ML-KEM decapsulation with the OpenSSL backend: `_libssh2_mlkem_get_sk` in
+      `src/openssl.c`, which the hybrid key exchange calls with the client's private key and the
+      server's ciphertext for ML-KEM-512, -768 and -1024. It returns the 32-byte shared secret, a
+      tampered ciphertext yields a different secret rather than an error, and an unsupported
+      parameter set is refused.
+    hole_patch_path: holes/decaps.patch

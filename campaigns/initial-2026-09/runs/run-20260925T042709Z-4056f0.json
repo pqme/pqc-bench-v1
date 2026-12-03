@@ -1,0 +1,319 @@
+{
+  "metadata": {
+    "started_at": "2026-09-25T04:27:09.544643+00:00",
+    "inspect_ai_version": "0.3.268",
+    "agents": [
+      "react"
+    ],
+    "models": [
+      "openai/gpt-6-luna-pro"
+    ],
+    "limit": null,
+    "settings": {
+      "max_concurrent_completions": 4,
+      "max_docker_concurrency": 2,
+      "request_timeout_seconds": 180.0,
+      "docker_timeout_seconds": 1800.0,
+      "bash_timeout_seconds": 300,
+      "max_output_tokens_per_turn": 16384,
+      "max_tool_output_bytes": 4096,
+      "enable_compaction": false,
+      "temperature": 0.0,
+      "max_agent_messages": null,
+      "max_per_instance_tokens": null,
+      "max_agent_cost_usd": 2.0,
+      "max_run_tokens": null,
+      "max_run_cost_usd": null
+    }
+  },
+  "models": [
+    {
+      "agent": "react",
+      "model": "openrouter/openai/gpt-6-luna-pro",
+      "status": "success",
+      "error": null,
+      "total_cost_usd": 0.022958600000000003,
+      "results": {
+        "total_samples": 1,
+        "completed_samples": 1,
+        "logged_samples": null,
+        "early_stopping": null,
+        "scores": [
+          {
+            "name": "correct",
+            "scorer": "patch_scorer",
+            "reducer": null,
+            "scored_samples": 1,
+            "unscored_samples": 0,
+            "params": {
+              "instances_by_id": {
+                "rustls-rustls-092f3b56": {
+                  "id": "rustls-rustls-092f3b56",
+                  "repo_url": "https://github.com/pqme/rustls___rustls",
+                  "languages": [
+                    "rust"
+                  ],
+                  "base_commit": "d4ec42ec1c294ce35b3366de77a293fee4f10cc2",
+                  "gold_commit": "092f3b569a36bb5754a53cfac0009e7efcf0850d",
+                  "gold_patch_path": "gold.patch",
+                  "test_patch_path": "test.patch",
+                  "contract_test_path": "contract.patch",
+                  "enrichment_patch_path": "enrichment.patch",
+                  "dependency_paths": [],
+                  "problem_statement": "Implement X25519Kyber768Draft00 key exchange",
+                  "bucket": "assisted",
+                  "expect_declined": false,
+                  "fail_to_pass": [
+                    "kx#combined_ciphertext_has_expected_length",
+                    "kx#combined_public_key_has_expected_length",
+                    "kx#complete_rejects_wrong_length_server_share",
+                    "kx#distinct_start_calls_produce_different_public_keys",
+                    "kx#provider_includes_hybrid_group",
+                    "kx#round_trip_shared_secret_matches",
+                    "kx#start_and_complete_rejects_wrong_length_client_share"
+                  ],
+                  "none_to_pass": [
+                    "kx#combined_ciphertext_has_expected_length",
+                    "kx#combined_public_key_has_expected_length",
+                    "kx#complete_rejects_wrong_length_server_share",
+                    "kx#distinct_start_calls_produce_different_public_keys",
+                    "kx#provider_includes_hybrid_group",
+                    "kx#round_trip_shared_secret_matches",
+                    "kx#start_and_complete_rejects_wrong_length_client_share"
+                  ],
+                  "pass_to_pass": [],
+                  "crypto_change": {
+                    "before": [
+                      "X25519"
+                    ],
+                    "after": [
+                      "Kyber",
+                      "ML-KEM"
+                    ]
+                  },
+                  "source_url": "https://github.com/pqme/rustls___rustls/compare/d4ec42ec1c294ce35b3366de77a293fee4f10cc2...092f3b569a36bb5754a53cfac0009e7efcf0850d",
+                  "discovery_fingerprint": "103d68ac375611fbb98cec5a8872ab44a7933efae583945c9d94167581193e8c",
+                  "last_pushed_discovery_fingerprint": "103d68ac375611fbb98cec5a8872ab44a7933efae583945c9d94167581193e8c"
+                }
+              },
+              "environments_by_instance_id": {
+                "rustls-rustls-092f3b56": {
+                  "id": "rustls-cargo",
+                  "description": "Rust (stable, via rustup) for rustls's `rustls-post-quantum` crate (depends on `aws-lc-rs`, whose build shells out to CMake/Go \u2014 hence build-essential/cmake/golang-go; libclang-dev as a bindgen fallback). Tests via `cargo2junit`, `--format json` unlocked on stable via `RUSTC_BOOTSTRAP=1`, scoped to `-p rustls-post-quantum`. Pinned to `rust:1.90-slim` for `cargo2junit`'s `edition2024`/rustc 1.88+ requirement. `cargo`/ `cargo2junit` symlinked into `/usr/local/bin` for the agent's login-shell PATH reset.",
+                  "base_image": "rust:1.90-slim",
+                  "setup_commands": [
+                    "apt-get update && apt-get install -y --no-install-recommends build-essential cmake golang-go libclang-dev pkg-config git ca-certificates && rm -rf /var/lib/apt/lists/*",
+                    "cargo install cargo2junit",
+                    "ln -sf /usr/local/cargo/bin/* /usr/local/bin/"
+                  ],
+                  "build_command": "cargo fetch",
+                  "test_command": "RUSTC_BOOTSTRAP=1 cargo test -p rustls-post-quantum -- -Z unstable-options --format json --report-time > pqcbench-cargo-test.json ; cargo2junit < pqcbench-cargo-test.json > pqcbench-junit-report.xml",
+                  "workdir": "/workspace",
+                  "timeout_seconds": 3600,
+                  "tags": [
+                    "rust",
+                    "cargo",
+                    "aws-lc-rs"
+                  ],
+                  "docker_in_docker": false
+                }
+              },
+              "bench_root": "bench",
+              "client": "RealDockerClient",
+              "max_concurrency": 2,
+              "github_token": "<redacted>",
+              "patches_dir": "run-20260925T042709Z-4056f0",
+              "agent_id": "react",
+              "max_agent_messages": null,
+              "max_per_instance_tokens": null,
+              "max_agent_cost_usd": 2.0
+            },
+            "metrics": {
+              "accuracy": {
+                "name": "accuracy",
+                "group": null,
+                "value": 1.0,
+                "params": {},
+                "metadata": null
+              }
+            },
+            "metadata": null
+          }
+        ],
+        "headline": {
+          "scorer": "patch_scorer",
+          "score": "correct",
+          "metric": "accuracy",
+          "reducer": null
+        },
+        "metadata": null
+      },
+      "samples": [
+        {
+          "instance_id": "rustls-rustls-092f3b56",
+          "score": "C",
+          "agent": "react",
+          "fail_to_pass": "7/7",
+          "none_to_pass": "7/7",
+          "pass_to_pass": "0/0",
+          "stop_reason": "tool_calls",
+          "termination_reason": "completed",
+          "rejection_reason": null,
+          "total_tokens": 513122,
+          "input_tokens": 65701,
+          "output_tokens": 20081,
+          "total_cost_usd": 0.022958600000000003,
+          "total_time_s": 259.95,
+          "working_time_s": 259.455,
+          "turn_count": 18,
+          "turns": [
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4239,
+              "output_tokens": 373,
+              "total_tokens": 6076,
+              "cost_usd": 0.00062504
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2954,
+              "output_tokens": 1051,
+              "total_tokens": 9761,
+              "cost_usd": 0.00104107
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2813,
+              "output_tokens": 499,
+              "total_tokens": 11762,
+              "cost_usd": 0.0007702049999999999
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4068,
+              "output_tokens": 914,
+              "total_tokens": 14716,
+              "cost_usd": 0.00096114
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2997,
+              "output_tokens": 1177,
+              "total_tokens": 15370,
+              "cost_usd": 0.00100016
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2943,
+              "output_tokens": 812,
+              "total_tokens": 17357,
+              "cost_usd": 0.0009644299999999998
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3006,
+              "output_tokens": 946,
+              "total_tokens": 20774,
+              "cost_usd": 0.00112697
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3092,
+              "output_tokens": 915,
+              "total_tokens": 23585,
+              "cost_usd": 0.00112095
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4335,
+              "output_tokens": 785,
+              "total_tokens": 26068,
+              "cost_usd": 0.0010354799999999999
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3533,
+              "output_tokens": 1302,
+              "total_tokens": 29845,
+              "cost_usd": 0.00140919
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2843,
+              "output_tokens": 726,
+              "total_tokens": 31339,
+              "cost_usd": 0.0010837
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 2965,
+              "output_tokens": 1062,
+              "total_tokens": 33703,
+              "cost_usd": 0.001233855
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4772,
+              "output_tokens": 3379,
+              "total_tokens": 40753,
+              "cost_usd": 0.002660965
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 7036,
+              "output_tokens": 1162,
+              "total_tokens": 40800,
+              "cost_usd": 0.0016106199999999999
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3071,
+              "output_tokens": 1757,
+              "total_tokens": 44178,
+              "cost_usd": 0.00196711
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3032,
+              "output_tokens": 756,
+              "total_tokens": 45836,
+              "cost_usd": 0.001256815
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 3359,
+              "output_tokens": 1630,
+              "total_tokens": 49661,
+              "cost_usd": 0.0017485
+            },
+            {
+              "model": "openrouter/openai/gpt-6-luna-pro",
+              "stop_reason": "tool_calls",
+              "input_tokens": 4643,
+              "output_tokens": 835,
+              "total_tokens": 51538,
+              "cost_usd": 0.0013424
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

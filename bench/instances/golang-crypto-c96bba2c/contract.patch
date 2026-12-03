@@ -1,0 +1,21 @@
+diff --git a/ssh/contract_test.go b/ssh/contract_test.go
+new file mode 100644
+index 0000000..62dccde
+--- /dev/null
++++ b/ssh/contract_test.go
+@@ -0,0 +1,15 @@
++package ssh_test
++
++import (
++	"testing"
++
++	"golang.org/x/crypto/ssh"
++)
++
++func TestMLKEM768X25519SHA256Contract(t *testing.T) {
++	config := &ssh.ClientConfig{}
++	config.SetDefaults()
++	if config.KeyExchanges[0] != "mlkem768x25519-sha256" {
++		t.Fatalf("got %q", config.KeyExchanges[0])
++	}
++}

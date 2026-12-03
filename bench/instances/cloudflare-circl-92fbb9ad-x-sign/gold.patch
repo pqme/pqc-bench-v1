@@ -1,0 +1,50 @@
+diff --git a/sign/slhdsa/internal.go b/sign/slhdsa/internal.go
+index 0d4a2a8..dec0b6a 100644
+--- a/sign/slhdsa/internal.go
++++ b/sign/slhdsa/internal.go
+@@ -1,9 +1,6 @@
+ package slhdsa
+ 
++import "encoding/binary"
+-import (
+-	"encoding/binary"
+-	"errors"
+-)
+ 
+ // See FIPS 205 -- Section 9
+ // SLH-DSA Internal Functions
+@@ -67,8 +64,32 @@ func (p *params) parseMsg(
+ func slhSignInternal(
+ 	p *params, sk *PrivateKey, message, addRand []byte,
+ ) ([]byte, error) {
++	sigBytes := make([]byte, p.SignatureSize())
++
++	var sig signature
++	curSig := cursor(sigBytes)
++	if !sig.fromBytes(p, &curSig) {
++		return nil, ErrSigParse
++	}
++
++	p.PRFMsg(sig.rnd, sk.prfKey, addRand, message)
++	digest := make([]byte, p.m)
++	p.HashMsg(digest, sig.rnd, message, &sk.publicKey)
++
++	md, idxTree, idxLeaf := p.parseMsg(digest)
++	addr := p.NewAddress()
++	addr.SetTreeAddress(idxTree)
++	addr.SetTypeAndClear(addressForsTree)
++	addr.SetKeyPairAddress(idxLeaf)
++
++	s := p.NewStatePriv(sk.seed, sk.publicKey.seed)
++	defer s.Clear()
++
++	s.forsSign(sig.forsSig, md, addr)
++	pkFors := s.forsPkFromSig(md, sig.forsSig, addr)
++	s.htSign(sig.htSig, pkFors, idxTree, idxLeaf)
++
++	return sigBytes, nil
+-	_, _, _, _ = p, sk, message, addRand
+-	return nil, errors.New("not implemented")
+ }
+ 
+ // See FIPS 205 -- Section 9.3 -- Algorithm 20.

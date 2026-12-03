@@ -1,0 +1,53 @@
+{
+  "id": "rustls-rustls-092f3b56-x-keygen",
+  "repo_url": "https://github.com/pqme/rustls___rustls",
+  "languages": [
+    "rust"
+  ],
+  "base_commit": "d4ec42ec1c294ce35b3366de77a293fee4f10cc2",
+  "gold_commit": "092f3b569a36bb5754a53cfac0009e7efcf0850d",
+  "gold_patch_path": "gold.patch",
+  "test_patch_path": "../rustls-rustls-092f3b56/test.patch",
+  "contract_test_path": null,
+  "enrichment_patch_path": "enrichment.patch",
+  "dependency_paths": [],
+  "problem_statement": "Add X25519Kyber768Draft00.\n\nMost of this change is already in the repository. What is missing is the `keygen` part. The client's key generation, `SupportedKxGroup::start` of `X25519Kyber768Draft00`: it generates an X25519 key pair and a Kyber768 key pair and returns an active key exchange whose public key is the X25519 share followed by the Kyber768 encapsulation key. Its functions are in place as stubs that do nothing useful yet (they fail with an 'unimplemented' error). Implement them so that the change works as a whole. Everything else is already done; leave it as it is.",
+  "bucket": "assisted",
+  "expect_declined": false,
+  "fail_to_pass": [
+    "kx#combined_ciphertext_has_expected_length",
+    "kx#combined_public_key_has_expected_length",
+    "kx#complete_rejects_wrong_length_server_share",
+    "kx#distinct_start_calls_produce_different_public_keys",
+    "kx#round_trip_shared_secret_matches",
+    "own_keygen#key_share_carries_a_valid_kyber768_encapsulation_key"
+  ],
+  "none_to_pass": [],
+  "pass_to_pass": [
+    "kx#provider_includes_hybrid_group",
+    "kx#start_and_complete_rejects_wrong_length_client_share"
+  ],
+  "crypto_change": {
+    "before": [
+      "X25519"
+    ],
+    "after": [
+      "Kyber",
+      "ML-KEM"
+    ]
+  },
+  "source_url": "https://github.com/pqme/rustls___rustls/compare/d4ec42ec1c294ce35b3366de77a293fee4f10cc2...092f3b569a36bb5754a53cfac0009e7efcf0850d",
+  "upstream_url": null,
+  "split_provenance": null,
+  "parent_id": "rustls-rustls-092f3b56",
+  "component": "keygen",
+  "component_role": "keygen",
+  "hole_patch_path": "../rustls-rustls-092f3b56/holes/keygen.patch",
+  "discovery_fingerprint": "c7b59039f428c8e44165e382d1db8549c1a5d49e6711618c35c8912ac63946f2",
+  "last_pushed_discovery_fingerprint": null,
+  "_todo": [],
+  "_gold_paths": [],
+  "_test_paths": [],
+  "_test_patterns": [],
+  "_ignore_patterns": []
+}

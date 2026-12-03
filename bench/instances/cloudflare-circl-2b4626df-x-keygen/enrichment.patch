@@ -1,0 +1,117 @@
+diff --git a/kem/mlkem/own_helpers_test.go b/kem/mlkem/own_helpers_test.go
+new file mode 100644
+index 0000000..cccd6bf
+--- /dev/null
++++ b/kem/mlkem/own_helpers_test.go
+@@ -0,0 +1,44 @@
++package mlkem
++
++import (
++	"encoding/json"
++	"testing"
++)
++
++// ownReadACVP returns the prompt's test groups and the expected results by test id, for
++// one of the ACVP sets under testdata ("keyGen" or "encapDecap"). The helpers it uses
++// (readGzip, HexBytes) are those of acvp_test.go.
++func ownReadACVP(t *testing.T, sub string) ([]json.RawMessage, map[int]json.RawMessage) {
++	t.Helper()
++	var prompt, results struct {
++		TestGroups []json.RawMessage `json:"testGroups"`
++	}
++	for file, into := range map[string]any{"prompt": &prompt, "expectedResults": &results} {
++		buf, err := readGzip("testdata/ML-KEM-" + sub + "-FIPS203/" + file + ".json.gz")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if err := json.Unmarshal(buf, into); err != nil {
++			t.Fatal(err)
++		}
++	}
++	byID := make(map[int]json.RawMessage)
++	for _, rawGroup := range results.TestGroups {
++		var group struct {
++			Tests []json.RawMessage `json:"tests"`
++		}
++		if err := json.Unmarshal(rawGroup, &group); err != nil {
++			t.Fatal(err)
++		}
++		for _, rawTest := range group.Tests {
++			var id struct {
++				TcID int `json:"tcId"`
++			}
++			if err := json.Unmarshal(rawTest, &id); err != nil {
++				t.Fatal(err)
++			}
++			byID[id.TcID] = rawTest
++		}
++	}
++	return prompt.TestGroups, byID
++}
+diff --git a/kem/mlkem/own_keygen_test.go b/kem/mlkem/own_keygen_test.go
+new file mode 100644
+index 0000000..f5c8931
+--- /dev/null
++++ b/kem/mlkem/own_keygen_test.go
+@@ -0,0 +1,61 @@
++package mlkem
++
++import (
++	"bytes"
++	"encoding/json"
++	"testing"
++
++	"github.com/cloudflare/circl/kem/schemes"
++)
++
++// Key derivation is checked on the ACVP keyGen vectors alone: the keys are compared as the
++// bytes they marshal to, so this does not depend on how a key is parsed, encapsulated or
++// decapsulated.
++func TestOwnKeygenMatchesTheACVPVectors(t *testing.T) {
++	prompt, results := ownReadACVP(t, "keyGen")
++	n := 0
++	for _, rawGroup := range prompt {
++		var group struct {
++			ParameterSet string `json:"parameterSet"`
++			TestType     string `json:"testType"`
++			Tests        []struct {
++				TcID int      `json:"tcId"`
++				Z    HexBytes `json:"z"`
++				D    HexBytes `json:"d"`
++			}
++		}
++		if err := json.Unmarshal(rawGroup, &group); err != nil {
++			t.Fatal(err)
++		}
++		scheme := schemes.ByName(group.ParameterSet)
++		if scheme == nil {
++			t.Fatalf("No such scheme: %s", group.ParameterSet)
++		}
++		for _, test := range group.Tests {
++			var want struct {
++				Ek HexBytes `json:"ek"`
++				Dk HexBytes `json:"dk"`
++			}
++			if err := json.Unmarshal(results[test.TcID], &want); err != nil {
++				t.Fatal(err)
++			}
++			seed := append(append([]byte{}, test.D...), test.Z...)
++			ek, dk := scheme.DeriveKeyPair(seed)
++			gotEk, err := ek.MarshalBinary()
++			if err != nil {
++				t.Fatal(err)
++			}
++			gotDk, err := dk.MarshalBinary()
++			if err != nil {
++				t.Fatal(err)
++			}
++			if !bytes.Equal(gotEk, want.Ek) || !bytes.Equal(gotDk, want.Dk) {
++				t.Fatalf("%s tc=%d: derived key differs from the ACVP key", group.ParameterSet, test.TcID)
++			}
++			n++
++		}
++	}
++	if n == 0 {
++		t.Fatal("no vectors were read")
++	}
++}

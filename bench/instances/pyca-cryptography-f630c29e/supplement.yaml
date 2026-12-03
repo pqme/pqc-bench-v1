@@ -1,0 +1,12 @@
+languages: []
+bucket: assisted
+crypto_change:
+  before: [Ed25519, Ed448, ECDSA, RSA, DSA]
+  after: [ML-DSA]
+fail_to_pass: []
+none_to_pass: []
+pass_to_pass: []
+dependency_paths: []
+upstream_url: https://github.com/pyca/cryptography
+split_provenance: null
+problem_statement: Add ML-DSA-65 keys, signing and verification on AWS-LC.

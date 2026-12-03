@@ -1,0 +1,38 @@
+diff --git a/tests/post-quantum-own-sign.test.ts b/tests/post-quantum-own-sign.test.ts
+new file mode 100644
+index 0000000..9eab8a8
+--- /dev/null
++++ b/tests/post-quantum-own-sign.test.ts
+@@ -0,0 +1,32 @@
++import { expect } from "chai";
++import "mocha";
++import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
++import { falcon512 } from "@noble/post-quantum/falcon.js";
++import { randomBytes } from "crypto";
++import { ActiveCrypto } from "../packages/crypto/src";
++
++// A signature from KeyPair.sign is checked with the library's own verifier, so these
++// tests do not depend on KeyPair's verify. The key is loaded from library-made bytes.
++const ALGOS: { [t: string]: any } = { "ml-dsa-65": ml_dsa65, "falcon-512": falcon512 };
++
++describe("own: post-quantum signing", () => {
++  for (const type of Object.keys(ALGOS)) {
++    const algo = ALGOS[type];
++    const keys = algo.keygen(new Uint8Array(randomBytes(algo.lengths.seed)));
++    const prv = Buffer.from(keys.secretKey).toString("base64");
++
++    it(`${type} the signature verifies under the library`, () => {
++      const kp = new ActiveCrypto.KeyPair(type, prv);
++      const sig = kp.sign("own sign check");
++      const msg = new Uint8Array(Buffer.from("own sign check", "utf8"));
++      expect(algo.verify(new Uint8Array(Buffer.from(sig, "base64")), msg, keys.publicKey)).to.equal(true);
++    });
++
++    it(`${type} the signature does not verify for other data`, () => {
++      const kp = new ActiveCrypto.KeyPair(type, prv);
++      const sig = kp.sign("own sign check");
++      const other = new Uint8Array(Buffer.from("something else", "utf8"));
++      expect(algo.verify(new Uint8Array(Buffer.from(sig, "base64")), other, keys.publicKey)).to.equal(false);
++    });
++  }
++});

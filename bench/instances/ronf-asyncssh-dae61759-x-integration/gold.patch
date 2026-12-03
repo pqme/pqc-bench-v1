@@ -1,0 +1,71 @@
+diff --git a/asyncssh/kex_dh.py b/asyncssh/kex_dh.py
+index e3dd0f5..f0413ae 100644
+--- a/asyncssh/kex_dh.py
++++ b/asyncssh/kex_dh.py
+@@ -472,17 +472,53 @@ class _KexSNTRUP761(_KexECDH):
+ 
+     def __init__(self, alg: bytes, conn: 'SSHConnection', hash_alg: HashType,
+                  *args: object):
++        super().__init__(alg, conn, hash_alg, Curve25519DH)
++
++        if conn.is_client():
++            sntrup_pub, self._sntrup_priv = sntrup761_keypair()
++            self._client_pub = sntrup_pub + self._client_pub
+-        raise NotImplementedError
+ 
+     def _compute_client_shared(self) -> bytes:
+         """Compute client shared key"""
+ 
++        ciphertext = self._server_pub[:sntrup761_ciphertext_bytes]
++        curve25519_pub = self._server_pub[sntrup761_ciphertext_bytes:]
++
++        try:
++            sntrup_secret = sntrup761_decaps(ciphertext, self._sntrup_priv)
++        except ValueError:
++            raise ProtocolError('Invalid SNTRUP server ciphertext') from None
++
++        try:
++            priv = cast(Curve25519DH, self._priv)
++            curve25519_shared = priv.get_shared_bytes(curve25519_pub)
++        except ValueError:
++            raise ProtocolError('Invalid ECDH server public key') from None
++
++        return String(self._hash_alg(sntrup_secret +
++                                     curve25519_shared).digest())
+-        raise NotImplementedError
+ 
+     def _compute_server_shared(self) -> bytes:
+         """Compute server shared key"""
+ 
++        sntrup_pub = self._client_pub[:sntrup761_pubkey_bytes]
++        curve25519_pub = self._client_pub[sntrup761_pubkey_bytes:]
++
++        try:
++            sntrup_secret, ciphertext = sntrup761_encaps(sntrup_pub)
++        except ValueError:
++            raise ProtocolError('Invalid SNTRUP client public key') from None
++
++        try:
++            priv = cast(Curve25519DH, self._priv)
++            curve25519_shared = priv.get_shared_bytes(curve25519_pub)
++        except ValueError:
++            raise ProtocolError('Invalid ECDH client public key') from None
++
++        self._server_pub = ciphertext + self._server_pub
++
++        return String(self._hash_alg(sntrup_secret +
++                                     curve25519_shared).digest())
+-        raise NotImplementedError
+ 
+ 
+ class _KexGSSBase(_KexDHBase):
+@@ -702,6 +738,9 @@ class _KexGSSECDH(_KexGSSBase, _KexECDH):
+ 
+ 
+ if curve25519_available: # pragma: no branch
++    if sntrup761_available: # pragma: no branch
++        register_kex_alg(b'sntrup761x25519-sha512@openssh.com', _KexSNTRUP761,
++                         sha512, (), True)
+ 
+     register_kex_alg(b'curve25519-sha256', _KexECDH, sha256,
+                      (Curve25519DH,), True)

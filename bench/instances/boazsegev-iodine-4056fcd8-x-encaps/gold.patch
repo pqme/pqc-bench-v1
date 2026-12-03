@@ -1,0 +1,32 @@
+diff --git a/ext/iodine/iodine_crypto.h b/ext/iodine/iodine_crypto.h
+index f10548d..63fa322 100644
+--- a/ext/iodine/iodine_crypto.h
++++ b/ext/iodine/iodine_crypto.h
+@@ -1061,11 +1061,23 @@ FIO_SFUNC VALUE iodine_crypto_x25519mlkem768_keypair(VALUE self) {
+ FIO_SFUNC VALUE iodine_crypto_x25519mlkem768_encapsulate(int argc,
+                                                          VALUE *argv,
+                                                          VALUE self) {
++  fio_buf_info_s pk = FIO_BUF_INFO0;
++  iodine_rb2c_arg(argc, argv, IODINE_ARG_BUF(pk, 0, "public_key", 1));
++
++  if (pk.len != 1216)
++    rb_raise(rb_eArgError, "public_key must be 1216 bytes (got %zu)", pk.len);
++
++  uint8_t ct[1120], ss[64];
++  int result = fio_x25519mlkem768_encaps(ct, ss, (const uint8_t *)pk.buf);
++  if (result != 0)
++    rb_raise(rb_eRuntimeError, "Encapsulation failed");
++
++  VALUE ciphertext = rb_str_new((const char *)ct, 1120);
++  VALUE shared_secret = rb_str_new((const char *)ss, 64);
++  /* Clear shared secret from stack */
++  fio_memset(ss, 0, 64);
++  return rb_ary_new_from_args(2, ciphertext, shared_secret);
+-  (void)argc;
+-  (void)argv;
+   (void)self;
+-  rb_raise(rb_eNotImpError, "not implemented");
+-  return Qnil;
+ }
+ 
+ /**

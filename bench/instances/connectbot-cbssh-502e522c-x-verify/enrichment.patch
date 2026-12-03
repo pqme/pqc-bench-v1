@@ -1,0 +1,54 @@
+diff --git a/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/PqcbenchMldsaVerifyTest.kt b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/PqcbenchMldsaVerifyTest.kt
+new file mode 100644
+index 0000000..c3268ee
+--- /dev/null
++++ b/sshlib/src/test/kotlin/org/connectbot/sshlib/crypto/PqcbenchMldsaVerifyTest.kt
+@@ -0,0 +1,48 @@
++/*
++ * ConnectBot SSH Library
++ * Copyright 2026 Kenny Root
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package org.connectbot.sshlib.crypto
++
++import org.connectbot.sshlib.SshSigning
++import org.junit.jupiter.api.parallel.ResourceLock
++import org.junit.jupiter.params.ParameterizedTest
++import org.junit.jupiter.params.provider.EnumSource
++import java.security.KeyPairGenerator
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
++
++/** Verification alone: the signature is produced by the provider directly, not through SshSigning. */
++@ResourceLock("JCA_PROVIDERS")
++internal class PqcbenchMldsaVerifyTest {
++    private val message = "SSH ML-DSA verification only".toByteArray()
++
++    @ParameterizedTest
++    @EnumSource(MldsaAlgorithm::class)
++    fun `provider signature verifies and tampering is rejected`(parameter: MldsaAlgorithm) = withMldsaTestProvider { provider ->
++        val pair = KeyPairGenerator.getInstance(parameter.jcaName, provider).generateKeyPair()
++        val key = SshSigning.encodePublicKey(pair)
++        val signer = parameter.signer(pair.private)
++        signer.update(message)
++        val blob = encodeSshString(parameter.sshName.toByteArray()) + encodeSshString(signer.sign())
++        assertTrue(SignatureVerifier.verify(key.publicKeyBlob, blob, message, parameter.sshName))
++        assertFalse(SignatureVerifier.verify(key.publicKeyBlob, blob, message + 1, parameter.sshName))
++        assertFalse(SignatureVerifier.verify(key.publicKeyBlob + 0, blob, message, parameter.sshName))
++        assertFalse(SignatureVerifier.verify(key.publicKeyBlob, blob + 0, message, parameter.sshName))
++        val flipped = blob.copyOf().apply { this[size - 5] = (this[size - 5].toInt() xor 1).toByte() }
++        assertFalse(SignatureVerifier.verify(key.publicKeyBlob, flipped, message, parameter.sshName))
++    }
++}

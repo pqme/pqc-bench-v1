@@ -1,0 +1,49 @@
+diff --git a/tests/pqcbench_slhdsa_verify.rs b/tests/pqcbench_slhdsa_verify.rs
+new file mode 100644
+index 0000000..1788fde
+--- /dev/null
++++ b/tests/pqcbench_slhdsa_verify.rs
+@@ -0,0 +1,43 @@
++//! Verification with the SLH-DSA-SHAKE signature algorithms: signatures are made with the
++//! `slh-dsa` crate called directly.
++#![cfg(feature = "draft-pqc")]
++
++use pgp::crypto::{hash::HashAlgorithm, slh_dsa_shake128f, slh_dsa_shake128s, slh_dsa_shake256s};
++use rand::SeedableRng;
++use rand_chacha::ChaCha8Rng;
++use signature::{Keypair, Signer};
++
++const DIGEST: [u8; 32] = [8u8; 32];
++
++macro_rules! verify_tests {
++    ($name:ident, $module:ident, $shake:ident) => {
++        mod $name {
++            use super::*;
++
++            #[test]
++            fn verifies_independent_signature() {
++                let mut rng = ChaCha8Rng::seed_from_u64(5);
++                let key = slh_dsa::SigningKey::<slh_dsa::$shake>::new(&mut rng);
++                let public = key.verifying_key();
++                let sig = key.sign(&DIGEST).to_bytes().to_vec();
++                let check = |hash, digest: &[u8], sig: &[u8]| {
++                    $module::verify(&public, hash, digest, sig)
++                };
++
++                check(HashAlgorithm::Sha256, &DIGEST, &sig).unwrap();
++
++                // a modified signature, a short one, another digest, a weak hash
++                let mut bad = sig.clone();
++                bad[10] ^= 1;
++                assert!(check(HashAlgorithm::Sha256, &DIGEST, &bad).is_err());
++                assert!(check(HashAlgorithm::Sha256, &DIGEST, &sig[..sig.len() - 1]).is_err());
++                assert!(check(HashAlgorithm::Sha256, &[0u8; 32], &sig).is_err());
++                assert!(check(HashAlgorithm::Sha1, &DIGEST, &sig).is_err());
++            }
++        }
++    };
++}
++
++verify_tests!(shake128f, slh_dsa_shake128f, Shake128f);
++verify_tests!(shake128s, slh_dsa_shake128s, Shake128s);
++verify_tests!(shake256s, slh_dsa_shake256s, Shake256s);

@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../schemas/campaign.schema.json
+description: 'First full pass, Sept 23-25 2026 (migrated from results-collected/): react agent, $2/instance.'
+instances:
+- apache-mina-sshd-4f2ccf88
+- cisco-mlspp-c3d640ce
+- golang-crypto-c96bba2c
+- keycloak-df76eea1
+- mwiede-jsch-db4bf8bb
+- ngchain-ngchain-js-8cf74468
+- pyca-cryptography-437507d1
+- ronf-asyncssh-dae61759
+- rustls-rustls-092f3b56
+- skycoin-skywire-ca6940e6
+agents:
+- react
+models:
+- z-ai/glm-5.3-flash
+- google/gemini-3.8-flash
+- deepseek/deepseek-v4.1-flash
+- openai/gpt-6-luna-pro
+trials: 1
+settings:
+  temperature: 0.0
+  max_output_tokens_per_turn: 16384
+  max_tool_output_bytes: 4096
+  bash_timeout_seconds: 300
+  enable_compaction: false
+  max_agent_messages: null
+  max_per_instance_tokens: null
+  max_agent_cost_usd: 2.0

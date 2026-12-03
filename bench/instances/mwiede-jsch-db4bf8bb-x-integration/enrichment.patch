@@ -1,0 +1,40 @@
+diff --git a/src/test/java/com/jcraft/jsch/PqcbenchSntrupKexTest.java b/src/test/java/com/jcraft/jsch/PqcbenchSntrupKexTest.java
+new file mode 100644
+index 0000000..d76cc42
+--- /dev/null
++++ b/src/test/java/com/jcraft/jsch/PqcbenchSntrupKexTest.java
+@@ -0,0 +1,34 @@
++package com.jcraft.jsch;
++
++import static org.junit.jupiter.api.Assertions.assertNotNull;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import org.junit.jupiter.api.Test;
++
++public class PqcbenchSntrupKexTest {
++
++  private static final String NAME = "sntrup761x25519-sha512@openssh.com";
++
++  @Test
++  public void testKexIsRegistered() throws Exception {
++    String className = JSch.getConfig(NAME);
++    assertNotNull(className, NAME);
++    KeyExchange kex = Class.forName(className).asSubclass(KeyExchange.class)
++        .getDeclaredConstructor().newInstance();
++    assertNotNull(kex, NAME);
++  }
++
++  @Test
++  public void testKemIsRegistered() throws Exception {
++    String className = JSch.getConfig("sntrup761");
++    assertNotNull(className);
++    assertNotNull(
++        Class.forName(className).asSubclass(KEM.class).getDeclaredConstructor().newInstance());
++  }
++
++  @Test
++  public void testKexIsAvailableForAProposal() throws Exception {
++    Session session = new JSch().getSession("user", "localhost", 22);
++    assertTrue(Session.checkKex(session, JSch.getConfig(NAME)), NAME);
++  }
++}

@@ -1,0 +1,55 @@
+diff --git a/sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java b/sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java
+index 397171a7b..81df2340c 100644
+--- a/sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java
++++ b/sshd-core/src/main/java/org/apache/sshd/common/kex/SNTRUP761.java
+@@ -19,10 +19,13 @@
+ package org.apache.sshd.common.kex;
+ 
+ import java.security.SecureRandom;
++import java.util.Arrays;
+ 
+ import org.apache.sshd.common.util.security.SecurityUtils;
+ import org.bouncycastle.crypto.AsymmetricCipherKeyPair;
++import org.bouncycastle.crypto.SecretWithEncapsulation;
+ import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeKEMExtractor;
++import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeKEMGenerator;
+ import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeKeyGenerationParameters;
+ import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeKeyPairGenerator;
+ import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeParameters;
+@@ -88,23 +91,33 @@ final class SNTRUP761 {
+ 
+     static class Server implements KeyEncapsulationMethod.Server {
+ 
++        private SecretWithEncapsulation value;
++
+         Server() {
+             super();
+         }
+ 
+         @Override
+         public byte[] init(byte[] publicKey) {
++            int pkBytes = SNTRUPrimeParameters.sntrup761.getPublicKeyBytes();
++            if (publicKey.length < pkBytes) {
++                throw new IllegalArgumentException("KEM public key too short: " + publicKey.length);
++            }
++            byte[] pk = Arrays.copyOf(publicKey, pkBytes);
++            SNTRUPrimeKEMGenerator kemGenerator = new SNTRUPrimeKEMGenerator(new SecureRandom());
++            SNTRUPrimePublicKeyParameters params = new SNTRUPrimePublicKeyParameters(SNTRUPrimeParameters.sntrup761, pk);
++            value = kemGenerator.generateEncapsulated(params);
++            return Arrays.copyOfRange(publicKey, pkBytes, publicKey.length);
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+         public byte[] getSecret() {
++            return value.getSecret();
+-            throw new UnsupportedOperationException();
+         }
+ 
+         @Override
+         public byte[] getEncapsulation() {
++            return value.getEncapsulation();
+-            throw new UnsupportedOperationException();
+         }
+ 
+     }

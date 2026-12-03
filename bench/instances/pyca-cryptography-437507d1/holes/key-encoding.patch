@@ -1,0 +1,109 @@
+diff --git a/src/rust/cryptography-key-parsing/src/pkcs8.rs b/src/rust/cryptography-key-parsing/src/pkcs8.rs
+index 965d3c5..37ea257 100644
+--- a/src/rust/cryptography-key-parsing/src/pkcs8.rs
++++ b/src/rust/cryptography-key-parsing/src/pkcs8.rs
+@@ -39,17 +39,12 @@ pub enum MlDsaPrivateKey {
+ }
+ 
+ /// Extract the ML-KEM seed from a private key.
+-///
+-/// AWS-LC's `raw_private_key()` returns the 2400-byte expanded key, not the seed.
+-/// Since AWS-LC 1.72.0, `private_key_to_pkcs8()` produces RFC 9935 seed-format
+-/// PKCS#8 when the key was created from a seed, so we round-trip through that.
+ #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
+ pub fn mlkem_seed_from_pkey(
+     pkey: &openssl::pkey::PKeyRef<openssl::pkey::Private>,
+ ) -> Result<MlKemPrivateKey, openssl::error::ErrorStack> {
+-    let pkcs8_der = pkey.private_key_to_pkcs8()?;
+-    let pki = asn1::parse_single::<PrivateKeyInfo<'_>>(&pkcs8_der).unwrap();
+-    Ok(asn1::parse_single::<MlKemPrivateKey>(pki.private_key).unwrap())
++    let _ = pkey;
++    Err(openssl::error::ErrorStack::get())
+ }
+ 
+ /// Extract the 32-byte ML-DSA seed from a private key.
+@@ -154,16 +149,6 @@ pub fn parse_private_key(data: &[u8]) -> KeyParsingResult<ParsedPrivateKey> {
+             Ok(ParsedPrivateKey::Pkey(pkey))
+         }
+ 
+-        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
+-        AlgorithmParameters::MlKem768 => {
+-            let MlKemPrivateKey::Seed(seed) = asn1::parse_single::<MlKemPrivateKey>(k.private_key)?;
+-            let pkey = cryptography_openssl::mlkem::new_raw_private_key(
+-                cryptography_openssl::mlkem::MlKemVariant::MlKem768,
+-                &seed,
+-            )?;
+-            Ok(ParsedPrivateKey::Pkey(pkey))
+-        }
+-
+         #[cfg(any(CRYPTOGRAPHY_IS_BORINGSSL, CRYPTOGRAPHY_IS_AWSLC))]
+         AlgorithmParameters::MlDsa44 => {
+             let MlDsaPrivateKey::Seed(seed) = asn1::parse_single::<MlDsaPrivateKey>(k.private_key)?;
+@@ -531,16 +516,6 @@ pub fn serialize_private_key(key: &ParsedPrivateKey) -> crate::KeySerializationR
+ 
+                 (params, private_key_der)
+             }
+-            #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
+-            cryptography_openssl::mlkem::PKEY_ID => {
+-                let private_key_der = asn1::write_single(&mlkem_seed_from_pkey(pkey)?)?;
+-                let params = match cryptography_openssl::mlkem::MlKemVariant::from_pkey(pkey) {
+-                    cryptography_openssl::mlkem::MlKemVariant::MlKem768 => {
+-                        AlgorithmParameters::MlKem768
+-                    }
+-                };
+-                (params, private_key_der)
+-            }
+             #[cfg(any(CRYPTOGRAPHY_IS_BORINGSSL, CRYPTOGRAPHY_IS_AWSLC))]
+             id if cryptography_openssl::mldsa::is_mldsa_pkey_type(id) => {
+                 let private_key_der = asn1::write_single(&mldsa_seed_from_pkey(pkey)?)?;
+diff --git a/src/rust/cryptography-key-parsing/src/spki.rs b/src/rust/cryptography-key-parsing/src/spki.rs
+index 3d0b06e..0420338 100644
+--- a/src/rust/cryptography-key-parsing/src/spki.rs
++++ b/src/rust/cryptography-key-parsing/src/spki.rs
+@@ -109,14 +109,6 @@ pub fn parse_public_key(data: &[u8]) -> KeyParsingResult<ParsedPublicKey> {
+ 
+             Ok(ParsedPublicKey::Pkey(openssl::pkey::PKey::from_dh(dh)?))
+         }
+-        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
+-        AlgorithmParameters::MlKem768 => Ok(ParsedPublicKey::Pkey(
+-            cryptography_openssl::mlkem::new_raw_public_key(
+-                cryptography_openssl::mlkem::MlKemVariant::MlKem768,
+-                k.subject_public_key.as_bytes(),
+-            )
+-            .map_err(|_| KeyParsingError::InvalidKey)?,
+-        )),
+         #[cfg(any(CRYPTOGRAPHY_IS_BORINGSSL, CRYPTOGRAPHY_IS_AWSLC))]
+         AlgorithmParameters::MlDsa44 => Ok(ParsedPublicKey::Pkey(
+             cryptography_openssl::mldsa::new_raw_public_key(
+@@ -256,16 +248,6 @@ pub fn serialize_public_key(
+ 
+             (params, pub_key_der)
+         }
+-        #[cfg(CRYPTOGRAPHY_IS_AWSLC)]
+-        cryptography_openssl::mlkem::PKEY_ID => {
+-            let raw_bytes = pkey.raw_public_key()?;
+-            let params = match cryptography_openssl::mlkem::MlKemVariant::from_pkey(pkey) {
+-                cryptography_openssl::mlkem::MlKemVariant::MlKem768 => {
+-                    AlgorithmParameters::MlKem768
+-                }
+-            };
+-            (params, raw_bytes)
+-        }
+         #[cfg(any(CRYPTOGRAPHY_IS_BORINGSSL, CRYPTOGRAPHY_IS_AWSLC))]
+         id if cryptography_openssl::mldsa::is_mldsa_pkey_type(id) => {
+             let raw_bytes = pkey.raw_public_key()?;
+diff --git a/src/rust/src/backend/mlkem.rs b/src/rust/src/backend/mlkem.rs
+index bcbd6d3..e2bcac2 100644
+--- a/src/rust/src/backend/mlkem.rs
++++ b/src/rust/src/backend/mlkem.rs
+@@ -102,9 +102,7 @@ impl MlKem768PrivateKey {
+         format: crate::serialization::PrivateFormat,
+         encryption_algorithm: &pyo3::Bound<'p, pyo3::PyAny>,
+     ) -> CryptographyResult<pyo3::Bound<'p, pyo3::types::PyBytes>> {
+-        // Intercept Raw/Raw/NoEncryption so we return the seed.
+-        // The generic pkey_private_bytes raw path calls raw_private_key()
+-        // which returns the expanded key on AWS-LC, not the seed.
++        // Raw/Raw/NoEncryption is the raw private key.
+         if encoding == crate::serialization::Encoding::Raw
+             && format == crate::serialization::PrivateFormat::Raw
+             && encryption_algorithm.is_instance(&crate::types::NO_ENCRYPTION.get(py)?)?

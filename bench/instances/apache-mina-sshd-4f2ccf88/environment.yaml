@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../../schemas/environment.schema.json
+id: mina-sshd-maven
+description: >-
+  Java 17 + Maven, scoped to mina-sshd's `sshd-core` module (`-pl sshd-core -am`) — an
+  unscoped `mvn test` compiles all 15 reactor modules at once, inflating `none_to_pass`
+  with unrelated tests when `sshd-core` fails to compile at `base_commit`.
+  Tests are scoped to the key-exchange classes (`common.kex.**`, `client.kex`,
+  `server.kex`). A new test file that doesn't
+  compile at base_commit still fails every selected test, so those count as fail_to_pass.
+  `-Dtest.jce=disable` skips a second, BC-disabled Surefire execution so its results don't
+  nondeterministically merge with the one that matters.
+base_image: maven:3.9-eclipse-temurin-17
+setup_commands:
+  - apt-get update && apt-get install -y --no-install-recommends git python3 && rm -rf /var/lib/apt/lists/*
+build_command: mvn -q -pl sshd-core -am install -DskipTests -Drat.skip=true
+# Same Maven invocation as test_command, but -Dtest matches no test: compiles the tests
+# and resolves Surefire's JUnit provider for the offline test run without running the
+# suite a second time on every scoring.
+warmup_command: >-
+  mvn -q -pl sshd-core test -Dtest.jce=disable -Dsurefire.failIfNoSpecifiedTests=false -Dtest=PqcbenchWarmupNoSuchTest
+test_command: >-
+  mvn -q -pl sshd-core test -Dtest.jce=disable -Dsurefire.failIfNoSpecifiedTests=false
+  -Dtest='org/apache/sshd/common/kex/**/*Test,org/apache/sshd/client/kex/*Test,org/apache/sshd/server/kex/*Test'
+workdir: /workspace
+timeout_seconds: 3600
+tags:
+  - java
+  - maven
+  - mina-sshd

@@ -1,0 +1,83 @@
+diff --git a/asyncssh/kex_dh.py b/asyncssh/kex_dh.py
+index 7d3b237..1f95537 100644
+--- a/asyncssh/kex_dh.py
++++ b/asyncssh/kex_dh.py
+@@ -473,51 +473,17 @@ class _KexHybridECDH(_KexECDH):
+ 
+     def __init__(self, alg: bytes, conn: 'SSHConnection', hash_alg: HashType,
+                  pq_alg_name: bytes, ecdh_class: _ECDHClass, *args: object):
+-        super().__init__(alg, conn, hash_alg, ecdh_class, *args)
+-
+-        self._pq = PQDH(pq_alg_name)
+-
+-        if conn.is_client():
+-            pq_pub, self._pq_priv = self._pq.keypair()
+-            self._client_pub = pq_pub + self._client_pub
++        raise NotImplementedError
+ 
+     def _compute_client_shared(self) -> bytes:
+         """Compute client shared key"""
+ 
+-        pq_ciphertext = self._server_pub[:self._pq.ciphertext_bytes]
+-        ec_pub = self._server_pub[self._pq.ciphertext_bytes:]
+-
+-        try:
+-            pq_secret = self._pq.decaps(pq_ciphertext, self._pq_priv)
+-        except ValueError:
+-            raise ProtocolError('Invalid PQ server ciphertext') from None
+-
+-        try:
+-            ec_shared = self._priv.get_shared_bytes(ec_pub)
+-        except ValueError:
+-            raise ProtocolError('Invalid ECDH server public key') from None
+-
+-        return String(self._hash_alg(pq_secret + ec_shared).digest())
++        raise NotImplementedError
+ 
+     def _compute_server_shared(self) -> bytes:
+         """Compute server shared key"""
+ 
+-        pq_pub = self._client_pub[:self._pq.pubkey_bytes]
+-        ec_pub = self._client_pub[self._pq.pubkey_bytes:]
+-
+-        try:
+-            pq_secret, pq_ciphertext = self._pq.encaps(pq_pub)
+-        except ValueError:
+-            raise ProtocolError('Invalid PQ client public key') from None
+-
+-        try:
+-            ec_shared = self._priv.get_shared_bytes(ec_pub)
+-        except ValueError:
+-            raise ProtocolError('Invalid ECDH client public key') from None
+-
+-        self._server_pub = pq_ciphertext + self._server_pub
+-
+-        return String(self._hash_alg(pq_secret + ec_shared).digest())
++        raise NotImplementedError
+ 
+ 
+ class _KexGSSBase(_KexDHBase):
+@@ -736,23 +702,7 @@ class _KexGSSECDH(_KexGSSBase, _KexECDH):
+     }
+ 
+ 
+-if mlkem_available: # pragma: no branch
+-    if curve25519_available: # pragma: no branch
+-        register_kex_alg(b'mlkem768x25519-sha256', _KexHybridECDH,
+-                         sha256, (b'mlkem768', Curve25519DH), True)
+-
+-    register_kex_alg(b'mlkem768nistp256-sha256', _KexHybridECDH,
+-                     sha256, (b'mlkem768', ECDH, b'nistp256'), True)
+-    register_kex_alg(b'mlkem1024nistp384-sha384', _KexHybridECDH,
+-                     sha384, (b'mlkem1024', ECDH, b'nistp384'), True)
+-
+ if curve25519_available: # pragma: no branch
+-    if sntrup_available: # pragma: no branch
+-        register_kex_alg(b'sntrup761x25519-sha512', _KexHybridECDH,
+-                         sha512, (b'sntrup761', Curve25519DH), True)
+-        register_kex_alg(b'sntrup761x25519-sha512@openssh.com', _KexHybridECDH,
+-                         sha512, (b'sntrup761', Curve25519DH), True)
+-
+     register_kex_alg(b'curve25519-sha256', _KexECDH, sha256,
+                      (Curve25519DH,), True)
+     register_kex_alg(b'curve25519-sha256@libssh.org', _KexECDH, sha256,
