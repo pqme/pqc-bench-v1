@@ -38,6 +38,13 @@ class AuthoringSettings(BaseSettings):
         "`pqcbench pull-images` run by hand first. See `docker/registry.py::"
         "resolve_default_namespace`.",
     )
+    registry_package: str = Field(
+        default="pqc-bench-v1",
+        description="The one ghcr.io package under ghcr.io/<github_org>/ that holds every "
+        "environment and base-checkout image, each as its own tag (env-<env id>-<hash>, "
+        "checkout-<instance id>-<hash>). One package means one visibility setting and one "
+        "repository link instead of one per image.",
+    )
 
 
 class EvalSettings(BaseSettings):

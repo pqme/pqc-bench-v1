@@ -8,6 +8,7 @@ from pqcbench.docker.image import (
     env_image_tag,
     render_dockerfile,
 )
+from pqcbench.docker.registry import registry_tag
 from pqcbench.schema import Environment, Instance, MigrationBucket
 from tests.docker_fakes import FakeDockerClient
 
@@ -78,7 +79,7 @@ def test_ensure_env_image_builds_when_missing() -> None:
 def test_ensure_env_image_pulls_from_registry_namespace_instead_of_building() -> None:
     env = _env()
     tag = env_image_tag(env)
-    remote = f"ghcr.io/pqme/{tag}"
+    remote = registry_tag(tag, "pqme")
     client = FakeDockerClient(remote_images={remote})
     result_tag = ensure_env_image(env, client, registry_namespace="pqme")
     assert result_tag == tag

@@ -37,14 +37,15 @@ def push_images(  # pylint: disable=too-many-locals
     ),
     update_latest: bool = typer.Option(
         True,
-        help="Also repoint <repository>:latest at whatever gets pushed — a floating alias "
-        "for consumers who just want the current image without knowing its content hash. "
+        help="Also repoint the image's <kind>-<name>-latest tag at whatever gets pushed — a "
+        "floating alias for consumers who just want the current image without knowing its "
+        "content hash. "
         "Old content-hashed tags are never deleted either way.",
     ),
 ) -> None:
-    """Push each instance's environment image and base-checkout image to
-    ghcr.io/<namespace>/..., building each one locally first only if the registry doesn't
-    already have an up-to-date copy — both tags are content-hashed (see
+    """Push each instance's environment image and base-checkout image as tags of the one
+    package ghcr.io/<namespace>/<PQCBENCH_REGISTRY_PACKAGE>, building each one locally first
+    only if the registry doesn't already have an up-to-date copy — both tags are content-hashed (see
     `docker/registry.py::push_image`'s docstring), so an unchanged instance costs nothing
     but a manifest check, not a rebuild or re-upload. Local only — never run from CI:
     requires `docker login ghcr.io` already set up on this machine, and pushes whatever
@@ -135,8 +136,9 @@ def pull_images(  # pylint: disable=too-many-locals
         None, help="Path to the bench/ directory (defaults to ./bench)."
     ),
 ) -> None:
-    """Pull each instance's environment + base-checkout images from ghcr.io/<namespace>/...
-    into the local Docker cache, if available. A pure optimization: primes the same cache
+    """Pull each instance's environment + base-checkout images from the package
+    ghcr.io/<namespace>/<PQCBENCH_REGISTRY_PACKAGE> into the local Docker cache, if available.
+    A pure optimization: primes the same cache
     `docker/image.py`/`docker/runner.py` already check before building, so anything not
     found here just falls back to building locally exactly as before. Local only, like
     push-images."""

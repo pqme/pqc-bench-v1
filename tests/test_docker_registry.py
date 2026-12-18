@@ -26,21 +26,36 @@ def _isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_registry_tag_rewrites_under_namespace() -> None:
     assert (
         registry_tag("pqcbench-env-keycloak:abc123", "pqme")
-        == f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:abc123"
+        == f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-abc123"
     )
+
+
+def test_registry_tag_puts_checkout_images_in_the_same_package() -> None:
+    assert (
+        registry_tag("pqcbench-checkout-keycloak-df76eea1:def456", "pqme", package="pkg")
+        == f"{GHCR_HOST}/pqme/pkg:checkout-keycloak-df76eea1-def456"
+    )
+
+
+def test_registry_tag_package_comes_from_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _isolated(tmp_path, monkeypatch)
+    monkeypatch.setenv("PQCBENCH_REGISTRY_PACKAGE", "other")
+    assert registry_tag("pqcbench-env-a:1", "pqme") == f"{GHCR_HOST}/pqme/other:env-a-1"
 
 
 def test_push_image_tags_then_pushes_when_missing_remotely() -> None:
     client = FakeDockerClient(existing_images={"pqcbench-env-keycloak:abc123"})
     remote_tag, pushed = push_image(client, "pqcbench-env-keycloak:abc123", "pqme")
     assert pushed
-    assert remote_tag == f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:abc123"
+    assert remote_tag == f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-abc123"
     assert remote_tag in client.remote_images
     assert remote_tag in client.existing_images
 
 
 def test_push_image_skips_when_already_up_to_date() -> None:
-    remote = f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:abc123"
+    remote = f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-abc123"
     client = FakeDockerClient(
         existing_images={"pqcbench-env-keycloak:abc123"}, remote_images={remote}
     )
@@ -53,36 +68,36 @@ def test_push_image_skips_when_already_up_to_date() -> None:
 def test_push_image_updates_latest_alias_when_pushed() -> None:
     client = FakeDockerClient(existing_images={"pqcbench-env-keycloak:abc123"})
     push_image(client, "pqcbench-env-keycloak:abc123", "pqme")
-    latest = f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:latest"
+    latest = f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-latest"
     assert latest in client.remote_images
 
 
 def test_push_image_skips_latest_alias_when_not_pushed() -> None:
-    remote = f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:abc123"
+    remote = f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-abc123"
     client = FakeDockerClient(
         existing_images={"pqcbench-env-keycloak:abc123"}, remote_images={remote}
     )
     push_image(client, "pqcbench-env-keycloak:abc123", "pqme")
-    latest = f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:latest"
+    latest = f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-latest"
     assert latest not in client.remote_images
 
 
 def test_push_image_update_latest_false_skips_alias() -> None:
     client = FakeDockerClient(existing_images={"pqcbench-env-keycloak:abc123"})
     push_image(client, "pqcbench-env-keycloak:abc123", "pqme", update_latest=False)
-    latest = f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:latest"
+    latest = f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-latest"
     assert latest not in client.remote_images
 
 
 def test_remote_tag_exists() -> None:
-    remote = f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:abc123"
+    remote = f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-abc123"
     client = FakeDockerClient(remote_images={remote})
     assert remote_tag_exists(client, "pqcbench-env-keycloak:abc123", "pqme")
     assert not remote_tag_exists(client, "pqcbench-env-keycloak:def456", "pqme")
 
 
 def test_pull_image_if_available_hit_retags_locally() -> None:
-    remote_tag = f"{GHCR_HOST}/pqme/pqcbench-env-keycloak:abc123"
+    remote_tag = f"{GHCR_HOST}/pqme/pqc-bench-v1:env-keycloak-abc123"
     client = FakeDockerClient(remote_images={remote_tag})
     found = pull_image_if_available(client, "pqcbench-env-keycloak:abc123", "pqme")
     assert found
@@ -124,7 +139,7 @@ def test_try_pull_before_build_uses_explicit_namespace_over_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _isolated(tmp_path, monkeypatch)
-    remote = f"{GHCR_HOST}/explicit-ns/pqcbench-env-keycloak:abc123"
+    remote = f"{GHCR_HOST}/explicit-ns/pqc-bench-v1:env-keycloak-abc123"
     client = FakeDockerClient(remote_images={remote})
     assert try_pull_before_build(client, "pqcbench-env-keycloak:abc123", "explicit-ns")
     assert "pqcbench-env-keycloak:abc123" in client.existing_images

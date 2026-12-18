@@ -7,6 +7,13 @@ Deliberately local-only, never CI: `push_image` is meant to be called from
 ghcr.io` set up — this module never handles credentials itself, it just tags and pushes
 whatever the caller's Docker daemon is already authenticated for.
 
+Every image lives in one package, `ghcr.io/<namespace>/<package>` (`AuthoringSettings.
+registry_package`, `pqc-bench-v1` by default), as its own tag: the local
+`pqcbench-env-<env id>:<hash>` becomes `<package>:env-<env id>-<hash>` and
+`pqcbench-checkout-<instance id>:<hash>` becomes `<package>:checkout-<instance id>-<hash>`.
+GHCR sets visibility and the linked repository per package, so one package is one switch
+to make the whole benchmark public, rather than one per environment and instance.
+
 `pull_image_if_available` is a pure optimization, not a new code path: it re-tags a
 registry hit under the exact same local tag `image.env_image_tag`/`image.
 base_checkout_image_tag` already compute, so it just primes the same `client.
@@ -21,6 +28,7 @@ from pqcbench.config import AuthoringSettings
 from pqcbench.docker.client import DockerClient, ImagePullError
 
 GHCR_HOST = "ghcr.io"
+_LOCAL_PREFIX = "pqcbench-"
 
 
 def resolve_default_namespace() -> str | None:
@@ -35,11 +43,19 @@ def resolve_default_namespace() -> str | None:
     return settings.github_org if settings.use_registry_cache else None
 
 
-def registry_tag(local_tag: str, namespace: str, *, host: str = GHCR_HOST) -> str:
-    """`local_tag` (`repository:version`) rewritten to live under
-    `host/namespace/repository:version`."""
+def resolve_package() -> str:
+    """The ghcr.io package every image is pushed to and pulled from."""
+    return AuthoringSettings().registry_package
+
+
+def registry_tag(
+    local_tag: str, namespace: str, *, package: str | None = None, host: str = GHCR_HOST
+) -> str:
+    """`local_tag` (`pqcbench-<kind>-<name>:<version>`) rewritten as the tag
+    `<kind>-<name>-<version>` of the single package `host/namespace/package`."""
     repository, _, version = local_tag.partition(":")
-    return f"{host}/{namespace}/{repository}:{version}"
+    name = repository.removeprefix(_LOCAL_PREFIX)
+    return f"{host}/{namespace}/{package or resolve_package()}:{name}-{version or 'latest'}"
 
 
 def remote_tag_exists(client: DockerClient, local_tag: str, namespace: str) -> bool:
@@ -65,8 +81,8 @@ def push_image(
     image) — GHCR storage is currently free, and keeping every version pullable by its
     exact hash preserves reproducibility of whatever a past run actually scored against.
     Instead, when `update_latest` is set (the default) and a push actually happens, this
-    also repoints `<repository>:latest` at the same image — a floating convenience alias
-    for external consumers who just want "whatever's current" without knowing the content
+    also repoints the `<kind>-<name>-latest` tag at the same image — a floating convenience
+    alias for external consumers who just want "whatever's current" without knowing the content
     hash, alongside (never instead of) the immutable tag. Skipped whenever nothing was
     pushed: repointing `latest` for an unchanged image would mean re-uploading content just
     to move a label, with nothing new for it to point at.
