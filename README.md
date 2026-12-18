@@ -36,7 +36,7 @@ Each task lives in `bench/instances/<instance id>/`:
 
 | File | Contents |
 |---|---|
-| `instance.json` | Repository URL, base and gold commits, problem statement, languages, category, and the expected test IDs |
+| `instance.json` | Repository URL, base and gold commits, problem statement, languages, and the expected test IDs |
 | `environment.yaml` | Base image, setup, build, and test commands |
 | `gold.patch` | The reference solution, from the upstream change |
 | `test.patch` | Held-out tests, applied only when grading |
@@ -57,50 +57,38 @@ There are two tracks:
   example `keycloak-df76eea1-x-jwk-encode`. Variants use their parent's
   environment unless they have their own `environment.yaml`.
 
-Each whole-migration task has one of four categories (`bucket` in
-`instance.json`). The paper uses the names in parentheses.
-
-| `bucket` | Paper category | Meaning |
-|---|---|---|
-| `mechanical` | Binding | Exposes PQC that a dependency already implements |
-| `assisted` | Extension | Adds PQC to a protocol or key format using an existing PQC library |
-| `redesign` | Protocol redesign | Changes the protocol's handshake or message flow |
-| `native` | Algorithm implementation | Implements the PQC algorithm itself |
-
 ## Tasks in the paper
 
 The paper evaluates these 22 whole-migration tasks (Table 1) and 78 component
 variants of 21 of them. `rustls-rustls-010aa1a4` has no variants. "F2P" is the
 number of fail-to-pass tests the task requires.
 
-| Instance ID | Repository | Requested change | Language | Category | F2P | Variants |
-|---|---|---|---|---|---:|---:|
-| `activeledger-activeledger-3c3d3e9d` | Activeledger | ML-DSA-65 and Falcon-512 identity signatures | TypeScript | Extension | 16 | 4 |
-| `android-password-store-kage-92da6434` | Kage | MLKEM768-X25519 hybrid recipient encryption | Kotlin | Extension | 263 | 5 |
-| `apache-mina-sshd-38bb2c61` | Apache MINA SSHD | Hybrid ML-KEM key exchanges | Java | Extension | 54 | 4 |
-| `cisco-mlspp-c3d640ce` | Cisco MLS++ | ML-KEM for Messaging Layer Security | C++, C | Extension | 5 | 5 |
-| `digitorus-pdfsign-0ef311cc` | pdfsign | ML-DSA PDF signing and verification | Go | Extension | 405 | 3 |
-| `filosottile-age-c6fcb530` | age | MLKEM768-X25519 hybrid recipient encryption | Go | Extension | 245 | 5 |
-| `golang-crypto-4465db32` | Go crypto | ML-DSA for SSH authentication | Go | Extension | 541 | 5 |
-| `golang-crypto-c96bba2c` | Go crypto | `mlkem768x25519-sha256` SSH key exchange | Go | Extension | 1 | 2 |
-| `keycloak-df76eea1` | Keycloak | ML-DSA key support | Java | Extension | 80 | 3 |
-| `ngchain-ngchain-js-8cf74468` | ngchain-js | ML-DSA-44 and SLH-DSA-128s signatures | TypeScript | Extension | 31 | 4 |
-| `openssl-openssl-15e275eb` | OpenSSL | ML-KEM-768 | C | Algorithm implementation | 2 | 3 |
-| `ronf-asyncssh-a3a3b261` | AsyncSSH | Hybrid ML-KEM key exchanges | Python | Extension | 19 | 4 |
-| `rpgp-rpgp-bc21f96d` | rPGP | Hybrid ML-KEM encryption in OpenPGP | Rust | Extension | 8 | 4 |
-| `rpgp-rpgp-3f189cc6` | rPGP | Composite ML-DSA signatures in OpenPGP | Rust | Extension | 15 | 4 |
-| `rpgp-rpgp-57c048e8` | rPGP | SLH-DSA signatures in OpenPGP | Rust | Extension | 24 | 4 |
-| `rustls-rustls-010aa1a4` | rustls | ML-DSA signature verification | Rust | Binding | 4 | 0 |
-| `rustls-rustls-092f3b56` | rustls | X25519 and draft Kyber768 hybrid key exchange | Rust | Extension | 7 | 3 |
-| `simon-putty-e98615f0` | PuTTY | Native ML-KEM and hybrid key exchanges | C | Algorithm implementation | 41 | 5 |
-| `skycoin-skywire-ca6940e6` | Skywire | ML-KEM-768 in the Noise handshake | Go | Protocol redesign | 29 | 5 |
-| `sshnet-ssh-net-cb190322` | SSH.NET | `mlkem768x25519-sha256` key exchange | C# | Extension | 1 | 1 |
-| `xtls-xray-core-2ce65276` | Xray-core | ML-KEM-768 VLESS encryption | Go | Protocol redesign | 50 | 2 |
-| `xtls-xray-core-9ae26f63` | Xray-core | ML-DSA-65 REALITY server certificate verification | Go | Extension | 14 | 3 |
+| Instance ID | Repository | Requested change | Language | F2P | Variants |
+|---|---|---|---|---:|---:|
+| `activeledger-activeledger-3c3d3e9d` | Activeledger | ML-DSA-65 and Falcon-512 identity signatures | TypeScript | 16 | 4 |
+| `android-password-store-kage-92da6434` | Kage | MLKEM768-X25519 hybrid recipient encryption | Kotlin | 263 | 5 |
+| `apache-mina-sshd-38bb2c61` | Apache MINA SSHD | Hybrid ML-KEM key exchanges | Java | 54 | 4 |
+| `cisco-mlspp-c3d640ce` | Cisco MLS++ | ML-KEM for Messaging Layer Security | C++, C | 5 | 5 |
+| `digitorus-pdfsign-0ef311cc` | pdfsign | ML-DSA PDF signing and verification | Go | 405 | 3 |
+| `filosottile-age-c6fcb530` | age | MLKEM768-X25519 hybrid recipient encryption | Go | 245 | 5 |
+| `golang-crypto-4465db32` | Go crypto | ML-DSA for SSH authentication | Go | 541 | 5 |
+| `golang-crypto-c96bba2c` | Go crypto | `mlkem768x25519-sha256` SSH key exchange | Go | 1 | 2 |
+| `keycloak-df76eea1` | Keycloak | ML-DSA key support | Java | 80 | 3 |
+| `ngchain-ngchain-js-8cf74468` | ngchain-js | ML-DSA-44 and SLH-DSA-128s signatures | TypeScript | 31 | 4 |
+| `openssl-openssl-15e275eb` | OpenSSL | ML-KEM-768 | C | 2 | 3 |
+| `ronf-asyncssh-a3a3b261` | AsyncSSH | Hybrid ML-KEM key exchanges | Python | 19 | 4 |
+| `rpgp-rpgp-bc21f96d` | rPGP | Hybrid ML-KEM encryption in OpenPGP | Rust | 8 | 4 |
+| `rpgp-rpgp-3f189cc6` | rPGP | Composite ML-DSA signatures in OpenPGP | Rust | 15 | 4 |
+| `rpgp-rpgp-57c048e8` | rPGP | SLH-DSA signatures in OpenPGP | Rust | 24 | 4 |
+| `rustls-rustls-010aa1a4` | rustls | ML-DSA signature verification | Rust | 4 | 0 |
+| `rustls-rustls-092f3b56` | rustls | X25519 and draft Kyber768 hybrid key exchange | Rust | 7 | 3 |
+| `simon-putty-e98615f0` | PuTTY | Native ML-KEM and hybrid key exchanges | C | 41 | 5 |
+| `skycoin-skywire-ca6940e6` | Skywire | ML-KEM-768 in the Noise handshake | Go | 29 | 5 |
+| `sshnet-ssh-net-cb190322` | SSH.NET | `mlkem768x25519-sha256` key exchange | C# | 1 | 1 |
+| `xtls-xray-core-2ce65276` | Xray-core | ML-KEM-768 VLESS encryption | Go | 50 | 2 |
+| `xtls-xray-core-9ae26f63` | Xray-core | ML-DSA-65 REALITY server certificate verification | Go | 14 | 3 |
 
-That is 1 binding task, 17 extensions, 2 protocol redesigns, and 2 algorithm
-implementations. They cover ML-KEM, ML-DSA, SLH-DSA, and the draft-era Kyber
-and Falcon.
+They cover ML-KEM, ML-DSA, SLH-DSA, and the draft-era Kyber and Falcon.
 
 ## Tasks not in the paper
 
@@ -112,27 +100,27 @@ reported in the paper. Tasks added after the paper appear here too.
 tasks. The paper reports 22 of them. The campaign's analysis files still
 include these seven:
 
-| Instance ID | Requested change | Language | Category | Variants |
-|---|---|---|---|---:|
-| `boazsegev-iodine-4056fcd8` | X25519MLKEM768 hybrid KEM in Iodine | C, Ruby | Binding | 3 |
-| `cloudflare-circl-2b4626df` | ML-KEM-512, -768, and -1024 | Go | Algorithm implementation | 4 |
-| `cloudflare-circl-92fbb9ad` | SLH-DSA (FIPS 205), twelve parameter sets | Go | Algorithm implementation | 6 |
-| `orion-rs-orion-4d076b86` | ML-KEM-512, -768, and -1024 | Rust | Algorithm implementation | 4 |
-| `orion-rs-orion-a5aafaf5` | ML-DSA-44, -65, and -87 (FIPS 204) | Rust | Algorithm implementation | 3 |
-| `pyca-cryptography-437507d1` | ML-KEM-768 on AWS-LC | Rust, Python | Extension | 5 |
-| `pyca-cryptography-f630c29e` | ML-DSA-65 on AWS-LC | Rust, Python | Extension | 5 |
+| Instance ID | Requested change | Language | Variants |
+|---|---|---|---:|
+| `boazsegev-iodine-4056fcd8` | X25519MLKEM768 hybrid KEM in Iodine | C, Ruby | 3 |
+| `cloudflare-circl-2b4626df` | ML-KEM-512, -768, and -1024 | Go | 4 |
+| `cloudflare-circl-92fbb9ad` | SLH-DSA (FIPS 205), twelve parameter sets | Go | 6 |
+| `orion-rs-orion-4d076b86` | ML-KEM-512, -768, and -1024 | Rust | 4 |
+| `orion-rs-orion-a5aafaf5` | ML-DSA-44, -65, and -87 (FIPS 204) | Rust | 3 |
+| `pyca-cryptography-437507d1` | ML-KEM-768 on AWS-LC | Rust, Python | 5 |
+| `pyca-cryptography-f630c29e` | ML-DSA-65 on AWS-LC | Rust, Python | 5 |
 
 **Not in the paper's campaign.** Three of these target sntrup761, which is not a
 NIST-standardized scheme:
 
-| Instance ID | Requested change | Language | Category | Variants |
-|---|---|---|---|---:|
-| `apache-mina-sshd-4f2ccf88` | `sntrup761x25519-sha512@openssh.com` | Java | Extension | 4 |
-| `mwiede-jsch-db4bf8bb` | `sntrup761x25519-sha512@openssh.com` | Java | Extension | 3 |
-| `ronf-asyncssh-dae61759` | `sntrup761x25519-sha512@openssh.com` | Python | Extension | 4 |
-| `mwiede-jsch-396552fa` | Hybrid ML-KEM key exchanges | Java | Extension | 3 |
-| `libssh2-libssh2-3ba252e2` | Hybrid ML-KEM key exchanges | C | Extension | 2 |
-| `connectbot-cbssh-502e522c` | ML-DSA host keys, signatures, and key import/export | Kotlin | Extension | 3 |
+| Instance ID | Requested change | Language | Variants |
+|---|---|---|---:|
+| `apache-mina-sshd-4f2ccf88` | `sntrup761x25519-sha512@openssh.com` | Java | 4 |
+| `mwiede-jsch-db4bf8bb` | `sntrup761x25519-sha512@openssh.com` | Java | 3 |
+| `ronf-asyncssh-dae61759` | `sntrup761x25519-sha512@openssh.com` | Python | 4 |
+| `mwiede-jsch-396552fa` | Hybrid ML-KEM key exchanges | Java | 3 |
+| `libssh2-libssh2-3ba252e2` | Hybrid ML-KEM key exchanges | C | 2 |
+| `connectbot-cbssh-502e522c` | ML-DSA host keys, signatures, and key import/export | Kotlin | 3 |
 
 `pqcbench list-instances` prints every task in the checkout.
 
