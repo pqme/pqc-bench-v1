@@ -125,7 +125,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "34ca4bd8f0c1185ecb9b60a725bfcc811512bb6abbdd7ca1bd01369bf3b5a2c7",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "34ca4bd8f0c1185ecb9b60a725bfcc811512bb6abbdd7ca1bd01369bf3b5a2c7",
   "_todo": [],
   "_gold_paths": [
     "infra/conf/transport_internet.go",

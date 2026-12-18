@@ -228,7 +228,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "7a1c8b291ce2c9dfa9312676a8552acfe66b90234a3ce100722fc0145fd8d995",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "7a1c8b291ce2c9dfa9312676a8552acfe66b90234a3ce100722fc0145fd8d995",
   "_todo": [],
   "_gold_paths": [
     "src/composed/key/builder.rs",

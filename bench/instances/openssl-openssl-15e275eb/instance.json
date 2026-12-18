@@ -56,7 +56,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "39bd4fa9c9e613d45be584578dcd55644270b0c1f87acff0866c98f845cbd966",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "39bd4fa9c9e613d45be584578dcd55644270b0c1f87acff0866c98f845cbd966",
   "_todo": [],
   "_gold_paths": [
     "Configure",

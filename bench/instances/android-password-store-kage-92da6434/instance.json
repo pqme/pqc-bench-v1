@@ -561,7 +561,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "530486d10d5c7357ae17bd2e366120ecd8632845572ee05f522f5a5d0ee04c4e",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "530486d10d5c7357ae17bd2e366120ecd8632845572ee05f522f5a5d0ee04c4e",
   "_todo": [],
   "_gold_paths": [
     "api/kage.api",

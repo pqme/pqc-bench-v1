@@ -977,7 +977,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "f3e46e6a0744f2cc10b94033249546e03f5463be8fe05439dcd5a0cc5f34aeec",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "f3e46e6a0744f2cc10b94033249546e03f5463be8fe05439dcd5a0cc5f34aeec",
   "_todo": [],
   "_gold_paths": [
     "README.md",

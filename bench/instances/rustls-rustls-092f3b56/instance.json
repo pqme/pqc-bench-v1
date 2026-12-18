@@ -50,7 +50,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "c2e7b60a386b329b3b3ce740043a44120c2fd7638cf595ba5c83a5e7e30c8e76",
-  "last_pushed_discovery_fingerprint": "103d68ac375611fbb98cec5a8872ab44a7933efae583945c9d94167581193e8c",
+  "last_pushed_discovery_fingerprint": "c2e7b60a386b329b3b3ce740043a44120c2fd7638cf595ba5c83a5e7e30c8e76",
   "_todo": [],
   "_gold_paths": [
     "Cargo.lock",

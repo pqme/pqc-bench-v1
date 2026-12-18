@@ -94,7 +94,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "20ec6e5d7fe65bdb7d35ce38aa3938de0e7c55f5adcc8eb7db8a6e4753824b4b",
-  "last_pushed_discovery_fingerprint": "f931f93b8a6991f71bb2ca44a7bcfe5de9c7925b0351018b0484aa039dfa69c1",
+  "last_pushed_discovery_fingerprint": "20ec6e5d7fe65bdb7d35ce38aa3938de0e7c55f5adcc8eb7db8a6e4753824b4b",
   "_todo": [],
   "_gold_paths": [
     "pkg/dmsg/noise/noise.go",

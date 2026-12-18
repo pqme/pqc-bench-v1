@@ -269,7 +269,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "9d29844e99f5ddae40c804a34d8d1447a93b276d15b6d8d4d847fe688d901acd",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "9d29844e99f5ddae40c804a34d8d1447a93b276d15b6d8d4d847fe688d901acd",
   "_todo": [],
   "_gold_paths": [
     "README.rst",

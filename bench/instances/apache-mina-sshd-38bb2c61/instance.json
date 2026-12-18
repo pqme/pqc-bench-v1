@@ -144,7 +144,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "3032f2eac3948f0a2d8aacf6b2285141deaaec0c5e92221d86c73199b9367e95",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "3032f2eac3948f0a2d8aacf6b2285141deaaec0c5e92221d86c73199b9367e95",
   "_todo": [],
   "_gold_paths": [
     "CHANGES.md",

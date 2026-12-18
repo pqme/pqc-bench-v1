@@ -216,7 +216,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "1d367dc16c2601f67882f364daf50a0fedc6e3bde8b6b19721d0afec5605c859",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "1d367dc16c2601f67882f364daf50a0fedc6e3bde8b6b19721d0afec5605c859",
   "_todo": [],
   "_gold_paths": [
     "common/protocol/headers.go",

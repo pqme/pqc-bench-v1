@@ -163,7 +163,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "bf1d7352790c0b988764b03aa94b6e61b6185cd097d88cd3e8f0c2a981889c09",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "bf1d7352790c0b988764b03aa94b6e61b6185cd097d88cd3e8f0c2a981889c09",
   "_todo": [],
   "_gold_paths": [
     "config.c",

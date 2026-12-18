@@ -348,7 +348,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "47c09548ec65ab26244547e000f6cc41bbc74632214cc9d7bb1020b7e29ec0f6",
-  "last_pushed_discovery_fingerprint": "ff98278499037fab376566b4628b1b1f53a889ff5814302f046eb4f6dd610e9a",
+  "last_pushed_discovery_fingerprint": "47c09548ec65ab26244547e000f6cc41bbc74632214cc9d7bb1020b7e29ec0f6",
   "_todo": [],
   "_gold_paths": [
     "ssh/mlkem.go"

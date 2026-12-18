@@ -79,7 +79,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "70524b8c241ed0e8e46ad248a30c7fa1c550329f80a1f1b6873bbf63ef909427",
-  "last_pushed_discovery_fingerprint": "2e88fc4ed9c82442bc45efd9912b48fac709d3f2adf645f286ef0cdb263b0c10",
+  "last_pushed_discovery_fingerprint": "70524b8c241ed0e8e46ad248a30c7fa1c550329f80a1f1b6873bbf63ef909427",
   "_todo": [],
   "_gold_paths": [
     ".gitmodules",

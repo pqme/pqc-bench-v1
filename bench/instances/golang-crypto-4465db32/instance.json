@@ -1120,7 +1120,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "0281b097f251d5bbae8c9db803f751b93409454909fd721a1e509d63786b903c",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "0281b097f251d5bbae8c9db803f751b93409454909fd721a1e509d63786b903c",
   "_todo": [],
   "_gold_paths": [
     "ssh/certs.go",

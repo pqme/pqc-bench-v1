@@ -64,7 +64,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "2bb38ae0ac850b69d615ac88f1e0b7053d7f0c8fc615b804adbad1c59166ba32",
-  "last_pushed_discovery_fingerprint": null,
+  "last_pushed_discovery_fingerprint": "2bb38ae0ac850b69d615ac88f1e0b7053d7f0c8fc615b804adbad1c59166ba32",
   "_todo": [],
   "_gold_paths": [
     "package-lock.json",

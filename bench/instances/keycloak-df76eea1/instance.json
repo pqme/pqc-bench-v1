@@ -197,7 +197,7 @@
   "component_role": null,
   "hole_patch_path": null,
   "discovery_fingerprint": "cd68475e196998a79f48721120e59c9e123ebe8006a68d4bb33ccc263827359d",
-  "last_pushed_discovery_fingerprint": "8c285ef05fd47fed6a99303f074a7932e1cc91586580e906d647e1be0d5a6c97",
+  "last_pushed_discovery_fingerprint": "cd68475e196998a79f48721120e59c9e123ebe8006a68d4bb33ccc263827359d",
   "_todo": [],
   "_gold_paths": [
     "core/src/main/java/org/keycloak/crypto/Algorithm.java",
