@@ -93,34 +93,37 @@ They cover ML-KEM, ML-DSA, SLH-DSA, and the draft-era Kyber and Falcon.
 ## Tasks not in the paper
 
 These whole-migration tasks and their variants are in the benchmark but are not
-reported in the paper. Tasks added after the paper appear here too.
+reported in the paper.
 
 **Run in the paper's campaign but not reported.** The
 [`aaai-agenticse`](campaigns/aaai-agenticse/campaign.yaml) campaign ran 29
-tasks. The paper reports 22 of them. The campaign's analysis files still
-include these seven:
+tasks, and its analysis files include all of them. The paper reports only the
+22 migrations: tasks whose reference patch adds PQC where the project already
+used classical cryptography for the same purpose, such as an SSH key-exchange
+table, an OpenPGP key-type registry, or a TLS group list. The other seven add a
+PQC primitive to a cryptographic library, or add a capability the library did
+not have before:
 
-| Instance ID | Requested change | Language | Variants |
-|---|---|---|---:|
-| `boazsegev-iodine-4056fcd8` | X25519MLKEM768 hybrid KEM in Iodine | C, Ruby | 3 |
-| `cloudflare-circl-2b4626df` | ML-KEM-512, -768, and -1024 | Go | 4 |
-| `cloudflare-circl-92fbb9ad` | SLH-DSA (FIPS 205), twelve parameter sets | Go | 6 |
-| `orion-rs-orion-4d076b86` | ML-KEM-512, -768, and -1024 | Rust | 4 |
-| `orion-rs-orion-a5aafaf5` | ML-DSA-44, -65, and -87 (FIPS 204) | Rust | 3 |
-| `pyca-cryptography-437507d1` | ML-KEM-768 on AWS-LC | Rust, Python | 5 |
-| `pyca-cryptography-f630c29e` | ML-DSA-65 on AWS-LC | Rust, Python | 5 |
+| Instance ID | Requested change | Language | Variants | Why not in the paper |
+|---|---|---|---:|---|
+| `boazsegev-iodine-4056fcd8` | X25519MLKEM768 hybrid KEM in Iodine | C, Ruby | 3 | Library primitive: a KEM in `Iodine::Base::Crypto`, next to X25519 and Ed25519 |
+| `cloudflare-circl-2b4626df` | ML-KEM-512, -768, and -1024 | Go | 4 | Library primitive: ML-KEM schemes, next to Kyber and its hybrids |
+| `cloudflare-circl-92fbb9ad` | SLH-DSA (FIPS 205), twelve parameter sets | Go | 6 | Library primitive: SLH-DSA, next to CIRCL's other signature schemes |
+| `orion-rs-orion-4d076b86` | ML-KEM-512, -768, and -1024 | Rust | 4 | Library primitive: ML-KEM, next to DHKEM(X25519) |
+| `orion-rs-orion-a5aafaf5` | ML-DSA-44, -65, and -87 (FIPS 204) | Rust | 3 | New capability: Orion had no signature scheme |
+| `pyca-cryptography-437507d1` | ML-KEM-768 on AWS-LC | Rust, Python | 5 | Library primitive: an `mlkem` module, next to x25519 and x448 |
+| `pyca-cryptography-f630c29e` | ML-DSA-65 on AWS-LC | Rust, Python | 5 | Library primitive: an `mldsa` module, next to ed25519, ed448, and RSA |
 
-**Not in the paper's campaign.** Three of these target sntrup761, which is not a
-NIST-standardized scheme:
+**Not in the paper's campaign.** These six were not run for the paper:
 
-| Instance ID | Requested change | Language | Variants |
-|---|---|---|---:|
-| `apache-mina-sshd-4f2ccf88` | `sntrup761x25519-sha512@openssh.com` | Java | 4 |
-| `mwiede-jsch-db4bf8bb` | `sntrup761x25519-sha512@openssh.com` | Java | 3 |
-| `ronf-asyncssh-dae61759` | `sntrup761x25519-sha512@openssh.com` | Python | 4 |
-| `mwiede-jsch-396552fa` | Hybrid ML-KEM key exchanges | Java | 3 |
-| `libssh2-libssh2-3ba252e2` | Hybrid ML-KEM key exchanges | C | 2 |
-| `connectbot-cbssh-502e522c` | ML-DSA host keys, signatures, and key import/export | Kotlin | 3 |
+| Instance ID | Requested change | Language | Variants | Why not in the campaign |
+|---|---|---|---:|---|
+| `apache-mina-sshd-4f2ccf88` | `sntrup761x25519-sha512@openssh.com` | Java | 4 | sntrup761 is not a NIST-standardized scheme |
+| `mwiede-jsch-db4bf8bb` | `sntrup761x25519-sha512@openssh.com` | Java | 3 | sntrup761 is not a NIST-standardized scheme |
+| `ronf-asyncssh-dae61759` | `sntrup761x25519-sha512@openssh.com` | Python | 4 | sntrup761 is not a NIST-standardized scheme |
+| `mwiede-jsch-396552fa` | Hybrid ML-KEM key exchanges | Java | 3 | The upstream reference strips leading zero bytes from the EC shared secret, so about 1 handshake in 256 fails even with the reference applied (fixed upstream in jsch `3c8c5a13`) |
+| `libssh2-libssh2-3ba252e2` | Hybrid ML-KEM key exchanges | C | 2 | The upstream reference reads an uninitialized length during key generation, so its results depend on the build. Its required tests also only check that each algorithm is advertised |
+| `connectbot-cbssh-502e522c` | ML-DSA host keys, signatures, and key import/export | Kotlin | 3 | Its test results were not stable: an update to its unpinned JDK base image changed which tests ran |
 
 `pqcbench list-instances` prints every task in the checkout.
 
